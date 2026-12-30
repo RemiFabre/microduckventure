@@ -17,7 +17,7 @@ export const SPEED = { walk: [6.2, 16], swim: [15, 46], boat: [24, 62], fly: [48
 export const FLOAT = 0.705;                  // the trunk's height above the water when the duck stands in its boat (deck 0.12 above the water)
 export const jetGain = (alt) => min(1 + max(alt, 0) / 2500, 40);
 export const GEARS = [0.4, 0.7, 1];
-export const FLY_GEARS = [0.3, 0.65, 1.3], WORLD_JET = [0.8, 1.25, 2];
+export const FLY_GEARS = [0, 0.45, 1.3], WORLD_JET = [0.8, 1.25, 2], CALM = 35;
 export const GEAR_FORGET = 0.6;
 
 export function createPlayer({ duck, camera, events = {}, solids = () => null }) {
@@ -446,8 +446,8 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
       const jk = P.mode === 'jet' && !high ? 0.3 + 0.7 * revJK : 1;
       // (below space a gear's boost: its part of the way from the cruise to the full boost; the jetpack's build-up reaches
       // the lower gears' tops sooner)
-      const gTop = high ? sp[1] * gearK : sp[0] + (sp[1] - sp[0]) * gk;
-      const target = (boost ? (P.mode === 'swim' ? sp[0] + (sp[1] - sp[0]) * gk * revK : high ? sp[1] * gearK * jk : min(gTop, (sp[0] + (sp[1] - sp[0]) * FLY_GEARS[2]) * jk)) : hoverAir ? (cruiseT ? sp[0] * 0.7 * min(1, tAhead) : 0) : go && !tf ? sp[0] : flying && !P.hover ? sp[0] * 0.5 : 0) * gain * pw * (1 + 0.38 * min(P.surge, 1.5));
+      const gTop = high ? sp[1] * gearK : flying && P.lg === 1 ? CALM : sp[0] + (sp[1] - sp[0]) * gk;   // (flying, gear 1 is the calm pace: CALM)
+      const target = (boost ? (P.mode === 'swim' ? sp[0] + (sp[1] - sp[0]) * gk * revK : high ? sp[1] * gearK * jk : min(gTop, (sp[0] + (sp[1] - sp[0]) * FLY_GEARS[2]) * jk)) : hoverAir ? (cruiseT ? CALM * min(1, tAhead) : 0) : go && !tf ? sp[0] : flying && !P.hover ? sp[0] * 0.5 : 0) * gain * pw * (1 + 0.38 * min(P.surge, 1.5));
       P.top = sp[1] * gain * gearK * pw;
       const capV = max(P.vmax, 120 * Sf * pF * (high ? 1 : WORLD_JET[P.lg - 1])), capped = P.mode === 'jet' && (P.dry || high || P.pace > 1) && target > capV;   // (Lake Wampo's lake too: over it the game is not dry)
       if (free) {

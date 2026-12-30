@@ -39,8 +39,8 @@ void main() {
 export const PARTS = [
   { id: 'palms', label: 'webbed feet', can: 'swim', color: [1.0, 0.62, 0.12], hint: 'Something glows on the sea floor', got: 'Webbed feet! Now you can swim', how: ['Thumb to steer · tap the stick: faster', 'Arrows steer, up climbs · Shift goes fast · Space stops'] },
   { id: 'boat', label: 'boat', can: 'boat', color: [1.0, 0.8, 0.45], hint: 'A chain hangs down from the surface', got: 'A boat! All aboard', how: ['Tap the stick to sail fast · HOP to jump', 'Shift sails fast · Space hops'], r: 3.8 },
-  { id: 'wings', label: 'wings', can: 'fly', beacon: true, farCol: [0.0, 0.6, 1.0], color: [0.55, 0.95, 1.0], hint: 'Something glows above the waves', got: 'Wings! Up you go', how: ['Push up to climb · tap the stick to fly fast', 'Up climbs · Shift flies fast'], r: 4.2, mag: 26 },
-  { id: 'jet', label: 'jetpack', can: 'jet', beacon: true, farCol: [1.0, 0.1, 0.05], color: [1.0, 0.35, 0.3], hint: 'Something waits on the island peak', got: 'Jetpack! The sky is not the limit', how: ['Tap the stick in the air to rocket up', 'Hold Shift in the air to rocket up'], r: 9, mag: 60 },
+  { id: 'wings', label: 'wings', can: 'fly', beacon: true, farCol: [0.0, 0.6, 1.0], color: [0.55, 0.95, 1.0], hint: 'Something glows above the waves', got: 'Wings! Up you go', how: ['Push the stick to fly ahead · hold UP to climb · tap the stick to go faster', 'Up climbs · Shift flies ahead at a calm pace · press it again to go faster'], r: 4.2, mag: 26 },
+  { id: 'jet', label: 'jetpack', can: 'jet', beacon: true, farCol: [1.0, 0.1, 0.05], color: [1.0, 0.35, 0.3], hint: 'Something waits on the island peak', got: 'Jetpack! The sky is not the limit', how: ['In the air, tap the stick twice and hold UP to rocket up', 'In the air, press Shift three times quickly, hold it, and climb to rocket up'], r: 9, mag: 60 },
   // (far, as the star was: a goal in space is not moved to the Earth's nearest repeat; without it the arrow and the
   // distance pointed a few km away under Bramble, 65 km off, and a newcomer bot circled there)
   // what makes the duck a giant: the Amount gem (the mole), on Bramble, the little world where everything is too big

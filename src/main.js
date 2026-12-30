@@ -1282,8 +1282,8 @@ async function boot() {
       // lost far out among the stars (space.beyond: flying away from every world for a while): the line and the arrow
       // name the nearest world to land on instead of the goal, until the duck turns towards a world
       const bey = space.beyond && space.beyond.on && !away ? space.beyond : null; DV.beyond = bey;
-      const tip = g && g.far && P.mode === 'walk' && P.can.fly && !away ? (touchUI() ? (P.size > 1.5 ? ' · JUMP twice to take off' : ' · JUMP to take off') + ', then hold UP to climb' : (P.size > 1.5 ? ' · Space twice to take off' : ' · Space to take off') + ', then hold Shift and climb')
-        : g && g.far && P.mode !== 'jet' && P.mode !== 'drive' && P.mode !== 'walk' && P.pos.y < 12000 && !away ? (touchUI() ? ' · hold UP to climb, tap the stick to go faster' : ' · hold Shift and climb')
+      const tip = g && g.far && P.mode === 'walk' && P.can.fly && !away ? (touchUI() ? (P.size > 1.5 ? ' · JUMP twice to take off' : ' · JUMP to take off') + ', then hold UP to climb' : (P.size > 1.5 ? ' · Space twice to take off' : ' · Space to take off') + ', then press Shift three times, hold it, and climb')
+        : g && g.far && P.mode !== 'jet' && P.mode !== 'drive' && P.mode !== 'walk' && P.pos.y < 12000 && !away ? (touchUI() ? ' · hold UP to climb, tap the stick to go faster' : ' · press Shift three times, hold it, and climb')
         : g && g.id === 'home' && (P.mode === 'fly' || P.mode === 'jet') && qs.dist < 4000 ? ' · come down to the ground to land'
         : g && g.id === 'home' && P.size < 1.5 ? (touchUI() ? ' · as a giant: the size button' : ' · as a giant: key G')
         : g && g.id === 'home' && P.mode === 'walk' && qs.dist > 400 ? (touchUI() ? ' · tap the stick to run' : ' · hold Shift to run') : '';

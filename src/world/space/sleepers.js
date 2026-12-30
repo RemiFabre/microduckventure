@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { G, GLSL_COMMON, worldMaterial } from '../../core/shaderlib.js';
 import { OUT, SPACE_GLSL } from './common.js';
 import { radiusAt } from './surface.js';
-import { makeMesher, meshTop } from './dog.js';
+import { makeMesher } from './dog.js';
 
 const { sqrt, min, max, abs, hypot, sin, cos, exp, atan2, PI } = Math;
 const sst = (a, b, x) => { x = (x - a) / (b - a); x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
@@ -254,7 +254,7 @@ uniform vec3 uX, uY, uZ; // its axes (right, up, nose), in the game's
 uniform vec4 uBig;       // its size (m per unit), its breath 0..1, 1: a coat of fur, 1: a shell of plates
 out vec3 vL; out vec3 vWp; out vec3 vN; out vec3 vM; out vec3 vC; out vec2 vLit;
 void main() {
-  vec3 p = position + vec3(0., ${BREATH.toFixed(3)} * uBig.y * aLit.z, 0.), n = normal;   // (its breath lifts it straight up, as wampo.js lifts whoever stands on it)
+  vec3 p = position + normal * (${BREATH.toFixed(3)} * uBig.y * aLit.z), n = normal;
   vec3 w = uAt + (uX * p.x + uY * p.y + uZ * p.z) * uBig.x;
   vL = position; vM = n; vC = aCol * aCol; vLit = aLit.xy; vWp = w; vN = uX * n.x + uY * n.y + uZ * n.z;
   gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * w, 1.);
@@ -398,13 +398,6 @@ export function createGiants(U, F, wd, m, f0) {
     const s = geo({ position: [R.sheet.pos, 3], aDark: [R.sheet.dark, 1, true] }); s.setIndex(new THREE.BufferAttribute(R.sheet.idx, 1));
     g.sheet = new THREE.Mesh(s, worldMaterial({ vert: SHEET_VERT, frag: SHEET_FRAG, uniforms: g.u, transparent: true, depthWrite: false })); g.sheet.name = 'shadow of the ' + g.name;
     for (const o of [g.mesh, g.sheet]) { o.frustumCulled = false; group.add(o); }
-    // the top of its drawn skin over (x, z), bent with the world and lifted by its breath (units), or null off it
-    const top = meshTop(R, A.cell, A.box), w = A.breathAt, cv = A.size / (2 * wd.r);
-    g.skin = (x, z) => {
-      const h = top(x, z); if (h === -1) return null;
-      const y = h + cv * (x * x + z * z), a = (x - w[0]) / w[3], b = (y - w[1]) / w[4], c = (z - w[2]) / w[5];
-      return h + BREATH * g.u.uBig.value.y * Math.exp(-1.3 * (a * a + b * b + c * c)) * sst(0, 0.15, y);
-    };
     g.triangles = R.idx.length / 3; g.work = null;
   }
   const v = new V3();

@@ -3,7 +3,7 @@ import { G, GLSL_COMMON, worldMaterial } from '../../core/shaderlib.js';
 import { OUT, SPACE_GLSL, DEPTH_GLSL, KM } from './common.js';
 import { BODY_VERT } from './bodies.js';
 import { lakeRadius } from './surface.js';
-import { makeMesher, meshTop, dogTop, breathW, DOG } from './dog.js';
+import { makeMesher, dogTop, breathW, DOG } from './dog.js';
 import { LAKE_GLSL } from './lakewater.js';
 import { createDragon } from './dragon.js';
 import { createFlyers } from './flyers.js';
@@ -94,7 +94,7 @@ ${PET_GLSL}${PET_VERT}
 void main() {
   vec3 p = position, n = normal;
   float a = (p.z - .45) / .85, b = p.x / .7, c = (p.y - .35) / .5;
-  p.y += ${BREATH.toFixed(3)} * uDog.y * exp(-(a * a + b * b + c * c) * 1.2) * step(.02, p.y);   // (straight up, as ground() lifts the walker)
+  p += n * (${BREATH.toFixed(3)} * uDog.y * exp(-(a * a + b * b + c * c) * 1.2) * step(.02, p.y));
   // an ear flicks now and then (the one on its x < 0 side: the one seen from the beach, by its secret)
   float ear = ss(.10, .0, length((p - vec3(-.37, .26, 1.72)) * vec3(2.2, 1., 1.3)) - .22) * step(p.x, 0.);
   p.x += ear * uDog.z * .05 * (.5 - p.y) * 2.; p.y += ear * abs(uDog.z) * .02;
@@ -326,9 +326,7 @@ export function createWampo({ Q }, U, L, F, big, wd) {
   const ud = { ...U, uAt: { value: new V3() }, uX: { value: new V3() }, uY: { value: new V3() }, uZ: { value: new V3() }, uDog: { value: new THREE.Vector4(S, 0, 0, 0) },
     uSkyL: { value: new THREE.Vector4(...(wd.look.sky || [0.5, 0.6, 0.8, 0.4])) }, ...petUniforms() };
   const pet = createDogPet({ U, F, ud, dogO, dx, m, dz, S, bend: S / (2 * V.lake), group });   // the hand that strokes it (dogpet.js)
-  let dog = null, mesher = null, nrmAt = 0, built = null, skin = null;
-  // the top of the dog under (x, z) (units of dog.js): the drawn skin once it is made, its field before
-  const dogAt = (x, z) => { const h = skin ? skin(x, z) : -1; return h > 0 ? h : dogTop(x, z); };
+  let dog = null, mesher = null, nrmAt = 0, built = null;
   function buildDog(budgetMs) {
     const t0 = performance.now();
     if (!mesher) mesher = makeMesher(0.04);
@@ -338,7 +336,7 @@ export function createWampo({ Q }, U, L, F, big, wd) {
     g.setAttribute('position', new THREE.BufferAttribute(built.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(built.nrm, 3)); g.setIndex(new THREE.BufferAttribute(built.idx, 1));
     g.boundingSphere = new THREE.Sphere(new V3(), 1e12);
     dog = new THREE.Mesh(g, worldMaterial({ vert: DOG_VERT, frag: DOG_FRAG, uniforms: ud })); dog.frustumCulled = false; dog.name = 'wampo dog'; group.add(dog);
-    mesher = null; skin = meshTop(built);
+    mesher = null;
   }
 
   // ---- its back is ground: the height at (x, z) of the game's coordinates, given the lake's own ground there
@@ -367,12 +365,12 @@ export function createWampo({ Q }, U, L, F, big, wd) {
       if (fh > -1e8) top = Math.max(top, lvl + fh);
       const lx = X / S, lz = Z / S;
       if (lx > DOG.lo[0] - 0.5 && lx < DOG.hi[0] + 0.5 && lz > DOG.lo[2] - 0.5 && lz < DOG.hi[2] + 0.5) {
-        let h = dogAt(lx, lz);
+        let h = dogTop(lx, lz);
         // (when the ear flicks, its flap rises and swings out as DOG_VERT moves it: the duck stays on top of it)
         const f = ud.uDog.value.z;
         if (f !== 0 && lx < 0.2) {
           const ew = (x, y) => { const d = Math.hypot((x + 0.37) * 2.2, y - 0.26, (lz - 1.72) * 1.3) - 0.22; return x > 0 ? 0 : d >= 0.1 ? 0 : d <= 0 ? 1 : 1 - (d / 0.1) * (d / 0.1) * (3 - 2 * d / 0.1); };
-          const ddx = h > 0 ? ew(lx, h) * f * 0.1 * (0.5 - h) : 0, h1 = dogAt(lx - ddx, lz);
+          const ddx = h > 0 ? ew(lx, h) * f * 0.1 * (0.5 - h) : 0, h1 = dogTop(lx - ddx, lz);
           if (h1 > 0) h = Math.max(h, h1 + ew(lx - ddx, h1) * Math.abs(f) * 0.02);
         }
         if (h > 0) { h += BREATH * breath(G.uTime.value) * breathW(lx, h, lz); top = Math.max(top, lvl + h * S); }
@@ -390,9 +388,8 @@ export function createWampo({ Q }, U, L, F, big, wd) {
       F.toUniverse(q.set(x, g0, z)).sub(g.at);
       const lx = q.dot(g.x) / s, lz = q.dot(g.z) / s;
       if (lx < B.lo[0] || lx > B.hi[0] || lz < B.lo[2] || lz > B.hi[2]) continue;
-      // (on what is drawn once its mesh is made: sleepers.js g.skin; before, its field)
-      const hm = g.skin ? g.skin(lx, lz) : null, h = hm === null ? topOf(A, lx, lz) : 0; if (hm === null && h < 0.01) return g0;
-      const rise = (hm === null ? h - s / (2 * wd.r) * (lx * lx + lz * lz) : hm) * s - q.dot(g.up);
+      const h = topOf(A, lx, lz); if (h < 0.01) return g0;
+      const rise = (h - s / (2 * wd.r) * (lx * lx + lz * lz)) * s - q.dot(g.up);
       return rise > 0 ? g0 + rise : g0;
     }
     return g0;
