@@ -6,6 +6,7 @@ import { DOG } from './dog.js';
 import { bake } from './sleepers.js';
 import { POND_HALF } from './ponds.js';
 import { createLife } from './lakelife.js';
+import { createFinds } from './lakefinds.js';
 
 const { sqrt, min, max, abs, hypot, sin, cos, PI, atan2 } = Math;
 const sst = (a, b, x) => { x = (x - a) / (b - a); x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
@@ -495,7 +496,7 @@ export function createUnder(air, { floorAt, S, V, pond, tier }) {
     const x = new V3().crossVectors(up, z), o = new V3(X, flY(X, Z), Z), at = (a, b, c, t = new V3()) => t.copy(o).addScaledVector(x, a * size).addScaledVector(up, b * size).addScaledVector(z, c * size);
     return { o, x, up, z, size, at, floor: (a, c) => { const p = at(a, 0, c); return (flY(p.x, p.z) - p.y) / size; } };
   };
-  let places = null, PC = null, box = null;      // (found at the first frame: wampo.js's floor is not ready before)
+  let places = null, PC = null, box = null, finds = null;      // (found at the first frame: wampo.js's floor is not ready before)
   const list = [], note = (name, mesh, more = {}) => { const g = mesh.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3; mesh.frustumCulled = false; mesh.name = name; mesh.visible = false; group.add(mesh); const o = { name, mesh, triangles: n * (g.isInstancedBufferGeometry ? g.instanceCount : 1), draws: 1, ...more }; list.push(o); return o; };
   const mat = (vert, frag, uniforms, more = {}) => worldMaterial({ vert, frag, uniforms: { ...air, ...uniforms }, ...more });
   const sunL = (P) => { const s = G.uSun.value, l = [air.uX, air.uY, air.uZ].map((u) => s.dot(u.value)), v = new V3(...l); return [v.dot(P.x), v.dot(P.up), v.dot(P.z)]; };
@@ -504,7 +505,8 @@ export function createUnder(air, { floorAt, S, V, pond, tier }) {
   const uBar = { value: new THREE.Vector4((DOG.lo[0] + DOG.hi[0]) / 2 * S, (DOG.lo[2] + DOG.hi[2]) / 2 * S, 1 / ((DOG.hi[0] - DOG.lo[0]) / 2 * S + 100), 1 / ((DOG.hi[2] - DOG.lo[2]) / 2 * S + 120)) };
   function start() {
     places = { catfish: lie(CAT), ball: lie(BALL), bone: lie(BONE) }; PC = places.catfish;
-    const keep = [[PC.at(0, 0, 0.35), 150, 210], [PC.at(0.45, 0, -1.2), 110, 110], [places.ball.o, 46, 46], [places.bone.o, 78, 78]].map(([p, a, b]) => new THREE.Vector4(p.x, p.z, 1 / a, 1 / b));
+    finds = createFinds(air, { LK, PUT, LIGHT }, lie); group.add(finds.mesh); places.boat = finds.boat; places.clam = finds.clam;   // the sunk toy boat, the clam (lakefinds.js)
+    const keep = [[PC.at(0, 0, 0.35), 150, 210], [PC.at(0.45, 0, -1.2), 110, 110], [places.ball.o, 46, 46], [places.bone.o, 78, 78], ...finds.keep].map(([p, a, b]) => new THREE.Vector4(p.x, p.z, 1 / a, 1 / b));
     box = { uBowl: { value: V.Rc }, uBar, uKeep: { value: keep } };
     jobs.push([catfish, PC, finishCatfish], [ball, places.ball, finishToy], [bone, places.bone, finishToy]);
   }
@@ -592,6 +594,7 @@ export function createUnder(air, { floorAt, S, V, pond, tier }) {
     if (life) life.show(air.uSea.value.w < 150 && side < 6500, air.uSea.value.w);
     bubbles.mesh.visible = air.uSea.value.w < 400 && hypot(c.x - PC.o.x, c.z - PC.o.z) < 900;
     uBr.value.y = 0.5 - 0.5 * cos(time * 0.55);
+    finds.update(dt, time, c);
     school(time);
   }
   return { group, update, list, get places() { return places; }, loops: LOOPS, swimAt, flY };

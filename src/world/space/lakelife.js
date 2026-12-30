@@ -97,7 +97,7 @@ void main() {
   if (kind < .5) glow = P * (ss(.84, .99, y) * 2.6 + .35 * y) * pulse;
   else if (kind < 1.5) { float b = step(.45, y); alb = mix(vec3(.20, .45, .24), mix(P, vec3(1.), .3), b); glow = mix(vec3(1., .86, .5), P, .55) * b * (1.6 + 1.4 * pulse); }
   else if (kind < 2.5) { float g = sin(vP.x * 3.3 + 1.7 * sin(vP.z * 2.1)) * sin(vP.z * 3.1 + 1.5 * sin(vP.x * 1.7)); alb *= .65 + .35 * ss(-.3, .3, g); glow = P * (ss(.6, .95, g) * 1.6 + .12) * pulse; }
-  else { vec2 l = abs(fract(vec2(vUv.x * 5. + vUv.y * 3., vUv.x * 5. - vUv.y * 3.) * 1.6) - .5); if (min(l.x, l.y) > .3 && y > .06) discard; glow = P * (ss(.8, 1., y) * 1.6 + .25) * pulse; }
+  else { float v = abs(fract(vUv.x * 4. / (.25 + y) + .5) - .5), c2 = abs(fract(y * 7.) - .5); alb *= .6 + .4 * ss(.03, .09, min(v, c2)); glow = P * (ss(.8, 1., y) * 1.6 + .25) * pulse; }   // (a fan: fine veins out from its foot, and across)
   float up = dot(n, uY); vec3 sun = sunIn(vP.xyz, vP.w, max(d, 40.), up), fill = fillIn(up, vP.w);
   vec3 c = alb * (sun * (.45 + .8 * sat(dot(n, uSun))) + fill) + glow * ss(-2., -12., vP.w);
   fragColor = fin(lakeMedium(c, vWp, vP.w, uY));
