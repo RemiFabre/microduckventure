@@ -56,7 +56,7 @@ void main() {
   a *= t < 1. ? .5 + .5 * ss(.3, .8, k) : (.35 + .65 * ss(.35, .75, vn(vec2(s.x * 6., t * 9. - uTime * .8)))) * ss(1.6, 1.05, t);
   vec3 alb = mix(vec3(.62, .86, .9), vec3(1.), ss(.4, .8, k) * .8 + ss(.8, 1.05, t) * .5);
   vec3 c = alb * (SUNC * 1.35 * (sat(dot(n, uSun)) * .3 + .7) + uSkyL.rgb * (uSkyL.w * 1.7) + vec3(.06));
-  a *= .92;
+  a *= .92 * ss(3., 18., d);   // (thin right in front of the camera, as the spray is: going over or under a fall, the duck stays in view)
   fragColor = vec4(min(throughAir(c, rd), vec3(40.)) * a, a);
 }`;
 

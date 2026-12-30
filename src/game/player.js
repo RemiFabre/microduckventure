@@ -265,6 +265,9 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
       if (P.mode === 'walk' && !swimOff && P.grounded && I.boost && mag > 0.3 && deep && !big) { vel.y = 3.4; P.grounded = false; P.hopLeft = 1.2; events.onHop?.(); }
       if (P.mode !== 'walk') { /* pushed off this frame: the swim or the flight takes over */ }
       else if (!P.grounded) { vel.y -= g * dt; pos.y += vel.y * dt; if (pos.y <= h) { pos.y = h; const hard = min(1, -vel.y / (12 * Sw)); vel.y = 0; P.grounded = true; P.hopLeft = 0; events.onStep?.(0.5 + 0.5 * hard, true); if (big) C.shake = P.pow.stomp ? 2 : 1; } }
+      // (the ground falls away sheer, more than 4 m at once: off a cliff, the duck falls; it slid down 55 m in a tenth of a
+      // second over Lake Wampo's waterfalls, the camera left on the cliff top and then through the rock)
+      else if (pos.y - h > 4 * S) { P.grounded = false; vel.y = min(vel.y, 0); }
       else { pos.y = damp(pos.y, h, 30 / slow, dt); if (pos.y < h - 0.02 * S) pos.y = h - 0.02 * S; }
       P.pitch = damp(P.pitch, 0, 8, dt); P.moving = damp(P.moving, mag * (I.boost ? 1 : 0.6), 10, dt);
       P.climb = 0; P.prone = damp(P.prone, 0, 10 / slow, dt);
@@ -581,6 +584,12 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
     }
     C.pos.copy(want);
     // keep the camera out of the ground and off the waterline
+    // (a cliff right behind the duck, lifting the camera more than 6 m: it comes forward to just past the cliff's edge
+    // instead, at its own height. Going over Lake Wampo's waterfalls it stayed on the cliff top, looking down the rock
+    // at a duck far below)
+    { const m = 0.5 * pow(S, 0.5); if (ground(C.pos.x, C.pos.z) + m - C.pos.y > 6 * S && ground(pos.x, pos.z) + m <= C.pos.y) {
+      let a = 0, b = 1; for (let i = 0; i < 7; i++) { const t = (a + b) / 2; if (ground(C.pos.x + (pos.x - C.pos.x) * t, C.pos.z + (pos.z - C.pos.z) * t) + m > C.pos.y) a = t; else b = t; }
+      const t = min(1, b + 3 * S / max(hypot(pos.x - C.pos.x, pos.z - C.pos.z), 1e-3)); C.pos.x += (pos.x - C.pos.x) * t; C.pos.z += (pos.z - C.pos.z) * t; } }
     const gh = ground(C.pos.x, C.pos.z) + 0.5 * pow(S, 0.5); if (C.pos.y < gh) C.pos.y = gh;
     if (P.under) { if (C.pos.y > -1.1) C.pos.y = -1.1; } else if (C.pos.y < 0.5 && !P.dry) C.pos.y = 0.5;
     camera.position.copy(C.pos);

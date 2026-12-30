@@ -76,7 +76,7 @@ export function createSpace(ctx) {
     return wd;
   });
   let cur = null, frameDt = 0, gearK = 0, earthAlt = 1e9;
-  const flowG = new THREE.Vector3(), homeG = new THREE.Vector3(), carry = new THREE.Vector3();   // the current that carries the duck (the game's axes, m/s); the game's home; a river's current alone (for the speed shown)
+  const flowG = new THREE.Vector3(), homeG = new THREE.Vector3(), carry = new THREE.Vector3(), lastCarry = new THREE.Vector3(); let carryT = 0;   // the current that carries the duck (the game's axes, m/s); the game's home; a river's current alone (for the speed shown); the river's current as the duck left it (over a waterfall's edge)
 
   // ---- places worth an arrow: home, then every world and the giant, found or not (the game draws the arrows
   // and saves which are found)
@@ -370,7 +370,11 @@ export function createSpace(ctx) {
     if (warp) { hole.travel(P, pU, dtT, warp, api, homeG); flowG.add(hole.flow); }
     // Lake Wampo's rivers carry whoever is in them, on foot, swimming or in the boat, towards the lake (rivers.js)
     if (cur && cur.flow && dtT > 0 && !hole.busy && (P.mode === 'walk' || P.mode === 'swim' || P.mode === 'boat')
-      && P.pos.y - Math.max(cur.ground(P.pos.x, P.pos.z), cur.sea ? 0 : -1e9) < 2.5 && cur.flow(P.pos.x, P.pos.z, v) > 0) { P.pos.addScaledVector(v, dtT); flowG.add(v); carry.copy(v); }
+      && P.pos.y - Math.max(cur.ground(P.pos.x, P.pos.z), cur.sea ? 0 : -1e9) < 2.5 && cur.flow(P.pos.x, P.pos.z, v) > 0) { P.pos.addScaledVector(v, dtT); flowG.add(v); carry.copy(v); lastCarry.copy(v); carryT = 0; }
+    // (over a waterfall's edge the current throws the walker out with the water, for as long as the fall lasts: it fell
+    // straight down the cliff's face, inside its rock as drawn, the camera with it)
+    else if (cur && cur.flow && dtT > 0 && P.mode === 'walk' && !P.grounded && !hole.busy && carryT < 6 && lastCarry.lengthSq() > 0) { carryT += dtT; P.pos.addScaledVector(lastCarry, dtT); flowG.add(lastCarry); carry.copy(lastCarry); }
+    else lastCarry.set(0, 0, 0);
     handOver();
     if (api.scene) { beyondT = 0; beyond.on = false; haveU = false; } else outThere(pU, P, dtT);
     // found: the duck has come within a radius of its ground (a small world: within 3 km)
