@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLSL_COMMON, worldMaterial } from '../../core/shaderlib.js';
 import { OUT, SPACE_GLSL, DEPTH_GLSL, KM } from './common.js';
-import { radiusAt, volcanoR, hashu } from './surface.js';
+import { radiusAt, volcanoR, lakeRadius, hashu } from './surface.js';
 import { onRiver } from './rivers.js';
 import { modeller } from '../../game/creatures.js';
 import { damp, clamp, sstep } from '../../core/math.js';
@@ -47,7 +47,49 @@ export const FAUNA = [
 ];
 
 // ---------------------------------------------------------------- the models
+// The little Reachy Minis of Lake Wampo (all round the lake): a cast of
+// its own, made with the lake and never before (createFauna's opt.cast), so it is not in the game's list of
+// creatures. still: it stands where it is and turns on its base; shore: only on the lake's beach, this many metres
+// from the water (nearest, farthest).
+export const MINIS = [
+  { id: 'reachymini', name: 'Reachy Mini', rarity: 'common', how: '', world: 'wampo', slots: 14, share: 1, n: [2, 4],
+    size: 1.3, r: 0.8, far: 180, go: 1, run: 1, step: 1, leg: 0, shy: 0, turn: 1.1, tall: 0.96, seen: 0, still: true, shore: [6, 70], icon: '' },
+];
+// a box with round edges and corners (an egg whose sides are pushed out), nu x nv facets
+const roundBox = (m, c, h, col, nu = 12, nv = 8, e = 0.42) => {
+  const pw = (x) => Math.sign(x) * Math.pow(abs(x), e);
+  const at = (i, j) => { const u = (i / nu) * TAU + PI / nu, v = (j / nv) * PI; return [c[0] + h[0] * pw(sin(v) * sin(u)), c[1] + h[1] * pw(cos(v)), c[2] + h[2] * pw(sin(v) * cos(u))]; };
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const p = at(i, j), q = at(i + 1, j), r = at(i, j + 1), s = at(i + 1, j + 1); if (j > 0) m.tri(p, q, r, c, col); if (j < nv - 1) m.tri(q, s, r, c, col); }
+};
 const MODELS = {
+  // Reachy Mini, from the robot's own measures (reachy.js; millimetres, x to the front, y to its left, z up): the
+  // egg of its body open at the top, the neck, the wide head, a large lens and a small one, the two antennas with
+  // their springs. 260 mm to one unit: 0.96 high at the top of its head.
+  reachymini(m) {
+    const k = 1 / 260, P = (x, y, z) => [y * k, z * k, x * k];
+    const white = [0.9, 0.9, 0.92], foot = [0.1, 0.105, 0.115], dark = [0.05, 0.052, 0.058], rim = [0.03, 0.03, 0.034], glass = [0.012, 0.014, 0.02], spring = [0.3, 0.3, 0.32], tip = [1, 0.82, 0.5];
+    m.limb(P(0, 0, 0), P(0, 0, 22), 61 * k, 61 * k, foot, 12);
+    m.limb(P(0, 0, 20), P(0, 0, 58), 62 * k, 77 * k, white, 12);                       // the round bottom of the egg
+    m.limb(P(0, 0, 58), P(0, 0, 146), 77 * k, 73 * k, white, 12);
+    m.limb(P(0, 0, 146), P(9, 0, 176), 73 * k, 58 * k, white, 12);                     // its rim, higher at the front
+    m.limb(P(4, 0, 150), P(9, 0, 177), 66 * k, 50 * k, dark, 10);                      // the dark inside
+    m.limb(P(0, 0, 130), P(0, 0, 176), 30 * k, 30 * k, dark, 8);                       // the neck
+    m.on(HEAD, 0, 165 * k, 0);
+    roundBox(m, P(-5, 0, 202), [75 * k, 46.5 * k, 46.5 * k], white);
+    // the face: the large lens on its right, the small one on its left, the bridge and its camera
+    for (const [y, r] of [[-32.5, 22], [32.5, 17]]) {
+      m.limb(P(38, y, 202), P(45.4, y, 202), r * k, r * k, rim, 12);
+      m.limb(P(45, y, 202), P(47.2, y, 202), (r - 3) * k, (r - 3.6) * k, glass, 12);
+      m.shine(0.7); m.egg(...P(47.4, y + r * 0.3, 202 + r * 0.32), r * 0.13 * k, r * 0.13 * k, 0.4 * k, [1, 1, 1], 5, 3); m.shine(0);   // a glint
+    }
+    m.limb(P(43.5, -12, 202), P(43.5, 12, 202), 2.8 * k, 2.8 * k, rim, 4); m.limb(P(41, 0, 202), P(47.5, 0, 202), 5.2 * k, 5.2 * k, rim, 8);
+    m.both((s) => {
+      m.limb(P(-36, s * 55, 220), P(-36, s * 67, 220), 11 * k, 11 * k, rim, 8);        // the small motor at its foot
+      m.limb(P(-36, s * 57, 226), P(-40, s * 66, 388), 2.6 * k, 2.2 * k, rim, 4);
+      m.limb(P(-36.8, s * 59, 258), P(-37.4, s * 60.2, 281), 5.2 * k, 5.2 * k, spring, 6);
+      m.shine(1); m.egg(...P(-40, s * 66, 390), 5 * k, 5 * k, 5 * k, tip, 5, 4); m.shine(0);
+    });
+  },
   cheesemouse(m) {
     const fur = [0.52, 0.47, 0.44], belly = [0.88, 0.82, 0.74], pink = [0.96, 0.6, 0.6], coat = (n) => (n[1] < -0.45 ? belly : fur);
     m.egg(0, 0.2, -0.02, 0.17, 0.16, 0.27, coat, 9, 7);
@@ -271,7 +313,13 @@ export function createFauna(U, F, worlds, L, opt = {}) {
   }
   function fits(wd, n, pr) {
     if (pr.slope > 0.5) return false;
-    const V = wd.lat.volc; if (V && volcanoR(n.x, n.y, n.z, V) > 0) return false;
+    const V = wd.lat.volc, sc = byWorld[wd.id] && byWorld[wd.id][0];
+    if (sc && sc.shore) {
+      // a kind of the lake's shore: only on its beach
+      if (!V) return false;
+      const ca = n.x * V.mx + n.y * V.my + n.z * V.mz, ra = pr.R * sqrt(max(1 - ca * ca, 0)), Rl = lakeRadius(V);
+      if (ca <= 0 || ra < Rl + sc.shore[0] || ra > Rl + sc.shore[1]) return false;
+    } else if (V && volcanoR(n.x, n.y, n.z, V) > 0) return false;
     if (wd.lat.riv && onRiver(wd.lat.riv, n.x, n.y, n.z, 3)) return false;
     q3.copy(n).multiplyScalar(pr.R).add(wd.c);   // the place, in the universe
     for (const t of vehicles) {
@@ -297,6 +345,15 @@ export function createFauna(U, F, worlds, L, opt = {}) {
     // the group's middle: somewhere in the cube's patch of ground
     const n0 = new V3(nx, ny, nz); t1.crossVectors(n0, abs(ny) < 0.9 ? AY : AX).normalize(); t2.crossVectors(n0, t1);
     n0.addScaledVector(t1, (h01(i, j, k, s + 31) - 0.5) * 0.6 * CELL / wd.r).addScaledVector(t2, (h01(i, j, k, s + 37) - 0.5) * 0.6 * CELL / wd.r).normalize();
+    if (c.shore) {
+      // the group's middle goes onto the beach, at its own bearing from the lake's middle, nearer the water than not
+      const V = wd.lat.volc; if (!V) return null;
+      const ca = n0.x * V.mx + n0.y * V.my + n0.z * V.mz, ra = V.lake * sqrt(max(1 - ca * ca, 0)), Rl = lakeRadius(V);
+      if (ca <= 0 || ra < Rl - 110 || ra > Rl + c.shore[1] + 110) return null;
+      const u = h01(i, j, k, s + 41), th = Math.asin(min((Rl + c.shore[0] + 4 + (c.shore[1] - c.shore[0] - 8) * u * u) / V.lake, 1));
+      t1.set(n0.x - V.mx * ca, n0.y - V.my * ca, n0.z - V.mz * ca).normalize();
+      n0.set(V.mx, V.my, V.mz).multiplyScalar(cos(th)).addScaledVector(t1, sin(th)).normalize();
+    }
     return { n0, c, count: c.n[0] + floor(h01(i, j, k, s + 11) * (c.n[1] - c.n[0] + 0.999)), seed: h01(i, j, k, s + 23), live: 0, stamp: 0, i, j, k };
   }
   // (first in the list: they have their slots before the groups met by chance)
@@ -350,7 +407,14 @@ export function createFauna(U, F, worlds, L, opt = {}) {
     const room = big ? 0.9 * P.size + 6 : c.shy, flee = room > 0 && d < room && (big || (P.speed || 0) > 1.2 || d < c.shy * 0.5);
     const hd = o.n.distanceTo(o.n0) * wd.r, limit = c.roam || (big ? 60 : 26);
     let want = 0, turned = false;
-    if (flee && hd < limit && dl > 1e-3) { want = c.run; b.copy(a); turned = true; o.t.copy(o.n); o.wait = 1.5 + 2 * o.seed; }
+    if (c.still) {
+      // it stands on its base: it turns to face the duck that comes near, else another way now and then
+      if (d < 16 && dl > 1e-3) { b.copy(a).negate(); turned = true; }
+      else {
+        if ((o.wait -= dt) < 0) { o.wait = 4 + 9 * Math.random(); const an = Math.random() * TAU; t1.crossVectors(o.n, abs(o.n.y) < 0.9 ? AY : AX).normalize(); t2.crossVectors(o.n, t1); o.t.copy(t1).multiplyScalar(cos(an)).addScaledVector(t2, sin(an)); }
+        tang(b, o.t, o.n); if (b.lengthSq() > 1e-6) { b.normalize(); turned = o.h.dot(b) < 0.999; }
+      }
+    } else if (flee && hd < limit && dl > 1e-3) { want = c.run; b.copy(a); turned = true; o.t.copy(o.n); o.wait = 1.5 + 2 * o.seed; }
     else if (o.wait > 0) o.wait -= dt;
     else {
       tang(b, o.t, o.n); const e = o.t.distanceTo(o.n) * wd.r;
@@ -369,7 +433,7 @@ export function createFauna(U, F, worlds, L, opt = {}) {
     tang(o.h, o.h, o.n); if (o.h.lengthSq() < 1e-8) o.h.crossVectors(o.n, abs(o.n.y) < 0.9 ? AY : AX); o.h.normalize();
     // a step; out of the duck's way when it comes too close
     let step = o.sp * dt; b.copy(o.h);
-    if (!big && !c.fly && d < c.r + 0.55 && dl > 1e-3) { const push = min(c.r + 0.55 - d, 6 * dt); b.multiplyScalar(step).addScaledVector(a, push); step = b.length(); if (step > 1e-6) b.multiplyScalar(1 / step); }
+    if (!big && !c.still && !c.fly && d < c.r + 0.55 && dl > 1e-3) { const push = min(c.r + 0.55 - d, 6 * dt); b.multiplyScalar(step).addScaledVector(a, push); step = b.length(); if (step > 1e-6) b.multiplyScalar(1 / step); }
     if (step > 1e-5) {
       a.copy(o.n).addScaledVector(b, step / wd.r).normalize(); probe(wd, a, PR);
       if (fits(wd, a, PR)) { o.n.copy(a); o.R = PR.R; o.up.copy(PR.up); } else { o.sp = 0; o.t.copy(o.n0); o.wait = 0.8; }
@@ -490,7 +554,7 @@ export function createFauna(U, F, worlds, L, opt = {}) {
     if (wd !== curW) { clear(); curW = wd; }
     if (wd) {
       pl.copy(pU).sub(wd.c); scan(wd, cs);
-      if ((P.speed || 0) < 260) for (const e of groups.values()) if (e && !e.live && !e.bare && pUd.copy(e.n0).multiplyScalar(wd.r).distanceTo(pl) < e.c.far) settle(wd, e.c, e);
+      if ((P.speed || 0) < 260) for (const e of groups.values()) if (e && !e.live && !e.bare && pUd.copy(e.n0).multiplyScalar(e.R || (e.R = radiusAt(e.n0.x, e.n0.y, e.n0.z, wd.r, wd.lat))).distanceTo(pl) < e.c.far) settle(wd, e.c, e);   // (from the ground there: on a rise 200 m high the ball's own radius was out of reach)
       for (const o of walkers) {
         if (!o.on) continue;
         move(o, dt, P, pU);

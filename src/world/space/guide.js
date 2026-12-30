@@ -115,7 +115,7 @@ export function createGuide(U, F, places, radius = {}, balls = []) {
     else {
       // the nearest world not visited yet; it gives way only to one a third nearer (no flipping back and forth)
       let bd = 1e30;
-      for (const p of lit) { if (p.found) continue; const d = Math.max(pU.distanceTo(p.u) - p.r, 0) * weight(p); if (d < bd) { bd = d; t = p; } }
+      for (const p of lit) { if (p.found || p.locked) continue; const d = Math.max(pU.distanceTo(p.u) - p.r, 0) * weight(p); if (d < bd) { bd = d; t = p; } }
       if (auto && !auto.found && t !== auto && bd > 0.65 * Math.max(pU.distanceTo(auto.u) - auto.r, 0) * weight(auto)) t = auto;
       auto = t;
     }
@@ -136,6 +136,7 @@ export function createGuide(U, F, places, radius = {}, balls = []) {
         w.copy(B.c).sub(camU); const t = w.dot(v) / D;
         if (t > 0 && t < D && w.lengthSq() - t * t < B.r * B.r) { hid = true; break; }
       }
+      if (p.locked) hid = true;   // a place that is still closed has no light and no name
       p.hidden = hid;
       seen[i] += ((hid ? 0 : 1) - seen[i]) * Math.min(1, dt * 6);
       F.dirToGame(v);

@@ -10,10 +10,20 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
+# Four parts side by side (about 5 minutes instead of 15): the page is built in each, and published from the first.
 jobs:
   check:
+    name: ${{ matrix.part.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - { name: 'chromium: newcomer, saves, phone', only: chromium, steps: 'newcomer,saves,phone', spots: 'flat,beach', browsers: chromium, first: true }
+          - { name: 'webkit and firefox: newcomer', only: 'firefox,webkit', steps: newcomer, spots: 'flat,beach', browsers: 'firefox webkit', first: false }
+          - { name: 'walking on flat ground', only: chromium, steps: walking, spots: flat, browsers: chromium, first: false }
+          - { name: 'walking up from the beach', only: chromium, steps: walking, spots: beach, browsers: chromium, first: false }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -25,19 +35,20 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npx playwright install --with-deps ${{ matrix.part.browsers }}
       # no graphics card on the runner: Mesa's software drivers let Firefox create a WebGL context
       - run: sudo apt-get install -y --no-install-recommends libgl1-mesa-dri libegl-mesa0 libglx-mesa0
       # the built page, kept as a download: a player version is published from it, never rebuilt on anyone's computer
       - run: mkdir -p page && node tools/build.mjs --room --out page/index.html
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - if: matrix.part.first
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: page
           path: page/index.html
           retention-days: 14
       # on a pull request, main's page too: the check then compares the size and loads a game saved in main
       - name: main's page
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && matrix.part.first
         run: |
           git fetch --depth=1 origin main
           git worktree add "$RUNNER_TEMP/main" FETCH_HEAD
@@ -45,7 +56,7 @@ jobs:
           (cd "$RUNNER_TEMP/main" && mkdir -p out && node tools/build.mjs --room --out out/main.html)
           echo "REF=--ref $RUNNER_TEMP/main/out/main.html" >> "$GITHUB_ENV"
       # a player version may weigh up to 3 MB; the official game stays under 2 MB
-      - run: npm run check -- --file page/index.html $REF $MAXKB --out check-out
+      - run: npm run check -- --file page/index.html $REF $MAXKB --only ${{ matrix.part.only }} --steps ${{ matrix.part.steps }} --spots ${{ matrix.part.spots }} --out check-out
         env:
           MAXKB: ${{ (startsWith(github.head_ref, 'version/') || startsWith(github.head_ref, 'v/issue-')) && '--max-kb 3000' || '' }}
           LIBGL_ALWAYS_SOFTWARE: '1'
@@ -53,6 +64,6 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: check-out
+          name: check-out-${{ strategy.job-index }}
           path: check-out
           retention-days: 7

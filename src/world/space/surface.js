@@ -75,7 +75,8 @@ export function volcano(r, m, o) {
   }
   const Dr = (2 * r * o.h + o.h * o.h) / (2 * (r + o.h - r * Math.cos(o.foot / r)));
   const Rm = o.round ? r + o.h - Dr : (o.foot * o.foot + o.h * o.h) / (2 * o.h), Dm = r + o.h - Rm, Dc = r + o.bottom + o.bowl;
-  return { mx: m.x, my: m.y, mz: m.z, Dm, Rm, C: 0, Dc, Rc: o.bowl, lake: r + o.bottom + o.lake, floor: r + o.bottom + o.lake - (o.sink || 0), cmin: Math.cos(1.1 * o.foot / r), foot: o.foot };
+  return { mx: m.x, my: m.y, mz: m.z, Dm, Rm, C: 0, Dc, Rc: o.bowl, lake: r + o.bottom + o.lake, floor: o.deep ? 0 : r + o.bottom + o.lake - (o.sink || 0),   // (deep: the bowl's own wall is the ground under the water: a lake to go down into)
+     cmin: Math.cos(1.1 * o.foot / r), foot: o.foot };
 }
 // the radius of its lake (metres): where the lake's level meets the bowl
 export function lakeRadius(V) {

@@ -36,7 +36,7 @@ void main() { float u = vU * 2. - 1., a = (1. - u * u) * vA; fragColor = vec4(ve
 export function createSlingshot({ scene, P, player, space }) {
   const st = { mode: 'free', assists: 0, passes: 0, world: null, low: 1e30, turn: 0, last: null, surgeT: 0, n: 0, lastT: -1e9 };
   const api = { st, on: {} };
-  const big = (space.worlds || []).filter((w) => w.r >= 10000);
+  const big = (space.worlds || []).filter((w) => w.r >= 10000 && w.id !== 'wampo'); // (not Lake Wampo: its arrival is a calm one)
   // the path: a ring of points (game coordinates, and the time each was laid), drawn as segments i -> i+1
   const pts = new Float32Array(NPT * 4).fill(-1);
   const g = new THREE.InstancedBufferGeometry();

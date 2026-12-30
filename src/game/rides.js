@@ -40,7 +40,10 @@ export function createRides(ctx) {
   P.ride = sail.wrapRide(P.ride);
   sail.on = {
     offer() { toast('Sail the disc of fire', 'Dive onto it: your boat lands on it', 4200); },
-    start() { audio.chirp(); buzz([15, 30, 15]); toast('The disc of fire', 'The stick turns the boat · forward sails it', 3200); },
+    start(held) { audio.chirp(); buzz([15, 30, 15]); const j = touchUI() ? 'HOP' : 'Space', k = touchUI() ? 'The stick sails the boat' : 'Arrows sail the boat';
+      if (held) toast('The edge of the black hole', k + ' · ' + j + ' jumps', 3600); else toast('The disc of fire', k + ' · ' + j + ' jumps · ' + j + ' again in the air to leave', 4200); },
+    hop() { audio.step(0.8); buzz(10); },
+    land(s) { audio.step(0.4 + 0.4 * s); buzz(8); },
     end(why) { if (why === 'jump' || why === 'rim') { audio.trail(); toast('Off the disc', 'Keep away from the hole', 2200); } },
   };
 

@@ -72,6 +72,39 @@ export const ACCESSORIES = {
     g.userData.update = (dt, t, sway) => { lamp.rotation.x = sway.z * 0.5; lamp.rotation.z = -sway.x * 0.5; glow.emissiveIntensity = 1.5 + 0.25 * Math.sin(t * 9.1) * Math.sin(t * 3.7 + 1); };
     return g;
   } },
+  // golden dog ears, Lake Wampo's secret (src/game/secret.js): two soft ears that hang at the sides of the head and swing
+  dogears: { slot: 'hat', anchor: 'crown', label: 'Golden ears', build() {
+    // warm bronze with a sheen (it must show on a yellow duck), a darker tip, and a small glint that twinkles
+    const fur = mat('#b8601a', { roughness: 0.34, metalness: 0.3, emissive: '#4a1e04', emissiveIntensity: 0.35 });
+    const tip = mat('#6e3109', { roughness: 0.45, metalness: 0.2 });
+    const shine = mat('#fff2c4', { roughness: 0.2, emissive: '#ffd36b', emissiveIntensity: 1.2 });
+    const g = group(), ears = [];
+    for (const s of [-1, 1]) {
+      // (the head is 5 cm wide just under the anchor and 8 cm lower down: each ear starts at its side and hangs clear of
+      // it, in two parts hinged at the middle, so it flops)
+      const low = group(
+        mesh(new THREE.SphereGeometry(1, 18, 12), fur, [0, -0.0150, 0], [0, 0, 0], [0.0068, 0.0190, 0.0175]),
+        mesh(new THREE.SphereGeometry(1, 14, 10), tip, [s * 0.0008, -0.0285, 0], [0, 0, 0], [0.0062, 0.0085, 0.0140]));
+      low.position.y = -0.0235;
+      const glint = mesh(new THREE.SphereGeometry(0.0021, 10, 8), shine, [s * 0.0068, -0.0085, 0.0060]);
+      const ear = group(mesh(new THREE.SphereGeometry(1, 18, 12), fur, [0, -0.0125, 0], [0, 0, 0], [0.0072, 0.0165, 0.0180]), low, glint);
+      ear.position.set(s * 0.0275, -0.0035, -0.002);
+      ear.userData = { s, low, a: 0, v: 0, b: 0, w: 0, ph: s * 1.3 }; ears.push(ear); g.add(ear);
+    }
+    // they swing: a spring on each ear pulled by the duck's lean (sway), the lower half lagging behind the upper
+    g.userData.update = (dt, t, sway) => {
+      const h = Math.min(Math.max(dt, 0), 0.05);
+      for (const e of ears) {
+        const u = e.userData, to = Math.max(-0.7, Math.min(0.7, -sway.x * 2.2)), tx = Math.max(-0.6, Math.min(0.6, sway.z * 1.8));
+        u.v += ((to - u.a) * 70 - u.v * 5.5) * h; u.a += u.v * h;
+        u.w += ((tx - u.b) * 55 - u.w * 5) * h; u.b += u.w * h;
+        e.rotation.z = u.s * 0.6 + u.a + 0.04 * Math.sin(t * 1.7 + u.ph); e.rotation.x = u.b;
+        u.low.rotation.z = -u.v * 0.06 + u.s * 0.12; u.low.rotation.x = -u.w * 0.05;
+      }
+      for (const e of ears) e.children[2].material.emissiveIntensity = 0.8 + 1.6 * Math.max(0, Math.sin(t * 2.6 + e.userData.ph)) ** 8;
+    };
+    return g;
+  } },
   // a cowboy hat from the land: a pinched crown and a brim rolled up at the sides
   cowboy: { slot: 'hat', anchor: 'crown', label: 'Cowboy hat', build() {
     const felt = mat('#b9824c', { roughness: 0.92, side: THREE.DoubleSide }), g = group();

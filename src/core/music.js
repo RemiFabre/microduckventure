@@ -51,6 +51,20 @@ export const THEMES = {
     bass: '0:1 0:1 3:1 0:1 2:1 0:1 3:1 2:1', arp: '-:2 4:1 -:3 4:1 -:1', tick: '..x...xx',
     L: { wave: 'square', vol: 0.054, att: 0.006, sus: 0.45, tau: 0.1, rel: 0.03, gate: 0.85, lp: 2300 }, B: { vol: 0.09, gate: 0.75, lp: 1000 }, A: { wave: 'pulse', vol: 0.026, gate: 0.8, lp: 1800 }, T: 0.016, echo: 0.12, echoSteps: 3, wet: 0.2,
   },
+  wampo: {
+    name: 'Moonwater', key: 'Eb major, Eb minor in its middle', scale: 'C C# D D# F F# G G# A# B', bpm: 83.33, bar: 16, beat: 4, vol: 1,
+    chords: 'D# G# Cm A# D# G#/Fm A# D# D#m B C# A# D#m G#m F# A# D# G# Cm/G# Fm/A# D# G#/A#',
+    lead: [
+      'D#5:4 G5:4 A#5:8', 'C6:12 G#5:4', 'G5:8 A#5:4 G5:4', 'F5:16',
+      'D#5:4 G5:4 C6:8', 'D#6:12 C6:4', 'A#5:8 G#5:4 F5:4', 'G5:16',
+      'A#5:8 F#5:4 G#5:4', 'D#5:12 C#5:4', 'G#5:8 F5:4 D#5:4', 'D5:12 -:4',
+      'F#5:4 A#5:4 C#6:8', 'B5:12 G#5:4', 'A#5:8 G#5:4 F#5:4', 'F5:16',
+      'D#5:4 G5:4 A#5:8', 'C6:12 G#5:4', 'G5:8 F5:4 D#5:4', 'G#5:8 F5:4 D5:4',
+      'D#5:16', '-:16',
+    ],
+    bass: '0:8 0:8', arp: '0:2 2:2 3:2 4:2 5:2 4:2 3:2 2:2',
+    L: { wave: 'soft', vol: 0.085, att: 0.02, sus: 0.5, tau: 0.5, rel: 0.12, gate: 0.97, lp: 2200 }, B: { vol: 0.055, gate: 1, lp: 600 }, A: { wave: 'soft', vol: 0.03, gate: 2, lp: 2000 }, T: 0, echo: 0.35, echoSteps: 3, wet: 0.7,
+  },
 };
 
 const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -84,6 +98,7 @@ export function score(th) {
 export function themeFor(s) {
   const m = s.mode;
   if (m === 'room') return null;
+  if (s.place === 'wampo') return 'wampo';              // the lake's own lullaby, whatever the duck rides there
   if (m === 'drive' || m === 'boat') return m;
   if (m === 'climb') return undefined;                    // the ladder, a second or two
   if (s.medium === 'space') return 'space';

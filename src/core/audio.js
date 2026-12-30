@@ -155,7 +155,8 @@ function buildGraph(ac, ambience) {
     const room = s.mode === 'room', jet = s.mode === 'jet', live = !room;
     for (const [b, on] of [[W, water], [A, air], [S, space]]) { to(b.d.gain, on ? bedK : 0, FADE); to(b.w.gain, on ? bedK : 0, FADE); }
     // (while the jingle of leaving the Earth sings, everything of the bed and of speed steps out: the melody alone)
-    const pure = !!(mus && mus.pure), bedLv = pure ? 0 : ambience * (room ? ROOM : under), bedT = pure ? 0.6 : FADE;
+    const pure = !!(mus && (mus.pure || mus.id === 'wampo')),   // (and the lake's lullaby)
+    bedLv = pure ? 0 : ambience * (room ? ROOM : under), bedT = pure ? 0.6 : FADE;
     to(amb.gain, bedLv, bedT); to(ambWet.gain, bedLv, bedT);
     if (air) to(pad.gain, music ? 0.2 : 0.7, 0.8); // the theme brings its own chords
 

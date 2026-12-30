@@ -7,8 +7,9 @@ body:
       value: |
         Any language is fine. Describe what a player would see and do. You don't need to know how the code works.
         Ideas can become player versions: whole copies of the game with your idea in them, with their own link and
-        your name on their card, that never change the official game. An agent (ours or anyone's) may build yours;
-        we answer here and mention you when it is ready to play. See VERSIONS.md.
+        your name on their card, that never change the official game. When the maintainer adds the label `build`,
+        our builder makes yours and answers here with the link to play it. With a coding agent of your own you can
+        also make it yourself: see VERSIONS.md.
   - type: textarea
     id: idea
     attributes:

@@ -1,1 +1,8 @@
 blank_issues_enabled: true
+contact_links:
+  - name: Play the game
+    url: https://remifabre-microduckventure.static.hf.space/
+    about: MicroDuckventure in your browser, on a phone or a computer.
+  - name: Make your own version with your coding agent
+    url: https://github.com/RemiFabre/microduckventure/blob/main/VERSIONS.md
+    about: The steps, the card, and how a version reaches the shelf.

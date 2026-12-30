@@ -14,6 +14,8 @@ import { max, min, hypot, sin, cos } from '../core/math.js';
 
 const NP = 4000;   // puffs of smoke
 const NM = 2400;   // marks in the dust
+const TRACKS = false;   // (off: on the small worlds the tracks read as dark round blots in a line behind the duck, a
+                       // giant's 12 m wide; the code stays, for a lighter, smaller version)
 const LIFE = 70;   // seconds a puff lives
 
 const V_PUFF = /* glsl */`
@@ -119,7 +121,7 @@ export function createSkywrite({ scene, P, player, terrain }) {
     puffs.visible = now - lastPuffT < LIFE;
     // the tracks, on the other worlds: a footprint every stride, ruts behind the wheels (one behind the scooter, whose
     // two wheels run in line; two behind the others)
-    if (away && (P.mode === 'walk' || P.mode === 'drive') && P.grounded !== false) {
+    if (TRACKS && away && (P.mode === 'walk' || P.mode === 'drive') && P.grounded !== false) {
       const sp = hypot(P.vel.x, P.vel.z), s = max(1, P.size || 1);
       st.stepD += sp * dt;
       const stride = P.mode === 'drive' ? 0.45 : 0.42 * s;

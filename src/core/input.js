@@ -14,12 +14,14 @@
 // Keyboard: arrows or WASD steer and go, Shift boosts, Space is the second action: a jump on the ground, the brake in
 // water and air (hold to stop; the duck then stays put until it is told to go). Mouse: drag like a thumb, right button
 // boosts. Gamepad: left stick, A or the right trigger boosts, B, X or Y is the second action. jump is 1 for the one
-// frame after the press, brake while held.
+// frame after the press, brake while held. back is 1 while the back key alone is held: it counts at once, before the
+// key's ease-in has brought steer.y down to where a pull means backing up (with Shift held too, the first tenth of a
+// second drove ahead).
 // ============================================================================
 import { hypot, min, max, abs, clamp } from './math.js';
 
 export function createInput(el, opts = {}) {
-  const S = { x: 0, y: 0, go: 0, boost: 0, jump: 0, brake: 0, touch: false, any: false, lvl: 0, sg: 0, stick: { on: false, thumb: false, wait: false, x0: 0, y0: 0, x: 0, y: 0, lx: 0, ly: 0, r: 60, lvl: 1 } };
+  const S = { x: 0, y: 0, go: 0, boost: 0, back: 0, jump: 0, brake: 0, touch: false, any: false, lvl: 0, sg: 0, stick: { on: false, thumb: false, wait: false, x0: 0, y0: 0, x: 0, y: 0, lx: 0, ly: 0, r: 60, lvl: 1 } };
   const keys = new Set();
   let ptr = -1, padBoost = 0, jumpAt = 0, padJump = 0, btnBrake = 0, btnBoost = 0;
   // the stick's level (1 to top), kept while the thumb is up; when the thumb came down and how far it went (a tap)
@@ -126,7 +128,7 @@ export function createInput(el, opts = {}) {
     if (boost) go = 1;
     // (with Shift or a pad's boost held as well, the gear is counted the keyboard's way)
     if (boost && !thumbBoost) S.sg = 0;
-    S.x = clamp(x, -1, 1); S.y = clamp(y, -1, 1); S.go = go; S.boost = boost;
+    S.x = clamp(x, -1, 1); S.y = clamp(y, -1, 1); S.go = go; S.boost = boost; S.back = ty < 0 ? 1 : 0;
     S.brake = K('Space') || btnBrake || padJump ? 1 : 0;
     S.jump = jumpAt && performance.now() - jumpAt < 250 ? 1 : 0; jumpAt = 0; // a press made while the menu was up is forgotten
     return S;

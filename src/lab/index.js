@@ -148,7 +148,7 @@ export function createLab(ctx) {
   // ---- idea 16 (batch 2): the gravity slingshot: skim low round a world, turn, come out faster; the path glows
   const sling = createSlingshot({ scene, P, player, space: ctx.space });
   sling.on = {
-    start(w) { if (!sling.st.saidStart) { sling.st.saidStart = 1; toast('Gravity assist?', 'Skim low round ' + (w.name || 'it') + ' and turn with it: you come out faster', 3000); } },
+    start(w) { if (!sling.st.saidStart && !ctx.save.toldSling) { sling.st.saidStart = 1; ctx.save.toldSling = 1; toast('Gravity assist?', 'Skim low round ' + (w.name || 'it') + ' and turn with it: you come out faster', 3000); } },
     assist(w, kms, turn) { audio.boostKick(); audio.chirp(); buzz([15, 30, 15, 30, 60]); flash.v = max(flash.v, 0.5); toast('Gravity assist · +' + kms + ' km/s', 'Round ' + (w.name || 'the world') + ', turned ' + turn + ' degrees', 3200); },
     miss(w, why) { if (why === 'high') toast('No assist', 'Too high: skim under a fifth of its radius', 2200); else if (why === 'straight') toast('No assist', 'Turn round it: at least 25 degrees', 2200); },
   };
@@ -267,8 +267,9 @@ export function createLab(ctx) {
     const form = P.mode === 'jet' ? 'Jetpack' : 'Wings';
     const nm = $('rideName'); if (nm && nm.textContent !== form) nm.textContent = form;
     const flying = P.mode === 'fly' || P.mode === 'jet', zone = (ctx.space && ctx.space.world) || P.pos.y > 12000 ? 'space' : 'air', now = performance.now() / 1000;
-    if (flying && zoneWas && zone !== zoneWas && now - zoneT > 4) {
-      zoneT = now;
+    // (each card once a game: they came again at every world, Lake Wampo's arrival too)
+    if (flying && zoneWas && zone !== zoneWas && now - zoneT > 4 && !ctx.save[zone === 'space' ? 'toldJetCard' : 'toldAirCard']) {
+      zoneT = now; ctx.save[zone === 'space' ? 'toldJetCard' : 'toldAirCard'] = 1;
       zoneCard = zone === 'space' ? ['Jetpack', 'Out of the air: space speed · more gears: ' + (ctx.touchUI() ? 'press the stick' : 'Shift'), 2400]
         : ['Back in the air', 'Slower near a planet · the wings take over as you slow · ' + (ctx.touchUI() ? 'press the stick' : 'Shift') + ' rockets', 2600];
     }
@@ -310,6 +311,8 @@ export function createLab(ctx) {
     { id: 'alltricks', group: 'The game\'s content', name: 'Every trick', note: 'The whole list, the ones you did ticked', stay: true, list: true, go() { const t = $('tricks'); if (t) { t.classList.add('on'); t.scrollTop = 0; } } },
     { id: 'allcreatures', group: 'The game\'s content', name: 'Every creature', note: 'On the Earth and the other worlds, the ones you met ticked', stay: true, list: true, go() { const c = $('creatures'); if (c) { c.classList.add('on'); c.scrollTop = 0; } } },
     ...(ctx.goto ? [{ id: 'allplaces', group: 'The game\'s content', name: 'Every place', note: 'The worlds and the places, to jump to (also the T key)', stay: true, go() { const t = $('tests'); if (t) t.classList.add('on'); } }] : []),
+    // the end of the game without playing all of it (main.js lastGem: a test game of its own, the game in play waits under Games)
+    { id: 'lastgem', group: 'The game\'s content', name: 'Before the last gem', note: `A test game of its own (yours waits under Games): everything found, ${GIANTS ? '9 of 10' : '7 of 8'} gems, facing the black hole: its gem is the last`, go() { ctx.start('lastgem'); } },
     { id: 'spout', group: 'Experiments', name: 'Waterspout', note: 'in the boat, 170 m from it', go() {
       stage('boat'); chooseBoat(); const t = ctx.G.uTime.value, b = spout.baseAt(t), a = Math.atan2(B().z - b.z, B().x - b.x);
       player.place(b.x + Math.cos(a) * 170, b.z + Math.sin(a) * 170, 0.7); player.setMode('boat'); face(b.x, b.z); P.yaw += 0.1; P.cam.yaw = P.yaw; } }, // (a little to one side: the sail hid it)
@@ -353,7 +356,7 @@ export function createLab(ctx) {
     { id: 'cannonball', group: 'More experiments', name: 'Giant\'s cannonball', note: 'the giant in the sea beside the moored boat: Space jumps', go() {
       stage('giant'); ctx.save.small = 0; ctx.applyParts(); const b = quest.spots.boat; player.place(b.x + 70, b.z, 0); player.setMode('walk'); P.grounded = false;
       ctx.boat.moor(b.x, b.z); face(b.x, b.z); } },
-    { id: 'skywrite', group: 'More experiments', name: 'Skywriting', note: 'with wings over the sea: hold X (or Smoke) to leave a trail; tracks in the dust on the moons', go() {
+    { id: 'skywrite', group: 'More experiments', name: 'Skywriting', note: 'with wings over the sea: hold X (or Smoke) to leave a trail', go() {
       skyOn = true; smokeEl.style.display = '';
       stage('sky'); player.place(quest.spots.wings.x, quest.spots.wings.z, 220); player.setMode('fly'); P.vel.set(0, 0, -45); P.pitch = 0; P.yaw = 0; P.cam.yaw = 0; } },
     { id: 'slingshot', group: 'More experiments', name: 'Gravity slingshot', note: 'on the jetpack, diving at Ember fast: skim low and turn round it', go() {

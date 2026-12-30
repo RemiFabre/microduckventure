@@ -3,6 +3,7 @@ import { GLSL_COMMON, worldMaterial } from '../../core/shaderlib.js';
 import { OUT, SPACE_GLSL, DEPTH_GLSL, KM } from './common.js';
 import { SURF_GLSL, lakeRadius } from './surface.js';
 import { RIVER_GLSL } from './rivers.js';
+import { LAKE_GLSL } from './lakewater.js';
 
 const sstep = (a, b, x) => { x = (x - a) / (b - a); x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
 // How thick the ring of rocks is at r km from the moon's centre (0..1). The same formula places the rocks
@@ -99,6 +100,11 @@ uniform vec4 uAir;      // rgb, strength: a thin shell of air
 uniform vec4 uLook;     // x = stripes along the latitudes, y = how many, z = gloss, w = painted craters
 uniform vec4 uFloor;    // rgb = what the floor of a hollow does to the ground's colour
 uniform vec4 uMeadow;   // x = flowers in the grass, y = 1: the lake is a pond of water, z = the pond's radius (m), w = 1: a bare dark volcano, no streams of lava
+uniform vec4 uSky;      // rgb, strength: the light of the world's own sky (Lake Wampo's)
+uniform vec4 uPond;     // rgb = the pond's water (w = 0: the Nest's own); w = 1: white sand round it
+uniform vec4 uIsle;     // a bar of sand in the pond (x = 0: none): half sizes along and across, cos and sin of its turn
+uniform vec3 uIsleC;    // its middle in the pond (m along uVolE, across); z = how much of what lies on it is painted (seen from far)
+uniform sampler2D uPondT; uniform vec4 uPondB;   // Lake Wampo's ponds: metres to their shore round the bar (ponds.js); w = 0: none
 uniform vec4 uCars[4];  // vehicles standing on the ground (vehicles.js): centre in the game's coordinates, radius of the shadow
 uniform vec4 uLamp;     // the nearest vehicle's headlamps: where, how strong
 uniform vec3 uLampDir;
@@ -108,6 +114,49 @@ uniform vec3 uLampDir;
 uniform vec4 uVol;
 uniform float uCone;     // 0: the mound is a ball; else a cone: 1 + (its sides' run / their rise) squared, and its tip in place of the ball's centre
 uniform vec3 uMndH, uMndL, uCrtH, uCrtL;
+${LAKE_GLSL}
+// ---- a lake to go down into (Lake Wampo; uSea.x > 0). The lake's own axes: x along uVolE, y along uVolM, z across,
+// metres from the point of the water's level on the lake's axis; heights on the plane that touches the level there.
+// The bar under the water is a cone (wampo.js: the same sums give the walker's ground): where the ray o + d t meets
+// it after tmin, or -1; nrm: its slope there
+float barCone(vec3 o, vec3 d, float tmin, out vec3 nrm) {
+  nrm = vec3(0., 1., 0.);
+  vec2 po = o.xz - uIsleC.xy;
+  vec2 u0 = vec2(po.x * uIsle.z + po.y * uIsle.w, po.y * uIsle.z - po.x * uIsle.w) / uIsle.xy;
+  vec2 du = vec2(d.x * uIsle.z + d.z * uIsle.w, d.z * uIsle.z - d.x * uIsle.w) / uIsle.xy;
+  float w0 = 1. - o.y / uSea.y, dw = -d.y / uSea.y;
+  float A = dot(du, du) - dw * dw, Bq = dot(u0, du) - w0 * dw, C = dot(u0, u0) - w0 * w0;
+  float h = Bq * Bq - A * C; if (h < 0. || abs(A) < 1e-12) return -1.;
+  float s = sqrt(h), t1 = (-Bq - s) / A, t2 = (-Bq + s) / A, ta = min(t1, t2), tb = max(t1, t2);
+  float t = ta > tmin ? ta : tb;
+  float w = w0 + t * dw;
+  if (t <= tmin || w <= 0.) return -1.;                       // (behind, or the cone's other sheet above its tip)
+  vec2 u = (u0 + du * t) / uIsle.xy;
+  nrm = normalize(vec3(u.x * uIsle.z - u.y * uIsle.w, w / uSea.y, u.x * uIsle.w + u.y * uIsle.z));
+  return t;
+}
+// what the lake's floor is made of. q: the place on the lake's plane (m); hp: its height from the level (under 0);
+// ny: how level it is (1 = flat); tv: how far it is seen from
+vec3 lakeFloor(vec2 q, float hp, float ny, float tv) {
+  vec4 s0 = texture(uMap, q * (1. / 410.) + .11), s1 = texture(uMap, q * (1. / 37.)), s2 = texture(uMap, q * (1. / 5.3) + .37);
+  float near = 1. - ss(40., 140., tv);
+  // sand in ripples, paler in the shallows
+  float rip = .5 + .5 * sin(q.x * 1.1 + q.y * .35 + s1.g * 6.);
+  vec3 alb = mix(vec3(.50, .44, .34), vec3(.66, .60, .46), s1.b) * (.88 + .12 * rip * near) * mix(.85, 1.1, ss(-30., 0., hp));
+  // meadows of soft seaweed from 6 m down
+  float weed = ss(.54, .66, s0.r + .3 * (s1.a - .5)) * ss(-4., -14., hp);
+  alb = mix(alb, mix(vec3(.10, .28, .13), vec3(.20, .40, .16), s2.g), weed * .85);
+  // moss on the steep flank of the bar
+  alb = mix(alb, vec3(.13, .29, .12) * (.7 + .6 * s2.b), .6 * ss(.93, .82, ny) * (1. - weed));
+  // round pebbles: close by, where there is no seaweed
+  if (tv < 90.) {
+    vec2 pc = q * 1.7, ci = floor(pc), fr2 = pc - ci - .5;
+    float hp1 = fract(sin(dot(ci, vec2(12.9898, 78.233))) * 43758.5453), hq = fract(hp1 * 91.7);
+    float peb = ss(.30 + .14 * hq, .22 + .14 * hq, length(fr2 - (vec2(hp1, hq) - .5) * .3)) * (1. - ss(40., 90., tv));
+    alb = mix(alb, mix(vec3(.80, .74, .66), vec3(.60, .64, .72), hq) * (.55 + .5 * hp1), peb * (1. - weed) * .8 * step(.35, fract(hq * 7.3 + s1.r)));
+  }
+  return alb;
+}
 void main() {
   vec3 rd = normalize(vRay), oc = -uBody.xyz;
   float b = dot(oc, rd), r = uBody.w, dc = length(oc);
@@ -121,6 +170,7 @@ void main() {
   vec3 col = vec3(0.), em = vec3(0.); float al = 0., t = dc;
   // the volcano: where the ray meets its mound, the bowl in its top, or the lake of lava in the bowl
   float tv = -1., lava = 0.; vec3 nv = vec3(0.); bool bowl = false;
+  float tfl = -1.; vec3 nfl = vec3(0.), oL = vec3(0.), dL = vec3(0.); bool inW = false;   // the lake to go down into: the floor behind the water, the ray in the lake's axes, the camera in the water
   if (uVol.y > 0. && !inside) {
     vec3 dm = (uPh - uMndH) + (uPl - uMndL);
     float bm = dot(dm, rdu), hm = bm * bm - dot(dm, dm) + uVol.y * uVol.y, ta = 0., tb = -1., am = 0., ar = 0.;
@@ -142,10 +192,27 @@ void main() {
         if (hc > 0.) { float sc = sqrt(hc); ca = -bc - sc; cb = -bc + sc; }
         if (ta > ca && ta < cb) {
           // in through the mouth of the bowl: on to its wall, unless the ray leaves the mound first
+          float a2 = uAlt - uVol.z, c2 = a2 * (2. * (r + uVol.z) + a2);
           if (cb < tb) {
             tv = cb; nv = -(dk2 + rdu * cb) / uVol.w; bowl = true;
-            float a2 = uAlt - uVol.z, c2 = a2 * (2. * (r + uVol.z) + a2);
-            if (a2 > 0. && b < 0. && b * b > c2) { float tl = c2 / (-b + sqrt(b * b - c2)); if (tl < tv && tl > ca) { tv = tl; lava = 1.; } }
+            if (a2 > 0. && b < 0. && b * b > c2) { float tl = c2 / (-b + sqrt(b * b - c2)); if (tl < tv && tl > ca) { tfl = tv; tv = tl; lava = 1.; } }
+          }
+          if (uSea.x > 0.) {
+            // the bar's flank under the water; from in the water, the surface seen from below
+            vec3 e2v = cross(uVolM, uVolE);
+            oL = vec3(dot(dk2, uVolE), dot(dk2, uVolM) + uVol.w - uSea.x, dot(dk2, e2v)); dL = vec3(dot(rdu, uVolE), dot(rdu, uVolM), dot(rdu, e2v));
+            vec3 nc; float tc = barCone(oL, dL, lava > .5 ? tv : 0., nc);
+            if (tc > 0.) {
+              vec3 ncu = uVolE * nc.x + uVolM * nc.y + e2v * nc.z;
+              if (lava > .5) { if (tc < tfl) { tfl = tc; nfl = ncu; } }
+              else if (a2 <= 0. && (tv < 0. || tc < tv)) { tv = tc; nv = ncu; bowl = true; }
+            }
+            if (lava > .5 && nfl == vec3(0.)) nfl = -(dk2 + rdu * tfl) / uVol.w;
+            if (a2 <= 0.) {
+              float ts = -b + sqrt(max(b * b - c2, 0.));
+              if (tv < 0. || ts < tv) { tv = ts; lava = 2.; bowl = false; }
+              inW = true;
+            }
           }
         } else { tv = ta; nv = uCone > 0. ? normalize(dm + rdu * ta - uVolM * (uCone * (am + ar * ta))) : (dm + rdu * ta) / uVol.y; }
       }
@@ -237,7 +304,7 @@ void main() {
       float sw = tri(uMap, n * .7 + .3, w).g - .5;
       alb = mix(alb, uTint2.rgb * tex, uLook.x * ss(-.25, .25, sin((n.y + sw * .16) * uLook.y + sw * 1.2)));
     }
-    float gloss = uLook.z;
+    float gloss = uLook.z, flw = 0.;
     if (uMeadow.x > 0. && t < 60.) {
       // a meadow: flowers in the grass near the duck (daisies, buttercups, pink ones), each a small disc fixed to
       // the ground. Cells of half a metre, counted like the grain from a point of the 512 m grid (1,024 cells:
@@ -249,7 +316,7 @@ void main() {
       float fl = step(.45, hf) * ss(rr + edge, rr - .4 * edge, df) * (1. - ss(22., 60., t)) * uMeadow.x;
       vec3 fc = hg < .4 ? vec3(1.5, 1.45, 1.3) : hg < .72 ? vec3(1.6, 1.2, .15) : vec3(1.6, .55, .85);
       if (hg < .4) fc = mix(fc, vec3(1.5, 1.05, .1), ss(rr * .45, rr * .3, df));   // a daisy's yellow heart
-      alb = mix(alb, fc * (.85 + .2 * dt.b), fl);
+      alb = mix(alb, fc * (.85 + .2 * dt.b), fl); flw = fl;
     }
     alb = mix(alb, uCap.rgb * (.8 + .3 * dt.b) * fine, ss(uCap.w, uCap.w + .14, abs(n.y) + (dt.a - .5) * .25));
     alb *= mix(vec3(1.), uFloor.rgb, zf) * (1. + .3 * rim);
@@ -291,6 +358,23 @@ void main() {
       vec3 pv = ((uPh - uCrtH) + (uPl - uCrtL)) + rdu * t;
       vec2 p2 = vec2(dot(pv, uVolE), dot(pv, cross(uVolM, uVolE)));
       float ra = length(p2);                                                 // metres from the axis
+      float sdP = 1e4;   // Lake Wampo: metres to the shore of its ponds (under 0 in the water), round the bar the dog lies on
+      if (uPondB.w > 0.) { vec2 qp = p2 - uIsleC.xy; qp = vec2(qp.x * uIsle.z + qp.y * uIsle.w, qp.y * uIsle.z - qp.x * uIsle.w); sdP = (textureLod(uPondT, qp * uPondB.x + .5, 0.).r - .5) * uPondB.y; }
+      if (uPond.w > .5) {
+        // Lake Wampo: the whole world is a meadow, from the top of the beach on; wide fields of flowers in it,
+        // pink, lilac and butter, that read as soft patches of colour from far
+        float gr = uPondB.w > 0. ? ss(25., 95., sdP + (dt.a - .5) * 60.) : ss(uMeadow.z + 70., uMeadow.z + 190., ra + (dt.a - .5) * 90.);
+        vec4 f1 = tri(uMap, n * 7.3 + .4, w), f2 = tri(uMap, n * 31. + 1.7, w);
+        // (a paradise: bright spring grass, warm where the sun is, and fields of luminous pastel flowers: rose, lilac,
+        // butter, and white)
+        vec3 grass = mix(vec3(.17, .42, .12), vec3(.46, .64, .17), dt.b) * (.78 + .42 * fine);
+        vec3 bloom = mix(mix(vec3(.86, .42, .62), vec3(.60, .50, .92), ss(.40, .52, f2.g)), vec3(.97, .80, .34), ss(.56, .68, f2.g));
+        bloom = mix(bloom, vec3(.95, .93, .86), ss(.70, .78, f2.g));
+        // (from close a field is flowers in the grass, not a sheet of colour)
+        float dots = mix(1., ss(.42, .58, tri(uMap, n * 5200., w).a), 1. - ss(500., 3500., t));
+        grass = mix(grass, bloom * (.75 + .4 * fine), .66 * ss(.54, .68, f1.r) * (.3 + .7 * ss(.3, .6, f2.b)) * (.25 + .75 * dots));
+        alb = mix(alb, grass, gr * (1. - flw));
+      }
       if (ra < 3.2 * uVol.x) {
         float th = atan(p2.y, p2.x);
         vec4 s1 = texture(uMap, vec2(th / TAU * 16., ra * .00011));
@@ -303,19 +387,63 @@ void main() {
                            + .9 * afar * exp(-ra * ra / (uVol.x * uVol.x * .35)));
         if (onV && bowl) {
           if (uMeadow.y > .5) {
+            vec3 dryA = alb;   // (what the ground there is: the land round Lake Wampo's ponds)
             if (lava > .5) {
               // a pond: ripples that drift, darker where it is deep, the Earth's light and the sun's glint on it
               float w1 = texture(uMap, p2 * (1. / 19.) + vec2(uTime * .011, 0.)).g, w2 = texture(uMap, p2 * (1. / 7.) - vec2(0., uTime * .017)).a;
               N = normalize(n + (uVolE * (w1 - .5) + cross(uVolM, uVolE) * (w2 - .5)) * .2);
-              alb = mix(vec3(.11, .36, .36), vec3(.03, .15, .25), ss(.95, .25, ra / uMeadow.z)) * (.85 + .3 * w1);
+              vec3 shal = uPond.w > 0. ? uPond.rgb : vec3(.11, .36, .36);
+              alb = mix(shal, shal * vec3(.27, .42, .69), ss(.95, .25, ra / uMeadow.z)) * (.85 + .3 * w1);
+              if (uPond.w > .5 && t < 90.) {
+                // round pebbles under the clear water, by the shore and round the bar
+                vec2 pc = p2 * 1.7, ci = floor(pc), fr2 = pc - ci - .5;
+                float hp = fract(sin(dot(ci, vec2(12.9898, 78.233))) * 43758.5453), hq = fract(hp * 91.7);
+                float peb = ss(.30 + .14 * hq, .22 + .14 * hq, length(fr2 - (vec2(hp, hq) - .5) * .3)) * (1. - ss(40., 90., t));
+                float shallow = max(ss(.90, .985, ra / uMeadow.z), uIsle.x > 0. ? ss(1.55, 1.05, length(vec2((p2 - uIsleC.xy).x * uIsle.z + (p2 - uIsleC.xy).y * uIsle.w, (p2 - uIsleC.xy).y * uIsle.z - (p2 - uIsleC.xy).x * uIsle.w) / uIsle.xy)) : 0.);
+                alb = mix(alb, mix(vec3(.80, .74, .66), vec3(.62, .66, .72), hq) * (.55 + .5 * hp), peb * shallow * .75);
+              }
               float fr = .2 + .8 * pow(sat(1. - dot(N, -rdu)), 3.);
               // what it mirrors: the Earth (straight down in the universe's axes, wide in this sky) or space
               em = SHINE * (.5 * uShineK * uShineK * fr * ss(.3, .55, -reflect(rdu, N).y)) + uAir.rgb * (.05 * fr);
-              gloss = 1.5;
+              gloss = uPondB.w > 0. ? .12 : 1.5;   // (Lake Wampo: a soft glint, not a white lake)
+              if (uSea.x > 0.) {
+                // deep water: what lies under it, seen through it (the game's sea optics, lakewater.js)
+                vec3 pf = oL + dL * tfl; float hpf = min(pf.y + dot(pf.xz, pf.xz) / (2. * uSea.z), 0.), dw = max(tfl - t, 0.);
+                vec3 fa = lakeFloor(pf.xz, hpf, dot(nfl, uVolM), tfl);
+                vec3 c0 = fa * (lakeSun(pf.xz, hpf, tfl) * (.3 + .7 * max(dot(nfl, sunU), 0.)) + vec3(.20, .42, .50) * exp(hpf * .005));
+                float ry = dot(rdu, n), rw = ry * 1.33 / sqrt(1. + ry * ry * .7689), mu = max(dot(rdu, sunU), 0.);
+                vec3 cw = c0 * exp(-LAKE_SIG * dw * 1.3) + fogW(0., rw, mu, dw) * 2.6;
+                float rz = min(ry, -.05); rz = rz * 1.33 / sqrt(1. + rz * rz * .7689);
+                cw = mix(cw, uPondB.w > 0. ? vec3(.04, .25, .44) * (.85 + .3 * mu) : fogW(0., rz, mu, 400.) * 2.6, .9 * ss(300., 3500., uSea.w));   // (from high, a deep clear blue)
+                cw += vec3(.05, .40, .36) * (exp(hpf * .018) * (.5 + .5 * ss(300., 3500., uSea.w)));   // a lagoon: turquoise where the floor is near
+                cw = mix(cw, vec3(.16, .52, .50) * (lakeSun(pf.xz, -4., tfl) * .6 + .5), .75 * ss(-170., -5., sdP));   // by the ponds' shores, shallows
+                alb = vec3(0.); em += (cw * (1. - .6 * fr) + vec3(.40, .58, .95) * (.45 * fr)) * (.86 + .28 * w1);
+                if (uPondB.w > 0. && t < 900.) {
+                  // sparkles: points of sunlight that come and go on the ripples near the duck
+                  float sk = texture(uMap, p2 * (1. / 2.7) + vec2(uTime * .05, -uTime * .037)).r * texture(uMap, p2 * (1. / 4.1) - vec2(uTime * .031, uTime * .043)).g;
+                  em += vec3(1.7, 1.55, 1.15) * (ss(.55, .72, sk) * (1. - ss(250., 900., t)) * (.4 + .6 * max(dot(sunU, n), 0.)));
+                }
+              }
+              if (uIsle.x > 0.) {
+                // a bar of sand in its middle (Lake Wampo: the sleeper lies on it): pale shallows round it, then dry sand;
+                // from far, the sleeper itself as a patch of gold
+                vec2 q = p2 - uIsleC.xy; q = vec2(q.x * uIsle.z + q.y * uIsle.w, q.y * uIsle.z - q.x * uIsle.w);
+                // (with a lake to go down into, its shore is where the cone under it meets the round water: no wavy edge, no painted shallows)
+                float e = uSea.x > 0. ? length(q / uIsle.xy) / (1. + ra * ra / (2. * uSea.z * uSea.y)) + (w1 - .5) * .012 : length(q / uIsle.xy) + (w1 - .5) * .1, sand = uSea.x > 0. ? ss(1., .985, e) : ss(1., .9, e);
+                alb = mix(alb, shal * 1.7 * (.85 + .3 * w1), uSea.x > 0. ? 0. : ss(1.9, 1., e) * .8);
+                vec3 dry = mix(vec3(.52, .45, .37) * tex, mix(vec3(.25, .47, .17), vec3(.45, .62, .24), dt.b) * (.75 + .5 * fine), ss(.97, .86, e));   // a bed of moss, a rim of sand
+                dry = mix(dry, vec3(.78, .50, .20), uIsleC.z * ss(.80, .62, length(q / (uIsle.xy * vec2(.9, .78)))));
+                alb = mix(alb, dry, sand); em *= 1. - sand; gloss = mix(gloss, .03, sand); N = normalize(mix(N, n, sand));
+              }
+              if (uPondB.w > 0.) {
+                // round the ponds the land is at the water's level: a beach, then the meadow
+                float land = ss(-2., 2., sdP + (w1 - .5) * 14.);
+                alb = mix(alb, dryA, land); em *= 1. - land; gloss = mix(gloss, .03, land); N = normalize(mix(N, n, land));
+              }
             } else {
-              // its bank: bare earth just above the water
+              // its bank: bare earth just above the water (white sand, far up the beach, on Lake Wampo)
               float hb = length(uPh + (uPl + rdu * t)) - r - uVol.z;
-              alb = mix(vec3(.46, .38, .25) * tex, alb, ss(.1, .8, hb));
+              alb = uPond.w > .5 ? mix(vec3(.62, .51, .37) * (.72 + .28 * tex) * (.75 + .25 * ss(0., 1.2, hb)), alb, max(ss(4., 16., hb + (dt.a - .5) * 6.), uPondB.w * ss(60., 140., sdP))) : mix(vec3(.46, .38, .25) * tex, alb, ss(.1, .8, hb));
             }
           } else if (lava > .5) {
             vec2 fl = p2 * (1. / 520.) + vec2(uTime * .0035, 0.);
@@ -425,12 +553,34 @@ void main() {
     // it is tuned above.)
     vec3 sunC = alb * E * (ndl * sh);
     sunC = mix(sunSoft(sunC), sunC, uTint2.w);
-    col = (sunC + alb * (ownShine(alb) * (1.5 * uShineK * uShineK * dn * sqrt(dn)) + vec3(.016, .019, .028) + NIGHT * ((1. - uShineK * uShineK) * snowN * nightLift(alb)) + uGlow.rgb * (uGlow.w * .05) + lit)) * under;
+    col = (sunC + alb * (ownShine(alb) * (1.5 * uShineK * uShineK * dn * sqrt(dn)) + vec3(.016, .019, .028) + NIGHT * ((1. - uShineK * uShineK) * snowN * nightLift(alb)) + uGlow.rgb * (uGlow.w * .05) + lit
+                 + uSky.rgb * (uSky.w * (.55 + .45 * dot(N, n0)) * ss(-.15, .25, dot(n0, sunU))))) * under;
     col += E * gloss * sh * pow(max(dot(N, normalize(sunU - rdu)), 0.), 48.) + em;
     col += uAir.rgb * (uAir.w * .8 * pow(sat(1. - dot(n, -rdu)), 3.) * ss(-.2, .5, dot(n0, sunU)));
     if (uLamp.w > 0.) {   // a pool of light on the ground ahead of a vehicle
       vec3 lp = uCam + rd * t - uLamp.xyz; float al = dot(lp, uLampDir);
       if (al > 0. && al < 120.) { float sd = length(lp - uLampDir * al) / (1.1 + .38 * al); col += alb * vec3(1., .92, .72) * (uLamp.w * 1.7 * exp(-sd * sd * 2.2) * ss(0., 2.5, al) * ss(120., 50., al) / (1. + al * al * .0011)); }
+    }
+    if (inW && onV) {
+      // seen from in the lake's water: its floor, or its surface from below
+      float ry = dot(rdu, normalize(uPh + uPl)), mu = max(dot(rdu, sunU), 0.);
+      vec3 pf = oL + dL * t;
+      if (lava > 1.5) {
+        vec2 sl = (texture(uWaterTex, pf.xz / 11.).ba + .6 * texture(uWaterTex, pf.xz / 3.7 + .31).ba) * 9.;
+        vec3 nw = normalize(n + (uVolE * sl.x + cross(uVolM, uVolE) * sl.y) * .5);
+        float cz = dot(rdu, nw); vec3 sd = refract(rdu, -nw, 1.33);
+        float win = ss(.655, .70, cz);                             // the round window overhead; outside it the water mirrors its own depth
+        vec3 above = mix(vec3(.74, .88, 1.06), vec3(.30, .54, 1.), ss(0., .9, dot(sd, n))) * 1.3 + SUNC * 3. * pow(max(dot(sd, sunU), 0.), 90.);
+        vec3 c = mix(fogW(0., -.4, mu, 300.) * 1.1 + vec3(.01, .03, .04), above, win);
+        if (uPondB.w > 0.) { vec2 qp = pf.xz - uIsleC.xy; qp = vec2(qp.x * uIsle.z + qp.y * uIsle.w, qp.y * uIsle.z - qp.x * uIsle.w);
+          c = mix(c, vec3(.035, .045, .03), ss(-2., 2., (textureLod(uPondT, qp * uPondB.x + .5, 0.).r - .5) * uPondB.y)); }   // (the land round the ponds, seen from under the water)
+        col = c * exp(-LAKE_SIG * t) + fogW(uSea.w, ry, mu, t);
+      } else {
+        float hpf = min(pf.y + dot(pf.xz, pf.xz) / (2. * uSea.z), 0.);
+        vec3 fa = lakeFloor(pf.xz, hpf, dot(nrm, uVolM), t);
+        vec3 c = fa * (lakeSun(pf.xz, hpf, t) * (.3 + .7 * max(dot(nrm, sunU), 0.)) + vec3(.20, .42, .50) * exp(hpf * .005));
+        col = c * exp(-LAKE_SIG * t) * ss(LFAR, LFAR * .8, t) + fogW(uSea.w, ry, mu, t);
+      }
     }
   }
   vec4 o = vec4(col, 1.) * al;
@@ -587,7 +737,7 @@ export function createBodies({ Q }, U, L) {
   const over = { depthTest: true, depthWrite: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation };
   const hull = new THREE.IcosahedronGeometry(1, 0); hull.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
   const box = new THREE.BoxGeometry(2, 2, 2); box.boundingSphere = hull.boundingSphere;
-  const meshes = [], items = [];
+  const meshes = [], items = [], byId = {}, itemOf = {};
   const add = (geo, mat, order) => { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = order; meshes.push(m); return m; };
   // each body keeps its centre in the universe; uBody is that centre as seen from the camera, set every frame
   const seen = (c, r, more) => { const u = { value: new THREE.Vector4(0, 0, 0, r) }; items.push({ c, u, r, mesh: null, ...more }); return u; };
@@ -606,13 +756,14 @@ export function createBodies({ Q }, U, L) {
     const k = wd.look, v4 = (a, w) => new THREE.Vector4(a ? a[0] : 0, a ? a[1] : 0, a ? a[2] : 0, a && a.length > 3 ? a[3] : w), Lt = wd.lat;
     const uAlt = { value: 1e6 }, uPh = { value: new THREE.Vector3() }, uPl = { value: new THREE.Vector3() };
     const m = add(hull, worldMaterial({ vert: VERT, frag: F_WORLD, side: THREE.BackSide, ...over, uniforms: { ...U,
-      uBody: seen(wd.c, wd.r, { uAlt, uPh, uPl }), uAlt, uPh, uPl, uAxes: { value: new THREE.Matrix3().multiplyScalar(wd.r * (k.air ? 1.62 : 1.27)) },
+      uBody: seen(wd.c, wd.r, { uAlt, uPh, uPl, far: k.far || 0 }), uAlt, uPh, uPl,
+      uSky: { value: v4(k.sky, 0) }, uPond: { value: v4(k.pond, 0) }, uIsle: { value: new THREE.Vector4() }, uPondT: { value: null }, uPondB: { value: new THREE.Vector4() }, uIsleC: { value: new THREE.Vector3() }, uSea: { value: new THREE.Vector4() }, uAxes: { value: new THREE.Matrix3().multiplyScalar(wd.r * (k.air ? 1.62 : 1.27)) },
       uShineK: { value: RE / (RE + Math.max(wd.c.y, 0)) },
       uTint: { value: v4(k.tint, 0) }, uTint2: { value: v4((k.tint2 || [0, 0, 0]).slice(0, 3).concat(k.snow || 0), 0) }, uCap: { value: v4(k.cap || [0, 0, 0, 2], 2) }, uGlow: { value: v4(k.glow, 0) },
       uAir: { value: v4(k.air, 0) }, uLook: { value: v4(k.bands || [0, 0, 0, 1], 1) }, uFloor: { value: v4(k.floor || [0.75, 0.75, 0.75], 0) },
       uMeadow: { value: new THREE.Vector4(k.meadow ? k.meadow[0] : 0, k.meadow ? k.meadow[1] : 0, Lt.volc ? lakeRadius(Lt.volc) : 1, (k.meadow && k.meadow[2]) || 0) },
       uCrA: { value: new THREE.Vector4(...Lt.A) }, uCrB: { value: new THREE.Vector4(...Lt.B) }, uCrQ: { value: new THREE.Vector4(...Lt.Q) }, uSeed: { value: Lt.seed }, ...volcU(Lt.volc, wd.r, Lt.riv) } }), -21);
-    items[items.length - 1].mesh = m;
+    items[items.length - 1].mesh = m; byId[wd.id] = m.material.uniforms; itemOf[wd.id] = items[items.length - 1];
   };
   // the giant's hull: a box around its rings, flat along its axis (its axes are set in update: they turn with the frame)
   const Gt = L.giant, gAxes = new THREE.Matrix3(), gPole = new THREE.Vector3();
@@ -641,6 +792,8 @@ export function createBodies({ Q }, U, L) {
         it.uPh.value.set(hx, hy, hz); it.uPl.value.set(-v.x - hx, -v.y - hy, -v.z - hz);
       }
       F.dirToGame(v); it.u.value.set(v.x, v.y, v.z, it.r);
+      if (it.far) it.mesh.visible = it.d < it.far;   // a world nobody is near is not drawn at all
+      if (it.bias) it.d -= it.bias;                   // (drawn just after what shares its middle)
     }
     balls.sort((p, q) => q.d - p.d);
     for (let i = 0; i < balls.length; i++) balls[i].mesh.renderOrder = -28 + 8 * i / balls.length;
@@ -653,5 +806,7 @@ export function createBodies({ Q }, U, L) {
     // (columns v, n, u: a right-handed set, or the hull's faces would turn inside out and vanish from inside)
     cols(slabAxes, rV, R.r1 * 1.01, rN, 1.05 * KM, rU, R.r1 * 1.01);
   }
-  return { meshes, ringU, update, calls: 2 + L.worlds.length, tris: 24 + 20 * L.worlds.length };
+  // something made later that sorts with the worlds: { c (its middle, the universe), r, mesh, u (its uBody), bias }
+  const reg = (it) => { items.push(it); balls.push(it); };
+  return { meshes, ringU, update, reg, uniformsOf: (id) => byId[id], setFar: (id, far) => { const it = itemOf[id]; if (it) it.far = far; }, calls: 2 + L.worlds.length, tris: 24 + 20 * L.worlds.length };
 }

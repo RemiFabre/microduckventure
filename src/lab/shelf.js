@@ -153,6 +153,13 @@ body:not(.m) #dvb{display:none}
     return { counts, block: `<h4>Votes</h4><div class="votes">${buttons}</div><p class="small">${how}</p>` };
   }
 
+  // the player's settings travel with Play (#set=..., from the game's own window.dvSettings; the other page takes them
+  // only from the game's or the versions' address, and only for settings it has none for). The link keeps the default
+  // referrer policy: the page checks where it was opened from.
+  function carry(u) {
+    try { const h = window.dvSettings && window.dvSettings.hash && window.dvSettings.hash(); if (!h || !u) return u;
+      const x = new URL(u, location.href); x.hash = x.hash.length > 1 ? x.hash.slice(1) + '&' + h : h; return x.href; } catch (e) { return u; }
+  }
   function card(v, isOff) {
     const slug = isOff ? 'main' : v.slug;
     const mine = slug === CURRENT;
@@ -161,7 +168,7 @@ body:not(.m) #dvb{display:none}
     const dates = isOff ? (v.build ? `build of ${when(v.build)}` : v.updated ? `updated ${when(v.updated)}` : '')
       : [v.made ? `made ${when(v.made)}` : '', v.updated && v.updated !== v.made ? `updated ${when(v.updated)}` : ''].filter(Boolean).join(' · ');
     const tag = mine ? '<span class="tag me">You are playing</span>' : isOff ? '<span class="tag off">Official</span>' : `<span class="tag">${esc(v.tag || 'Player version')}</span>`;
-    const href = url(v.href);
+    const href = carry(url(v.href));
     const play = mine ? '<button type="button" class="play" data-back>Back to the game</button>'
       : href ? `<a class="play" href="${esc(href)}" target="_top">Play</a>` : '<button type="button" class="play" disabled>Soon</button>';
     const changes = (v.changes || []).map((c) => `<li>${esc(c)}</li>`).join('');

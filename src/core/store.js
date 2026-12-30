@@ -1,6 +1,7 @@
 // Small values that should outlive a reload (quality, progress). localStorage where the page may use it; where it
 // may not (a sandboxed frame with no storage at all), the window's name, which survives a reload of the same frame:
 // without it the quality buttons, which reload the page, changed nothing there and the game began again.
+import { SET_FROM, SHARED_KEYS, readSet, setValue } from './settings.js';
 let ok = false, mem = {};
 try { localStorage.setItem('duckventure.t', '1'); localStorage.removeItem('duckventure.t'); ok = true; } catch {}
 {
@@ -18,6 +19,24 @@ try { localStorage.setItem('duckventure.t', '1'); localStorage.removeItem('duckv
   }
   if (m) { const rest = location.hash.replace(/(?:^#|&)carry=[\w-]+/, '').replace(/^#?&?/, ''); try { history.replaceState(null, '', location.pathname + location.search + (rest ? '#' + rest : '')); } catch {} }
 }
+// The player's settings handed over by a link from the game or the versions shelf (another address keeps its own
+// storage): #set=<value>, see src/core/settings.js. Only from those addresses (the referrer's exact origin), only the
+// settings' keys and allowed values, never over a value this page already has; the set part leaves the link at once.
+{
+  const m = ok && /(?:^#|&)set=([\w-]+)/.exec(location.hash);
+  if (m) {
+    const ro = (() => { try { return new URL(document.referrer).origin; } catch { return ''; } })();
+    const test = location.protocol !== 'https:' && /[?&]carrytest\b/.test(location.search);
+    if (SET_FROM.includes(ro) || test) {
+      const got = readSet(m[1]);
+      for (const k in got) { try { if (localStorage.getItem(k) === null) localStorage.setItem(k, got[k]); } catch {} }
+    }
+    const rest = location.hash.replace(/(?:^#|&)set=[\w-]+/, '').replace(/^#?&?/, '');
+    try { history.replaceState(null, '', location.pathname + location.search + (rest ? '#' + rest : '')); } catch {}
+  }
+}
+// for the versions shelf's Play links (another address): the settings to hand over, '' when none is set
+try { window.dvSettings = Object.freeze({ keys: SHARED_KEYS, hash: () => { const v = setValue((k) => localStorage.getItem(k)); return v ? 'set=' + v : ''; } }); } catch {}
 if (!ok) { try { const o = JSON.parse(window.name || '{}'); if (o && o.dv && typeof o.dv === 'object') mem = o.dv; } catch {} }
 export const hasStorage = ok;
 export function sget(k) {

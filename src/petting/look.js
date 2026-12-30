@@ -85,6 +85,9 @@ export const UNLOCKS = [
   { kind: 'accessory', id: 'antennae', at: 17 }, { kind: 'accessory', id: 'crown', at: 20 },
   // won with a gem, not with finds (gem: its id, gemName: as the gem list names it)
   { kind: 'accessory', id: 'lantern', gem: 'light', gemName: 'Light' }, { kind: 'colour', id: '#ffe9a0', label: 'Candle', gem: 'light', gemName: 'Light' },
+  // won with Lake Wampo's secret (src/game/secret.js), told to the store as if it were a gem the game only has once
+  // it is found: so it stays hidden in the room until then (a secret, never named before)
+  { kind: 'accessory', id: 'dogears', gem: 'wampoEars', gemName: "Lake Wampo's secret" },
 ];
 const rewards = { found: null, total: 40, noun: ['treasure', 'treasures'], how: '', fresh: new Set(), gems: {}, inGame: {} };
 const byGem = (u) => !!u.gem, byFinds = (u) => !u.gem;

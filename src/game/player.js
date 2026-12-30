@@ -185,7 +185,13 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
     const inWater = pos.y < 0 && !P.dry, deep = pos.y + 0.55 * S < 0 && !P.dry; // deep: the head is under water too
     const boostStart = I.boost && !P.boostHeld; P.boostHeld = !!I.boost;
     P.boost = damp(P.boost, I.boost ? 1 : 0, I.boost ? 9 : 4, dt);
-    const ahead = !!(I.boost || I.y > 0.2 || I.cruise); P.ahead = ahead;
+    const fvA = vel.x * sin(P.yaw) - vel.z * cos(P.yaw);
+    P.backMem = max(0, (P.backMem || 0) - dt);
+    const goingBack = (P.mode === 'drive' && P.veh && P.veh.rail ? P.drv : fvA) < -0.5 || P.backMem > 0;
+    const backTap = I.sg > 0 && goingBack && I.y < 0.2;
+    const backIn = I.y < -0.6 || !!I.back || backTap;
+    if (backIn && I.go) P.backMem = 0.8;
+    const ahead = !!((I.boost && !backIn) || I.y > 0.2 || I.cruise); P.ahead = ahead;
     P.rev = I.boost ? min(1, (P.rev || 0) + dt * P.pow.surge / 2.2) : max(0, (P.rev || 0) - dt / 0.6); // (the Time gem: the boost builds up twice as fast)
     const revK = P.rev * P.rev * (3 - 2 * P.rev);
     // The rocket too builds up, over about 5 s, under the edge of space (0 to 4,700 km/h in 4 s near the ground felt
@@ -195,8 +201,7 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
     const C = P.cam;
     {
       const rail = P.mode === 'drive' && P.veh && P.veh.rail, geared = P.mode !== 'climb' && !rail, inSpace = P.mode === 'jet' && pos.y > 12000;
-      const brk = ((P.mode === 'swim' || P.mode === 'fly' || P.mode === 'jet' || rail) && I.brake) || ((P.mode === 'boat' || P.mode === 'drive') && !I.boost && I.y < -0.45)
-        || (I.sg > 0 && I.y < -0.6 && (P.mode === 'walk' || P.mode === 'boat' || P.mode === 'drive'));
+      const brk = ((P.mode === 'swim' || P.mode === 'fly' || P.mode === 'jet' || rail) && I.brake) || ((P.mode === 'boat' || P.mode === 'drive') && !I.boost && I.y < -0.45 && fvA > 0.5);
       P.brk = brk;
       if (I.boost && !brk) {
         // the phone's stick says its gear itself (I.sg: each quick new press of the stick is one more, input.js), with
@@ -223,7 +228,7 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
     P.dashT -= dt; if (P.pow.dash && I.boost && !P.dashOn && P.dashT <= 0 && P.mode !== 'walk') { P.surge = max(P.surge, 1); P.dashT = 2.2; events.onDash?.(); } P.dashOn = !!I.boost;
 
     if (P.mode === 'walk') {
-      const back = I.y < -0.6 && !I.boost, mag = I.go && (ahead || back) ? 1 : 0; P.hover = false;
+      const back = backIn, mag = I.go && (ahead || back) ? 1 : 0; P.hover = false;
       // (a turn eases in, and stops at once when the hands let go: within 0.2 s. On foot it went on turning for half a
       // second, and the camera for a second more: the duck was hard to point, flying was fine)
       const yawT = I.x * 2.2 / pow(S, 0.15);
@@ -275,8 +280,10 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
       P.moving = damp(P.moving, 1, 6, dt); P.prone = damp(P.prone, q.t < up ? 1 : 0, 8, dt); P.top = SPEED.swim[1];
       if (q.t >= 1) { P.path = null; setMode('boat'); pos.copy(q.c); events.onBoard?.(); }
     } else if (P.mode === 'drive' && P.veh) {
-      const car = P.veh, top = car.top || 20, g = 24 * (0.35 + 0.5 * P.grav), back = I.y < -0.6 && !I.boost;
-      const wantV = !I.go || !(ahead || back) ? 0 : back ? -0.3 * top : I.boost ? top * (car.rail ? 1 : 0.5 + 0.5 * gk) : 0.5 * top;
+      const car = P.veh, top = car.top || 20, g = 24 * (0.35 + 0.5 * P.grav), back = backIn;
+      // (backing up: 0.3 of the top; with a boost 0.6 of the speed ahead in that gear (gear 3: twice the plain reverse);
+      // the train half its top, without the express's build-up)
+      const wantV = !I.go || !(ahead || back) ? 0 : back ? -top * (I.boost ? (car.rail ? 0.5 : max(0.3, 0.6 * (0.5 + 0.5 * gk))) : 0.3) : I.boost ? top * (car.rail ? 1 : 0.5 + 0.5 * gk) : 0.5 * top;
       P.surge = max(0, P.surge - dt / (1.7 * P.pow.surge)); P.hover = false; P.top = top; P.prone = damp(P.prone, 0, 10, dt); P.moving = 0; P.climb = 0;
       prev.copy(pos);
       if (car.rail) {
@@ -350,9 +357,9 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
       P.yawRate = damp(P.yawRate, onWater ? I.x * (0.75 + 0.95 * sf_) : 0, 6, dt); P.yaw += P.yawRate * dt;
       P.pitch = damp(P.pitch, 0, 8, dt); P.fwd.set(sin(P.yaw), 0, -cos(P.yaw));
       P.surge = max(0, P.surge - dt / (1.7 * P.pow.surge));
-      const pull = -I.y, back = !I.boost && pull > 0.45 && pull > abs(I.x) * 0.8, fv0 = vel.x * P.fwd.x + vel.z * P.fwd.z;
+      const pull = -I.y, back = (pull > 0.45 && pull > abs(I.x) * 0.8) || !!I.back || backTap, fv0 = vel.x * P.fwd.x + vel.z * P.fwd.z;
       P.bow = damp(P.bow, back && onWater ? min(1, max(0, fv0) / 14) : 0, back ? 7 : 4, dt);
-      const target = (back ? (fv0 < 2.5 ? -4.5 : 0) : I.boost ? sp[0] + (sp[1] - sp[0]) * gk * revK : I.go && ahead ? sp[0] : 0) * (1 + 0.38 * min(P.surge, 1.5)), k = back ? 2.6 : I.boost ? 2.3 : I.go && ahead ? 1.8 : 0.8;
+      const target = (back ? (fv0 < 2.5 ? -(I.boost ? max(4.5, 0.5 * (sp[0] + (sp[1] - sp[0]) * gk * revK)) : 4.5) : 0) : I.boost ? sp[0] + (sp[1] - sp[0]) * gk * revK : I.go && ahead ? sp[0] : 0) * (1 + 0.38 * min(P.surge, 1.5)), k = back ? 2.6 : I.boost ? 2.3 : I.go && ahead ? 1.8 : 0.8;
       if (onWater) {
         // along its keel the boat answers the sail; sideways it slides, and slides more in a fast, hard turn
         const fv = vel.x * P.fwd.x + vel.z * P.fwd.z, lx = vel.x - P.fwd.x * fv, lz = vel.z - P.fwd.z * fv;
@@ -361,10 +368,11 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
       } else {
         P.spinRate = damp(P.spinRate, I.x * 9, 9, dt); P.spin += P.spinRate * dt;
       }
-      if (boostStart && onWater) { vel.x += P.fwd.x * sp[1] * 0.04; vel.z += P.fwd.z * sp[1] * 0.04; events.onBoost?.(); C.shake = 0.35; C.lag += 0.4; } // (a nudge, no kick: see P.rev)
+      if (boostStart && onWater) { const kb = back ? -0.04 : 0.04; vel.x += P.fwd.x * sp[1] * kb; vel.z += P.fwd.z * sp[1] * kb; events.onBoost?.(); C.shake = 0.35; C.lag += 0.4; } // (a nudge, no kick: see P.rev)
       P.top = sp[1];
       // the shore: no sailing where the bottom is less than half a metre down
-      const hs = ground(pos.x + vel.x * dt + P.fwd.x * 1.6, pos.z + vel.z * dt + P.fwd.z * 1.6);
+      // (looked for on the side it goes: backing up, behind the stern)
+      const pk = fv0 < -0.5 ? -1.6 : 1.6, hs = ground(pos.x + vel.x * dt + P.fwd.x * pk, pos.z + vel.z * dt + P.fwd.z * pk);
       if (hs > -0.5) {
         const gx = TO[1], gz = TO[2], gl = hypot(gx, gz) || 1, into = (vel.x * gx + vel.z * gz) / gl;
         if (into > 0) { vel.x -= gx / gl * into; vel.z -= gz / gl * into; }
@@ -397,7 +405,7 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
       const brake = !!I.brake, go = I.go && !brake, boost = I.boost && !brake;
       if (brake) P.hover = true; else if (I.go || I.boost) P.hover = false;
       const gain = (P.mode === 'jet' ? jetGain(pos.y) : 1) * Sf;
-      const sp = SPEED[P.mode];
+      const sp = P.mode === 'swim' && P.lakeSwim ? P.lakeSwim : SPEED[P.mode];   // (Lake Wampo's water has its own swimming speeds: main.js)
       const agile = (P.mode === 'swim' ? 1 : P.mode === 'fly' ? 0.85 : 0.7) / pow(S, 0.15);
       const drop = !!P.drop && flying && air;
       const free = (air && !flying) || drop;
@@ -514,8 +522,9 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
 
     // ---- the camera
     const portrait = camera.aspect < 1, walk = P.mode === 'walk';
-    const drv = P.mode === 'drive', ek = !drv ? 1 : P.veh && P.veh.rail ? min(1, max(0, Math.log(max(P.speed, 60) / 60) / Math.log(40))) : sstep(8, 45, P.speed);
-    const sf = drv ? ek : sstep(0, 1, P.speed / (P.top || 1));
+    const still = 1 - (P.calm || 0);
+    const drv = P.mode === 'drive', ek = (!drv ? 1 : P.veh && P.veh.rail ? min(1, max(0, Math.log(max(P.speed, 60) / 60) / Math.log(40))) : sstep(8, 45, P.speed)) * still;
+    const sf = drv ? ek : sstep(0, 1, P.speed / (P.top || 1)) * still;
     if (walk) {
       // stays behind the duck as it turns: it turns with the duck, a few degrees behind, and stops with it (it used to
       // trail 30 degrees behind a full turn and catch up for a second after the duck had stopped)
@@ -532,10 +541,10 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
     const baseDist = (walk ? 4.6 : drive ? 4.4 + long : P.sky ? 9 : boat ? 5.6 : P.mode === 'swim' ? 3.9 : P.mode === 'fly' ? 4.5 : 5.0) * (portrait ? 1.12 : 1) * S;
     // as the view opens with speed the camera moves in, so the duck keeps its size while the world stretches past
     C.dist = damp(C.dist, baseDist * (walk ? 1 : 1 - 0.3 * sf), 3, dt);
-    C.lag = damp(min(C.lag, 2.4), 0, 2.4, dt);
+    C.lag = damp(min(C.lag, 2.4), 0, 2.4, dt) * still;
     const baseFov = portrait ? 68 : 56;
     // (the boost's own widening and shake grow with the gear: gear 3 gives all of it, as before the gears)
-    C.fov = damp(C.fov, baseFov + 13 * sf * sf + 7 * P.boost * P.gfx * ek + 6 * min(P.surge, 1), 3.5, dt);
+    C.fov = damp(C.fov, baseFov + 13 * sf * sf + 7 * P.boost * P.gfx * ek + 6 * min(P.surge, 1) * still, 3.5, dt);
     C.shake = damp(C.shake, P.boost * 0.35 * P.gfx * ek, 5, dt);
     const X = C.fx, cyw = C.yaw + X.yaw, cpt = P.loops ? wrapPi(C.pitch + X.pitch) : clamp(C.pitch + X.pitch, -1.5, 1.5), ccp = cos(cpt); // (LAB loops: no clamp)
     v.set(sin(cyw) * ccp, sin(cpt), -cos(cyw) * ccp); // where the camera looks
@@ -555,7 +564,7 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
     const gh = ground(C.pos.x, C.pos.z) + 0.5 * pow(S, 0.5); if (C.pos.y < gh) C.pos.y = gh;
     if (P.under) { if (C.pos.y > -1.1) C.pos.y = -1.1; } else if (C.pos.y < 0.5 && !P.dry) C.pos.y = 0.5;
     camera.position.copy(C.pos);
-    if (C.shake > 0.01) { const t = performance.now() * 0.001, a = 0.02 * C.shake * S; camera.position.x += sin(t * 71) * a; camera.position.y += sin(t * 83 + 1) * a; }
+    if (C.shake > 0.01 && still > 0.01) { const t = performance.now() * 0.001, a = 0.02 * C.shake * S * still; camera.position.x += sin(t * 71) * a; camera.position.y += sin(t * 83 + 1) * a; }
     camera.up.copy(cu); camera.lookAt(C.look); // (LAB loops: camera.up)
     // the camera leans into a turn with the duck (a little: the horizon tilts, the turn is felt)
     C.roll = damp(C.roll || 0, walk ? 0 : clamp(-P.yawRate * 0.11, -0.24, 0.24), 4, dt);

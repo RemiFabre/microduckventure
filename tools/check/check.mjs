@@ -1,6 +1,7 @@
 // The quick check (a few minutes): what every change and every player version must pass before it is listed.
 //   node tools/check/check.mjs [--root <game folder>] [--file <built page>] [--ref <main's built page>] [--out <folder>]
-//                  [--only chromium,firefox,webkit] [--max-kb 2000] [--json]
+//                  [--only chromium,firefox,webkit] [--steps newcomer,saves,walking,phone]
+//                  [--spots flat,beach] [--max-kb 2000] [--json]
 // Without --file it builds the game first (tools/build.mjs). With --ref (main's page) it also checks that a game
 // saved in main loads in this build, and compares the size. Silent: every page gets silent-init.js first.
 // Exit code 0 when nothing failed. Warnings do not fail. A summary is written to <out>/check.json.
@@ -15,6 +16,8 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ?
 const ROOT = path.resolve(arg('root', path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..')));
 const OUT = path.resolve(arg('out', path.join(os.tmpdir(), 'duckventure-check')));
 const ONLY = arg('only', 'chromium,firefox,webkit').split(',');
+const STEPS = arg('steps', 'newcomer,saves,walking,phone').split(',');   // a part of the check (CI runs the parts side by side)
+const SPOTS = arg('spots', 'flat,beach').split(',');                     // which walks: on flat ground, up from the beach
 const MAX = +arg('max-kb', 2000) * 1000, WARN = 0.9 * MAX, FEATURE = 40 * 1000;
 mkdirSync(OUT, { recursive: true });
 
@@ -188,14 +191,14 @@ async function saves() {
     const ctx = await browser.newContext({ viewport: VIEW });
     const old = await ctx.newPage(); watch(old, S);
     await old.goto(`${ORIGIN}/${ref ? 'ref' : 'check'}.html`); await ready(old); await soft(old, S);
-    await old.click('#go'); await old.waitForTimeout(800);
+    await old.click('#go', { timeout: SOFTWARE ? 90000 : 30000 }); await old.waitForTimeout(800);
     await old.evaluate(() => { DV.give('palms'); DV.rings.total = 12; DV.save.rings = 12; });
     await old.waitForTimeout(1500);
     S.stored = await old.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('duckventure.')).length);
     await old.close();
     const page = await ctx.newPage(); watch(page, S);
     await page.goto(`${ORIGIN}/check.html`); await ready(page); await soft(page, S);
-    await page.click('#go'); await page.waitForTimeout(1200);
+    await page.click('#go', { timeout: SOFTWARE ? 90000 : 30000 }); await page.waitForTimeout(1200);
     S.back = await page.evaluate(() => ({ got: Object.keys(DV.save.got || {}), rings: DV.save.rings }));
   } catch (e) { S.errs.push('test: ' + e.message.split('\n')[0].slice(0, 240)); }
   await browser.close();
@@ -209,12 +212,15 @@ async function walking() {
   const S = { errs: [], outside: [], walks: [] };
   const browser = await chromium.launch({ headless: true, args: GPU });
   try {
-    const page = await (await browser.newContext({ viewport: VIEW })).newPage(); watch(page, S);
+    // the walk measures where the duck goes, not how it looks: drawn in software, a small window makes it several times faster
+    const page = await (await browser.newContext({ viewport: SOFTWARE ? { width: 320, height: 180 } : VIEW })).newPage(); watch(page, S);
     await page.goto(`${ORIGIN}/check.html?play&q=0&duck=plain&start=jet`);
     await page.waitForFunction(() => window.DV && DV.P && /\bg\b/.test(document.body.className), null, { timeout: 120000 });
     await page.evaluate(() => DV.go('home')); await page.waitForTimeout(3500);
     const spot = (lo, hi, g0, g1) => page.evaluate(([lo, hi, g0, g1]) => { const h = DV.quest.spots.home; for (let i = 1; i < 60000; i++) { const a = i * 2.39996, r = 4 * Math.sqrt(i), x = h.x + Math.sin(a) * r, z = h.z + Math.cos(a) * r, y = DV.terrain(x, z), g = Math.hypot(DV.TO[1], DV.TO[2]); if (y > lo && y < hi && g >= g0 && g <= g1) return { x, z, a: Math.atan2(DV.TO[1], -DV.TO[2]) }; } return null; }, [lo, hi, g0, g1]);
-    for (const [name, s] of [['flat', await spot(3, 90, 0, 0.02)], ['up from the beach', await spot(-0.3, 0.3, 0.05, 9)]]) {
+    for (const [name, k, box] of [['flat', 'flat', [3, 90, 0, 0.02]], ['up from the beach', 'beach', [-0.3, 0.3, 0.05, 9]]]) {
+      if (!SPOTS.includes(k)) continue;
+      const s = await spot(...box);
       if (!s) { S.walks.push({ name, skipped: 'no such spot' }); continue; }
       await page.evaluate(({ x, z, a }) => { DV.player.place(x, z); DV.player.setMode('walk'); DV.P.grounded = true; DV.P.pitch = 0; DV.P.yaw = DV.P.cam.yaw = a; DV.P.yawRate = 0; }, { ...s, a: name === 'flat' ? 0 : s.a });
       await page.waitForTimeout(300);
@@ -259,8 +265,8 @@ async function phone() {
 }
 
 const types = { chromium, firefox, webkit };
-for (const [i, n] of ONLY.entries()) if (types[n]) await newcomer(types[n], n, i % 2 ? 'reduce' : 'no-preference');
-if (ONLY.includes('chromium')) { await saves(); await walking(); await phone(); }
+if (STEPS.includes('newcomer')) for (const [i, n] of ONLY.entries()) if (types[n]) await newcomer(types[n], n, i % 2 ? 'reduce' : 'no-preference');
+if (ONLY.includes('chromium')) { if (STEPS.includes('saves')) await saves(); if (STEPS.includes('walking')) await walking(); if (STEPS.includes('phone')) await phone(); }
 server.close();
 finish();
 

@@ -14,6 +14,11 @@ const IN = path.resolve(arg('in', 'version-in')), OUT = path.resolve(arg('out', 
 const SITE = (arg('site', 'https://remifabre-microduckventure-versions.static.hf.space/')).replace(/\/?$/, '/');
 const AUTHOR = arg('author', ''), ISSUE = arg('issue', ''), BRANCH = arg('branch', ''), COMMIT = arg('commit', '');
 const PR = arg('pr', '');
+// --shared-keys <file>: a JSON list of the stored names that are settings, shared by the official game and every
+// version (main's src/core/settings.js, SHARED_KEYS); progress stays per version
+let SHARED = [];
+if (arg('shared-keys', '')) { try { SHARED = JSON.parse(readFileSync(arg('shared-keys'), 'utf8')); } catch (e) { die('the shared keys file is not valid JSON'); }
+  if (!Array.isArray(SHARED) || SHARED.length > 64 || !SHARED.every((k) => typeof k === 'string' && /^[A-Za-z0-9._-]{1,64}$/.test(k))) die('bad shared keys'); }
 const die = (m) => { console.error('publish: ' + m); process.exit(1); };
 
 // ---- the card
@@ -61,7 +66,7 @@ if (old && old.issue && old.issue !== ISSUE) die(`the slug "${slug}" is already 
 
 // ---- what a version page gets: its own saves, its name, the shelf and the version badge
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const keep = `<script>/* a player version: its saves are kept apart from the other versions' and the official game's */(()=>{try{const P='duckventure.',V='duckventure.v.${slug}.',S=Storage.prototype;for(const f of['getItem','setItem','removeItem']){const o=S[f];S[f]=function(k,...a){if(typeof k==='string'&&k.startsWith(P)&&!k.startsWith('duckventure.v.'))k=V+k.slice(P.length);return o.call(this,k,...a)}}}catch(e){}})()</script>`;
+const keep = `<script>/* a player version: its saves are kept apart from the other versions' and the official game's; the settings (SHARED) are shared */(()=>{try{const P='duckventure.',V='duckventure.v.${slug}.',K=new Set(${JSON.stringify(SHARED)}),S=Storage.prototype;for(const f of['getItem','setItem','removeItem']){const o=S[f];S[f]=function(k,...a){if(typeof k==='string'&&k.startsWith(P)&&!k.startsWith('duckventure.v.')&&!K.has(k))k=V+k.slice(P.length);return o.call(this,k,...a)}}}catch(e){}})()</script>`;
 const shelf = `<script src="../../shelf.js" data-list="../../versions.json" data-current="${slug}" data-badge></script>`;
 html = html.replace(/<html([^>]*)>/, (m, a) => `<html${a.replace(/\sdata-version="[^"]*"/, '')} data-version="${slug}">`);
 html = /<title>[^<]*<\/title>/.test(html)

@@ -87,9 +87,28 @@ export function layout() {
     worlds.push({ id: 'bramble', name: 'Bramble', c, r, g: 0.3, lat: lattice(r, { seed: 11, dens1: 46, dens2: 0, q0: 0.035, q1: 0.06 }),
       look: { tint: [0.19, 0.48, 0.11, 0.7], tint2: [1.25, 1.3, 0.55], air: [0.55, 0.85, 1, 0.55], bands: [0, 0, 0, 0], floor: [0.85, 1.05, 0.7], stoneTint: [0.6, 0.58, 0.55], rocks: [24, 14], meadow: [1, 1] } }); }
   worlds.push(fernWorld(at, S));   // Fernwood, the prehistoric world (fern_world.js)
+  // The giant Reachy Mini and the small world it watches over, Lake Wampo (the place that opens
+  // when all the gems are found). The giant stands upright on the side of the sky away from the sun, 4,400 km out,
+  // facing the sun's side (home's); 1 mm of the real robot is 1 km (reachy.js). The world floats 300 km in front of
+  // its chest, where its lowered head looks. The sun is high over every world's top and never moves: the lake is on
+  // the world's top (8 degrees towards the giant, whose head then stands over the far shore), in full day.
+  const reachy = { c: at(4200, 1000, -600), f: sunAz.clone(), up: up.clone() };
+  { const r = 48 * KM, c = reachy.c.clone().addScaledVector(sunAz, 300 * KM).addScaledVector(up, 80 * KM);
+    const m = up.clone().multiplyScalar(Math.cos(0.14)).addScaledVector(sunAz, -Math.sin(0.14)).normalize();
+    const lat = lattice(r, { seed: 9, dens1: 0, dens2: 0 });
+    // the lake's bowl: 5.6 km in radius and 340 m deep in its middle (a lake to go down into), a bank 350 m wide that
+    // rises 50 m, then a very gentle hill down to the plain, 15 km out. The bowl sits on that rise, its floor 4 m above
+    // the ball: all of its water is above the ball's own ground. Its water is two ponds, a big one and a small one,
+    // with land at the water's level round them (ponds.js)
+    lat.volc = volcano(r, m, { h: 520, foot: 15000, bowl: 1e6, bottom: 4, lake: 340, sink: 0.35, round: true, deep: true });
+    // look.sky: the light of its own sky (rgb, strength); pond: its water (rgb; w = 1: white sand round it, and a bar
+    // of sand in its middle); far: not drawn from farther than this (m); locked: closed until the game opens it
+    worlds.push({ id: 'wampo', name: 'Lake Wampo', c, r, g: 0.3, lat, locked: true,
+      look: { tint: [0.42, 0.385, 0.365, 0.7], tint2: [0.52, 1.0, 0.58], snow: 0, air: [0.66, 0.82, 1, 0.34], bands: [0, 0, 0.04, 0], floor: [1, 1, 1],
+        stoneTint: [0.93, 0.91, 0.88], rocks: [26, 0], meadow: [1, 1], sky: [0.80, 0.66, 0.50, 0.38], pond: [0.13, 0.55, 0.60, 1], far: 2.6e6 } }); }
   const hc = at(-6000, 11400, 7800), hh = hc.clone().multiplyScalar(-1).normalize();
   const hole = { c: hc, rs: 300 * KM, n: new THREE.Vector3().crossVectors(hh, p).normalize().addScaledVector(hh, 0.27).normalize(), r0: 1.6, r1: 5 };
-  return { sunAz, a, p, at, moon, ring, goal, moon2, giant, worlds, hole };
+  return { sunAz, a, p, at, moon, ring, goal, moon2, giant, worlds, hole, reachy };
 }
 
 // ---------------------------------------------------------------- noise

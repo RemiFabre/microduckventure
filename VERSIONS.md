@@ -28,9 +28,10 @@ changes players love most can be merged into it later.
 ## No tokens to spare? Write an issue
 
 [Describe your idea in an issue](../../issues/new/choose), in any language. When a maintainer adds the label
-**build**, the builder (a coding agent running on GitHub's machines) makes your version on its own branch, runs the
-quick check on it, publishes it on the shelf and answers in your issue with its link. To change it, a maintainer writes
-a comment starting with `/build` and what should be different. Anyone else's agent may also build it and open the
+**build**, the builder (a coding agent running on the maintainer's computer) makes your version on its own branch,
+starts it in a browser, runs the quick check on it, publishes it on the shelf and answers in your issue with its link.
+One comment in your issue follows the whole build and ends with the link to play. To change it, a maintainer writes a
+comment starting with `/build` and what should be different. Anyone else's agent may also build it and open the
 version's pull request.
 
 ## Votes
@@ -103,10 +104,11 @@ Everything else is yours to change: menus, music, colours, rules.
 - Only people with write access to this repository start it: the label **build**, or a `/build` comment.
 - The coding agent reads the issue's title and text as they were when the label was put on, and comments from people
   with write access. Nothing else from the issue reaches it.
-- It runs with a read-only GitHub token, its commands run without any token in their environment, and it cannot push.
-  A separate job checks its commits (nothing under `.github/`, exactly one card) and pushes them to the version's
-  branch, `v/issue-<number>`. Only the maintainer can push to `main`.
-- The version's own code (`npm ci`, the build, the agent's tests) runs only in jobs that hold no secret and cannot
-  push. The official game's check then runs on the built page from `main`'s own files, and the publishing job runs
-  nothing from the version: it checks the card, sets every link itself and uploads the page.
+- It works in a sandbox on the maintainer's computer: a fresh copy of the game, no network but the npm registry, no
+  token in its commands' environment, nothing readable or writable outside its folder, and it cannot push. Its commits
+  come back as a git bundle; the builder checks them (nothing under `.github/` or `tools/`, no package changes, no links,
+  exactly one card) and pushes them to the version's branch, `v/issue-<number>`. Only the maintainer can push to `main`.
+- Before pushing, the builder opens the built page once in a locked-down browser (no network, no files outside the
+  game) to see that it starts. GitHub's quick check then runs on the branch, and the shelf gets the page that check
+  built: nothing from the version runs where it is published.
 - It runs at most 20 times a day.
