@@ -742,7 +742,7 @@ async function boot() {
     return off + (t ? 'To land: pull the stick back, down to the ground' : 'To land: key 1, back on foot');
   }
   function invTip() {
-    if (save.toldInv || save.invY) return '';
+    if (save.toldInv || save.invY || touchUI()) return '';   // (on a phone the stick flies ahead in the air: the setting is for swimming there)
     save.toldInv = 1; store(save);
     return '<br>Up and down feel reversed? ' + (touchUI() ? 'Pause, then Options' : 'Key I swaps them');
   }
