@@ -62,7 +62,7 @@ export function createSpace(ctx) {
   // ---- the worlds the duck can land on (common.js, layout): balls with hollows, in the universe's coordinates
   // g: gravity next to the Earth's (the jump); air: 0 = none (wings find nothing to push on; stars from the ground)
   const worlds = L.worlds.map((B, i) => {
-    const wd = { id: B.id, name: B.name, c: B.c, r: B.r, g: B.g, air: 0, lat: B.lat, look: B.look, body: bodies[i], hIn: Math.min(Math.max(B.r, 16000), 120000), alt: 1e9, cg: B.c.clone() };   // hIn: the game's coordinates become this world's below that height (16 km at least: the game needs the room to slow the duck down)
+    const wd = { id: B.id, name: B.name, c: B.c, r: B.r, g: B.g, air: 0, lat: B.lat, look: B.look, site: B.site, body: bodies[i], hIn: Math.min(Math.max(B.r, 16000), 120000), alt: 1e9, cg: B.c.clone() };   // hIn: the game's coordinates become this world's below that height (16 km at least: the game needs the room to slow the duck down)
     wd.hOut = wd.hIn * 1.25;
     // the ground as the game's flat-world code wants it: the height at (x, z), slopes left in terrain.js's O
     wd.ground = createGround(wd, F, THREE.Vector3);
