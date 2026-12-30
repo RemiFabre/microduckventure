@@ -1,0 +1,9 @@
+{
+  "name": "Mint paint",
+  "line": "A soft mint colour for your duck, free from the start.",
+  "text": "Adds a soft mint green to the colours of the Customize & pet your duck room. Paint with it, fill a part, or use it for the coat and its pattern. Random ducks can come out mint too.",
+  "try": "Open \"Customize & pet your duck\", choose the Paint tab and tap the mint dot, just after the green one.",
+  "changes": ["A mint colour in the duck's palette, for paint, coat, pattern and parts"],
+  "author": "RemiFabre",
+  "base": "main"
+}
