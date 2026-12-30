@@ -52,8 +52,9 @@ When you like it, it opens a pull request; we review it and put your version on 
 game, with your name on it. Players vote for the changes that should reach the official game. How it works:
 [VERSIONS.md](VERSIONS.md).
 
-No agent, or no tokens to spare? [Write your idea in an issue](../../issues/new/choose), in any language: an agent may
-build it for you.
+No agent, or no tokens to spare? [Write your idea in an issue](../../issues/new/choose), in any language. You get an
+answer within minutes; once a maintainer adds the label **build**, our builder makes it into a playable version, usually
+within an hour, and the issue gives you the link.
 
 ## Make it your own
 

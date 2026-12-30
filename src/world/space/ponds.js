@@ -32,7 +32,7 @@ export function pondTexture(THREE, N = 192) {
 export function pondFrame(V3, wd, V, m, f0, S) {
   const s0 = new V3().crossVectors(m, f0), dz = f0.clone().multiplyScalar(0.6).addScaledVector(s0, 0.8).normalize(), dx = new V3().crossVectors(m, dz).normalize();
   const mid = [(DOG.lo[0] + DOG.hi[0]) / 2 * S, (DOG.lo[2] + DOG.hi[2]) / 2 * S];
-  const way = [-f0.dot(dz), -f0.dot(dx)], wl = Math.hypot(way[0], way[1]);
+  const way = [f0.dot(dz), f0.dot(dx)], wl = Math.hypot(way[0], way[1]);
   let k = 0; while (k < 6000 && pondSD(way[0] / wl * k, way[1] / wl * k) < 60) k += 10;
   const bu = way[0] / wl * k, bv = way[1] / wl * k;
   const n = m.clone().multiplyScalar(V.lake).addScaledVector(dz, mid[1] + bu).addScaledVector(dx, mid[0] + bv).normalize();

@@ -1100,6 +1100,7 @@ async function boot() {
     space.travel(P, WARP);
     { const w = goWait; if (w && (++w.n > 240 || (w.n > 2 && w.f())) && goWait === w) goWait = null; } // (a test shortcut's second step; it may set a third)
     const away = !!space.world;
+    P.pace = away && space.world.pace || 1;   // (a world built to a giant's measure: the duck moves at a giant's pace there, player.js)
     { const dry = away && !space.world.sea; if (P.dry !== dry && (space.world || null) === wasAway) P.dry = dry; }   // a lake to go down into: over it the game's y = 0 is its water's level (space.world.sea)
     // Lake Wampo opens when every gem is found (or for a test visit); the trail of star dust leads there until the duck has been
     space.wampo.open = !!save.allGems || wampoTest;

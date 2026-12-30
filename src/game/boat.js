@@ -17,10 +17,12 @@ export const BOAT = {
 };
 const BOW = -1.9, STERN = 1.5, MAST_Z = -0.92, TACK = 1.52, MAST_TOP = 3.72, RING = [0, 0.62, -2.13];
 const OUT = /* glsl */`layout(location = 0) out highp vec4 fragColor;`;
+const VIEW = /* glsl */`
+vec4 nearView(vec3 p, vec3 w, vec3 dw) { vec4 v = modelViewMatrix * vec4(p, 1.); v.xyz += mat3(viewMatrix) * (dw + bend(w) - w); return v; }`;
 
 // ---------------------------------------------------------------- the boat (one mesh; the vertex shader moves its parts)
 const V_BOAT = /* glsl */`
-${GLSL_COMMON}
+${GLSL_COMMON}${VIEW}
 in vec4 aC;      // colour, how open to the sky
 in vec2 aM;      // part (0 hull, 1 sail, 2 pennant, 3 rudder), stuff (0 paint, 1 wood, 2 canvas, 3 metal, 4 lamp, 5 spar)
 uniform vec4 uSail;    // boom angle, fill (signed), flutter, rudder angle
@@ -53,7 +55,7 @@ void main() {
   }
   vec4 w = modelMatrix * vec4(p, 1.);
   vWp = w.xyz; vN = mat3(modelMatrix) * n; vL = position; vC = aC; vK = aM.y;
-  gl_Position = projectionMatrix * viewMatrix * vec4(bend(w.xyz), 1.);
+  gl_Position = projectionMatrix * nearView(p, w.xyz, vec3(0.));
 }`;
 // the same light as the solid things of the sea (sealife.js), above and under the water
 const LIT = /* glsl */`
@@ -94,14 +96,14 @@ void main() {
 
 // ---------------------------------------------------------------- the chain (one mesh, swaying more the deeper it hangs)
 const V_CHAIN = /* glsl */`
-${GLSL_COMMON}
+${GLSL_COMMON}${VIEW}
 in vec4 aC;
 out vec3 vWp; out vec3 vN; out vec4 vC;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.); float d = max(-position.y, 0.), k = d * d * .0052;
-  w.xz += k * vec2(sin(uTime * .8 - d * .28), .7 * cos(uTime * .63 - d * .24));
+  vec2 sw = k * vec2(sin(uTime * .8 - d * .28), .7 * cos(uTime * .63 - d * .24)); w.xz += sw;
   vWp = w.xyz; vN = mat3(modelMatrix) * normal; vC = aC;
-  gl_Position = projectionMatrix * viewMatrix * vec4(bend(w.xyz), 1.);
+  gl_Position = projectionMatrix * nearView(position, w.xyz, vec3(sw.x, 0., sw.y));
 }`;
 const F_CHAIN = /* glsl */`
 ${GLSL_COMMON}${OUT}${LIT}
@@ -125,9 +127,9 @@ float foam(vec2 p, float k) {
 uniform float uEmber;   // 1: the boat sails on lava, and its foam is fire
 vec3 foamCol(vec3 wp) { return uEmber > 0. ? vec3(1.9, .75, .16) : applyMedium(vec3(.86, .95, 1.) * (1.35 + .5 * uSun.y), wp); }`;
 const V_COLLAR = /* glsl */`
-${GLSL_COMMON}
+${GLSL_COMMON}${VIEW}
 out vec3 vWp; out vec2 vL;
-void main() { vec4 w = modelMatrix * vec4(position, 1.); vWp = w.xyz; vL = position.xz; gl_Position = projectionMatrix * viewMatrix * vec4(bend(w.xyz), 1.); }`;
+void main() { vec4 w = modelMatrix * vec4(position, 1.); vWp = w.xyz; vL = position.xz; gl_Position = projectionMatrix * nearView(position, w.xyz, vec3(0.)); }`;
 const F_COLLAR = /* glsl */`
 ${GLSL_COMMON}${OUT}${FOAM}
 in vec3 vWp; in vec2 vL;

@@ -4,6 +4,8 @@ import { OUT, SPACE_GLSL } from './common.js';
 import { LAKE_GLSL } from './lakewater.js';
 import { DOG } from './dog.js';
 import { bake } from './sleepers.js';
+import { POND_HALF } from './ponds.js';
+import { createLife } from './lakelife.js';
 
 const { sqrt, min, max, abs, hypot, sin, cos, PI, atan2 } = Math;
 const sst = (a, b, x) => { x = (x - a) / (b - a); x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
@@ -12,15 +14,17 @@ const BUILD = 20e3, SHOW = 9e3;      // worked out within this height over the g
 const V3 = THREE.Vector3;
 
 // ---------------------------------------------------------------- where things lie (lake axes, m; yaw 0: along +Z)
-const CAT = { X: -1900, Z: 300, yaw: 0.30, size: 200 };
-const BALL = { X: -1700, Z: 880, yaw: 0.7, size: 100 };
-const BONE = { X: -1480, Z: -560, yaw: 1.0, size: 100 };
+// (since the lake became two ponds they lay under the meadow, 400 to 750 m from the water: now in the big pond, the catfish
+// where its long tail begins, 265 m down (its back 80 m under the water), the ball by the dog's head, the bone past its tail)
+const CAT = { X: 363, Z: -2621, yaw: 0.30, size: 200 };
+const BALL = { X: 1263, Z: 1329, yaw: 0.7, size: 100 };
+const BONE = { X: 513, Z: -1771, yaw: 1.0, size: 100 };
 // the swimmers: a loop's middle, its half sizes, how it is turned, length (m), speed (m/s, signed), height over the floor, where it starts, its coat 0..1
 const LOOPS = [
-  [-1850, 256, 325, 520, 0.30, 62, 5.0, 27, 0.3, 0.10], [-1852, 250, 305, 490, 0.30, 34, -4.2, 17, 2.4, 0.62],
-  [-1690, 870, 120, 100, 0.4, 46, 3.6, 24, 1.2, 0.35], [-1700, 880, 92, 104, 0, 31, 3.2, 13, 4.0, 0.85],
-  [-1480, -560, 165, 145, 0.5, 52, -4.0, 22, 0.4, 0.62], [-1500, 180, 140, 540, 0.05, 70, 5.6, 34, 5.2, 0.35],
-  [2150, -200, 260, 620, 0.1, 56, 5.0, 18, 2.0, 0.10],
+  [413, -2656, 325, 520, 0.30, 62, 5.0, 27, 0.3, 0.10], [411, -2662, 305, 490, 0.30, 34, -4.2, 17, 2.4, 0.62],
+  [1273, 1319, 120, 100, 0.4, 46, 3.6, 24, 1.2, 0.35], [1263, 1329, 92, 104, 0, 31, 3.2, 13, 4.0, 0.85],
+  [513, -1771, 165, 145, 0.5, 52, -4.0, 22, 0.4, 0.62], [1150, 800, 140, 540, 0.05, 70, 5.6, 34, 5.2, 0.35],
+  [213, -3500, 140, 450, 0, 56, 5.0, 18, 2.0, 0.10],
 ];
 
 // ---------------------------------------------------------------- shapes: soft blobs melted together (as in sleepers.js)
@@ -139,16 +143,16 @@ function seamAt(n) {
 }
 
 // ---------------------------------------------------------------- GLSL shared by all of them
-const LK = /* glsl */`
+export const LK = /* glsl */`
 ${GLSL_COMMON}${SPACE_GLSL}`;
-const PUT = /* glsl */`
+export const PUT = /* glsl */`
 uniform vec3 uAt; uniform vec3 uX, uY, uZ;
 uniform vec4 uSea;
 vec3 put(vec3 L) { return uAt + uX * L.x + uY * L.y + uZ * L.z; }              // a place of the lake's axes, from the camera
 float over(vec3 L) { return L.y + dot(L.xz, L.xz) / (2. * uSea.z); }            // its height over the water's level
 vec3 dirL(vec3 n) { return uX * n.x + uY * n.y + uZ * n.z; }
 `;
-const LIGHT = /* glsl */`
+export const LIGHT = /* glsl */`
 ${LAKE_GLSL}
 uniform vec3 uX, uY, uZ;
 // where the sun's ray that lights a point came through the surface, on the lake's plane: the lines of light follow it
@@ -362,7 +366,7 @@ void main() {
 
 // ---------------------------------------------------------------- weed and pebbles: a box that follows the camera
 // the floor in GLSL (wampo.js's floorAt): uBowl = the bowl's radius, the bar's middle, 1 / its half sizes come in uBar
-const FLOOR_GLSL = /* glsl */`
+export const FLOOR_GLSL = /* glsl */`
 uniform float uBowl; uniform vec4 uBar; uniform vec3 uCamL; uniform vec4 uKeep[NK];   // (uKeep: where big things lie: a place, 1 / half sizes)
 float floorY(vec2 q) {
   float r2 = dot(q, q), h = r2 / (uBowl + sqrt(max(uBowl * uBowl - r2, 0.)));       // (the bowl's rise, written so that it keeps its precision)
@@ -480,8 +484,9 @@ void main() {
 }`;
 
 // ---------------------------------------------------------------- all of it
-// air: the koi's uniforms (wampo.js); opt: { floorAt(X, Z): the floor's height from the water's level (m), S: metres to a unit of the dog, V: the lake's numbers }
-export function createUnder(air, { floorAt, S, V }) {
+// air: the koi's uniforms (wampo.js); opt: { floorAt(X, Z): the floor's height from the water's level (m), S: metres to a unit of the dog, V: the lake's numbers,
+// pond(): ponds.js's texture, tier: the scenery tier }
+export function createUnder(air, { floorAt, S, V, pond, tier }) {
   const group = new THREE.Group(); group.name = 'under the lake';
   const flY = (X, Z) => floorAt(X, Z) - (X * X + Z * Z) / (2 * V.lake);      // the floor in the lake's axes
   // a place on the floor and its axes there (up: away from the floor; z: the way `yaw` says)
@@ -505,7 +510,7 @@ export function createUnder(air, { floorAt, S, V }) {
   }
   const uBr = { value: new THREE.Vector2(CAT.size, 0) };
   const NF = LOOPS.length, vecs = () => ({ value: LOOPS.map(() => new THREE.Vector4()) }), uF1 = vecs(), uF2 = vecs(), uF3 = vecs();
-  let weed = null, pebbles = null, swim = null, bubbles = null;
+  let weed = null, pebbles = null, swim = null, bubbles = null, life = null;
   function small() {
     weed = note('lake weed', new THREE.Mesh(weedGeometry(3400), mat(WEED_VERT, WEED_FRAG, box, { side: THREE.DoubleSide, defines: { NK: box.uKeep.value.length } })));
     const ico = new THREE.IcosahedronGeometry(1, 1); pebbles = note('lake pebbles', new THREE.Mesh(boxed(420, { position: [ico.attributes.position.array, 3] }), mat(PEB_VERT, PEB_FRAG, box, { defines: { NK: box.uKeep.value.length } })));
@@ -513,6 +518,8 @@ export function createUnder(air, { floorAt, S, V }) {
     const m = PC.at(0.05, 0.16, 1.52), q = boxed(18, { position: [[-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3] }); q.setIndex([0, 1, 2, 0, 2, 3]);
     bubbles = note('sleep bubbles', new THREE.Mesh(q, mat(BUB_VERT, BUB_FRAG, { uMouth: { value: m } }, { side: THREE.DoubleSide, transparent: true, depthWrite: false })));
     LOOPS.forEach((l, i) => uF3.value[i].set(l[9], i * 2.1, 0.7 + 42 / l[5], 0));
+    // gardens, fish, jellies and light all over the ponds (lakelife.js)
+    if (pond) { life = createLife(air, { LK, PUT, LIGHT, FLOOR: FLOOR_GLSL }, box, { tex: pond(), mid: [uBar.value.x, uBar.value.y], half: POND_HALF }, tier); group.add(life.group); }
   }
   // where a swimmer is at a time: out = its place (lake axes)
   const p0 = new V3(), p1 = new V3(), p2 = new V3();
@@ -581,7 +588,8 @@ export function createUnder(air, { floorAt, S, V }) {
     if (!weed) small();
     for (const o of list) o.mesh.visible = true;
     // what is small shows only from in the water or just over it
-    const low = air.uSea.value.w < 120 && side < 3500; weed.mesh.visible = pebbles.mesh.visible = low;
+    const low = air.uSea.value.w < 120 && side < 6000; weed.mesh.visible = pebbles.mesh.visible = low;   // (the ponds reach 5.5 km out)
+    if (life) life.show(air.uSea.value.w < 150 && side < 6500, air.uSea.value.w);
     bubbles.mesh.visible = air.uSea.value.w < 400 && hypot(c.x - PC.o.x, c.z - PC.o.z) < 900;
     uBr.value.y = 0.5 - 0.5 * cos(time * 0.55);
     school(time);

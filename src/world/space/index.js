@@ -9,7 +9,7 @@ import { createRocks } from './rocks.js';
 import { createDust } from './dust.js';
 import { createGlow } from './glow.js';
 import { createGround, radiusAt, hollowAt, lakeRadius } from './surface.js';
-import { createLava, riverSpots } from './rivers.js';
+import { createLava, riverSpots, createFlow } from './rivers.js';
 import { createVehicles } from './vehicles.js';
 import { createHole } from './hole.js';
 import { createSights } from './sights.js';
@@ -68,11 +68,12 @@ export function createSpace(ctx) {
   // ---- the worlds the duck can land on (common.js, layout): balls with hollows, in the universe's coordinates
   // g: gravity next to the Earth's (the jump); air: 0 = none (wings find nothing to push on; stars from the ground)
   const worlds = L.worlds.map((B, i) => {
-    const wd = { id: B.id, name: B.name, c: B.c, r: B.r, g: B.g, air: 0, lat: B.lat, look: B.look, site: B.site, locked: !!B.locked, body: bodies[i], hIn: Math.min(Math.max(B.r, 16000), 120000), alt: 1e9, cg: B.c.clone() };   // hIn: the game's coordinates become this world's below that height (16 km at least: the game needs the room to slow the duck down)
+    const wd = { id: B.id, name: B.name, c: B.c, r: B.r, g: B.g, air: 0, lat: B.lat, look: B.look, site: B.site, locked: !!B.locked, pace: B.pace || 1, body: bodies[i], hIn: Math.min(Math.max(B.r, 16000), 120000), alt: 1e9, cg: B.c.clone() };   // hIn: the game's coordinates become this world's below that height (16 km at least: the game needs the room to slow the duck down)
     wd.hOut = wd.hIn * 1.25;
     // the ground as the game's flat-world code wants it: the height at (x, z), slopes left in terrain.js's O
     wd.ground = createGround(wd, F, THREE.Vector3);
-    if (B.lat.riv) { const lv = createLava(wd, F, THREE.Vector3, TO); wd.lava = lv.lava; wd.lavaEdge = lv.lavaEdge; }
+    if (B.lat.riv && !B.lat.riv.water) { const lv = createLava(wd, F, THREE.Vector3, TO); wd.lava = lv.lava; wd.lavaEdge = lv.lavaEdge; }
+    else if (B.lat.riv) wd.flow = createFlow(wd, F, THREE.Vector3);   // Lake Wampo's rivers of water
     return wd;
   });
   let cur = null, frameDt = 0, gearK = 0, earthAlt = 1e9;
@@ -273,7 +274,7 @@ export function createSpace(ctx) {
   };
 
   api.labs.rivers = false;   // rivers of lava on Ember, for the boat (rivers.js)
-  api.lavaSpots = (() => { const wd = worlds.find((w) => w.lat.riv); return wd ? riverSpots(wd, THREE.Vector3, (n) => radiusAt(n.x, n.y, n.z, wd.r, wd.lat)) : []; })();
+  api.lavaSpots = (() => { const wd = worlds.find((w) => w.lat.riv && !w.lat.riv.water); return wd ? riverSpots(wd, THREE.Vector3, (n) => radiusAt(n.x, n.y, n.z, wd.r, wd.lat)) : []; })();
 
   // what the game reads, in its coordinates of this instant
   function handOver() {
@@ -325,7 +326,7 @@ export function createSpace(ctx) {
     warp(wq, wt);
   }
   // Ember's rivers of lava, on or off (labs.rivers): read each frame, before the duck moves on the ground
-  const rivW = worlds.find((w) => w.lat.riv);
+  const rivW = worlds.find((w) => w.lat.riv && !w.lat.riv.water);
   function rivers() {
     const R = rivW && rivW.lat.riv, on = !!api.labs.rivers; if (!R || R.on === on) return;
     R.on = on; R.u.x = on ? 1 : 0; rocks.again(); fauna.again();
@@ -371,6 +372,9 @@ export function createSpace(ctx) {
     }
     // the black hole: its pull, the fall, the tunnel
     if (warp) { hole.travel(P, pU, dtT, warp, api, homeG); flowG.add(hole.flow); }
+    // Lake Wampo's rivers carry whoever is in them, on foot, swimming or in the boat, towards the lake (rivers.js)
+    if (cur && cur.flow && dtT > 0 && !hole.busy && (P.mode === 'walk' || P.mode === 'swim' || P.mode === 'boat')
+      && P.pos.y - Math.max(cur.ground(P.pos.x, P.pos.z), cur.sea ? 0 : -1e9) < 2.5 && cur.flow(P.pos.x, P.pos.z, v) > 0) { P.pos.addScaledVector(v, dtT); flowG.add(v); }
     handOver();
     if (api.scene) { beyondT = 0; beyond.on = false; haveU = false; } else outThere(pU, P, dtT);
     // found: the duck has come within a radius of its ground (a small world: within 3 km)

@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { G } from '../../core/shaderlib.js';
 import { makeNoiseTextures, WORLD } from '../terrain.js';
 import { lattice, volcano, radiusAt, lakeRadius } from './surface.js';
-import { rivers } from './rivers.js';
+import { rivers, riverPoint, WATER } from './rivers.js';
+import { pondFrame, pondSD } from './ponds.js';
 import { fernWorld } from './fern_world.js';
 import { GIANTS } from '../../game/giants.js';
 
@@ -101,11 +102,18 @@ export function layout() {
     // the ball: all of its water is above the ball's own ground. Its water is two ponds, a big one and a small one,
     // with land at the water's level round them (ponds.js)
     lat.volc = volcano(r, m, { h: 520, foot: 15000, bowl: 1e6, bottom: 4, lake: 340, sink: 0.35, round: true, deep: true });
-    // look.sky: the light of its own sky (rgb, strength); pond: its water (rgb; w = 1: white sand round it, and a bar
-    // of sand in its middle); far: not drawn from farther than this (m); locked: closed until the game opens it
-    worlds.push({ id: 'wampo', name: 'Lake Wampo', c, r, g: 0.3, lat, locked: true,
-      look: { tint: [0.42, 0.385, 0.365, 0.7], tint2: [0.52, 1.0, 0.58], snow: 0, air: [0.66, 0.82, 1, 0.34], bands: [0, 0, 0.04, 0], floor: [1, 1, 1],
-        stoneTint: [0.93, 0.91, 0.88], rocks: [26, 0], meadow: [1, 1], sky: [0.80, 0.66, 0.50, 0.38], pond: [0.13, 0.55, 0.60, 1], far: 2.6e6 } }); }
+    // its rivers (rivers.js): from springs all over the world, 100 to 130 km out, they wind to the lake, run down the
+    // bowl's bank in cascades and cross the land to the ponds; the first one passes beside the beach. Each ends where it
+    // is 15 m into a pond (ends: metres from the axis; ponds.js: the dog's axes, 560 m to its unit, as wampo.js has them)
+    { const V = lat.volc, lr = lakeRadius(V), f0 = sunAz.clone().addScaledVector(m, -sunAz.dot(m)).normalize(), pf = pondFrame(THREE.Vector3, null, V, m, f0, 560);
+      const R = lat.riv = rivers(V, r, lr, pf.beach, WATER), q = {}, v = new THREE.Vector3();
+      for (let i = 0; i < WATER.n; i++) for (let a = lr; a > 0; a -= 10) {
+        riverPoint(R, i, a, q); v.set(q.x - m.x, q.y - m.y, q.z - m.z).multiplyScalar(V.lake);
+        if (pondSD(v.dot(pf.dz) - pf.mid[1], v.dot(pf.dx) - pf.mid[0]) < -15) { R.ends[i] = a; break; }
+      } }
+    worlds.push({ id: 'wampo', name: 'Lake Wampo', c, r, g: 0.3, lat, locked: true, pace: 40,
+      look: { tint: [0.42, 0.385, 0.365, 0.7], tint2: [0.52, 1.0, 0.58], snow: 0, air: [1.0, 0.84, 0.66, 0.3], bands: [0, 0, 0.04, 0], floor: [1, 1, 1],
+        stoneTint: [0.93, 0.91, 0.88], rocks: [26, 0], meadow: [1, 1], sky: [0.80, 0.66, 0.50, 0.28], pond: [0.13, 0.55, 0.60, 1], far: 2.6e6 } }); }
   const hc = at(-6000, 11400, 7800), hh = hc.clone().multiplyScalar(-1).normalize();
   const hole = { c: hc, rs: 300 * KM, n: new THREE.Vector3().crossVectors(hh, p).normalize().addScaledVector(hh, 0.27).normalize(), r0: 1.6, r1: 5 };
   return { sunAz, a, p, at, moon, ring, goal, moon2, giant, worlds, hole, reachy };

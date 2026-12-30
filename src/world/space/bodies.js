@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLSL_COMMON, worldMaterial } from '../../core/shaderlib.js';
 import { OUT, SPACE_GLSL, DEPTH_GLSL, KM } from './common.js';
 import { SURF_GLSL, lakeRadius } from './surface.js';
-import { RIVER_GLSL } from './rivers.js';
+import { RIVER_GLSL, riverUniforms } from './rivers.js';
 import { LAKE_GLSL } from './lakewater.js';
 
 const sstep = (a, b, x) => { x = (x - a) / (b - a); x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
@@ -313,7 +313,7 @@ void main() {
       ci = mod(ci, 1024.);
       float hf = fract(sin(dot(ci, vec3(12.9898, 78.233, 37.719))) * 43758.5453), hg = fract(hf * 57.31);
       float rr = .13 + .1 * hg, edge = max(.03, t * pix * 3.), df = length(fr);
-      float fl = step(.45, hf) * ss(rr + edge, rr - .4 * edge, df) * (1. - ss(22., 60., t)) * uMeadow.x;
+      float fl = step(uPond.w > .5 ? .2 : .45, hf) * ss(rr + edge, rr - .4 * edge, df) * (1. - ss(22., 60., t)) * uMeadow.x;
       vec3 fc = hg < .4 ? vec3(1.5, 1.45, 1.3) : hg < .72 ? vec3(1.6, 1.2, .15) : vec3(1.6, .55, .85);
       if (hg < .4) fc = mix(fc, vec3(1.5, 1.05, .1), ss(rr * .45, rr * .3, df));   // a daisy's yellow heart
       alb = mix(alb, fc * (.85 + .2 * dt.b), fl); flw = fl;
@@ -358,6 +358,8 @@ void main() {
       vec3 pv = ((uPh - uCrtH) + (uPl - uCrtL)) + rdu * t;
       vec2 p2 = vec2(dot(pv, uVolE), dot(pv, cross(uVolM, uVolE)));
       float ra = length(p2);                                                 // metres from the axis
+      vec4 rv = vec4(1e9, 0., 1., 0.); float aw = 0.;   // aw: Lake Wampo, metres along the ground from the lake's axis
+      if (uRiv.x > 1.5) { vec3 pw = uPh + (uPl + rdu * t); aw = r * atan(ra, dot(pw, uVolM)); rv = riverAt(atan(p2.y, p2.x), aw, r * ra / length(pw), 160. + 3. * t * pix / max(dot(nrm, -rdu), .12)); }   // its rivers of water (below)
       float sdP = 1e4;   // Lake Wampo: metres to the shore of its ponds (under 0 in the water), round the bar the dog lies on
       if (uPondB.w > 0.) { vec2 qp = p2 - uIsleC.xy; qp = vec2(qp.x * uIsle.z + qp.y * uIsle.w, qp.y * uIsle.z - qp.x * uIsle.w); sdP = (textureLod(uPondT, qp * uPondB.x + .5, 0.).r - .5) * uPondB.y; }
       if (uPond.w > .5) {
@@ -367,12 +369,12 @@ void main() {
         vec4 f1 = tri(uMap, n * 7.3 + .4, w), f2 = tri(uMap, n * 31. + 1.7, w);
         // (a paradise: bright spring grass, warm where the sun is, and fields of luminous pastel flowers: rose, lilac,
         // butter, and white)
-        vec3 grass = mix(vec3(.17, .42, .12), vec3(.46, .64, .17), dt.b) * (.78 + .42 * fine);
-        vec3 bloom = mix(mix(vec3(.86, .42, .62), vec3(.60, .50, .92), ss(.40, .52, f2.g)), vec3(.97, .80, .34), ss(.56, .68, f2.g));
-        bloom = mix(bloom, vec3(.95, .93, .86), ss(.70, .78, f2.g));
+        vec3 grass = mix(vec3(.08, .34, .07), vec3(.34, .56, .08), dt.b) * (.75 + .45 * fine);
+        vec3 bloom = mix(mix(vec3(.95, .32, .58), vec3(.58, .36, .95), ss(.40, .52, f2.g)), vec3(1., .76, .18), ss(.56, .68, f2.g));
+        bloom = mix(bloom, vec3(.97, .95, .90), ss(.70, .78, f2.g));
         // (from close a field is flowers in the grass, not a sheet of colour)
         float dots = mix(1., ss(.42, .58, tri(uMap, n * 5200., w).a), 1. - ss(500., 3500., t));
-        grass = mix(grass, bloom * (.75 + .4 * fine), .66 * ss(.54, .68, f1.r) * (.3 + .7 * ss(.3, .6, f2.b)) * (.25 + .75 * dots));
+        grass = mix(grass, bloom * (.8 + .4 * fine), .82 * ss(.47, .62, f1.r) * (.4 + .6 * ss(.3, .6, f2.b)) * (.45 + .55 * dots));
         alb = mix(alb, grass, gr * (1. - flw));
       }
       if (ra < 3.2 * uVol.x) {
@@ -381,8 +383,7 @@ void main() {
         float afar = ss(1500., 30000., t), line = ss(.05, 0., abs(s1.g - .5)) * ss(.2, .55, s1.a) * ss(60., 400., ra);
         line *= 1. - uMeadow.w;
         if (uMeadow.w > .5 && onV) alb = mix(alb, vec3(.105, .08, .072) * tex, ss(40., 190., length(uPh + (uPl + rdu * t)) - r + 90. * (dt.b - .5)));
-        vec4 rv = vec4(1e9, 0., 1., 0.);
-        if (uRiv.x > .5) { rv = riverAt(th, ra, 160. + 3. * t * pix / max(dot(nrm, -rdu), .12)); line *= ss(30., 160., rv.x); }   // a river (below) stands alone: no thin stream beside it
+        if (uRiv.x > .5 && uRiv.x < 1.5) { rv = riverAt(th, ra, ra, 160. + 3. * t * pix / max(dot(nrm, -rdu), .12)); line *= ss(30., 160., rv.x); }   // a river (below) stands alone: no thin stream beside it
         em += uGlow.rgb * (2.4 * line * ss(3.2 * uVol.x, .8 * uVol.x, ra) * (onV ? 1.5 : 1.) * (1. + 2. * afar)
                            + .9 * afar * exp(-ra * ra / (uVol.x * uVol.x * .35)));
         if (onV && bowl) {
@@ -443,7 +444,7 @@ void main() {
             } else {
               // its bank: bare earth just above the water (white sand, far up the beach, on Lake Wampo)
               float hb = length(uPh + (uPl + rdu * t)) - r - uVol.z;
-              alb = uPond.w > .5 ? mix(vec3(.62, .51, .37) * (.72 + .28 * tex) * (.75 + .25 * ss(0., 1.2, hb)), alb, max(ss(4., 16., hb + (dt.a - .5) * 6.), uPondB.w * ss(60., 140., sdP))) : mix(vec3(.46, .38, .25) * tex, alb, ss(.1, .8, hb));
+              alb = uPond.w > .5 ? mix(vec3(.84, .72, .54) * (.78 + .22 * tex) * (.75 + .25 * ss(0., 1.2, hb)), alb, max(ss(4., 16., hb + (dt.a - .5) * 6.), uPondB.w * ss(60., 140., sdP))) : mix(vec3(.46, .38, .25) * tex, alb, ss(.1, .8, hb));
             }
           } else if (lava > .5) {
             vec2 fl = p2 * (1. / 520.) + vec2(uTime * .0035, 0.);
@@ -474,7 +475,7 @@ void main() {
             em = uGlow.rgb * (1.3 * line * wg);
           }
         }
-        if (uRiv.x > .5 && lava < .5) {
+        if (uRiv.x > .5 && uRiv.x < 1.5 && lava < .5) {
           // the rivers (rivers.js). fp = the ground one pixel covers; from far a river is kept a few pixels wide
           float fp = max(t * pix, .02) * 1.5 / max(dot(nrm, -rdu), .12);
           rv.x -= .9 * max(fp - 8., 0.);
@@ -510,6 +511,35 @@ void main() {
             alb = mix(alb, vec3(.07, .055, .05), cv); N = normalize(mix(N, nrm, .7 * cv));
             em = mix(em, fire, cv); lit *= 1. - .8 * cv;
           }
+        }
+      }
+      if (uRiv.x > 1.5) {
+        // Lake Wampo's rivers (rivers.js): from springs far out they wind to the lake, run down the bowl's bank in white
+        // cascades and cross the land to the ponds. fp = the ground one pixel covers: from far a river is kept a few
+        // pixels wide. In a pond, the pond's own water.
+        float fp = max(t * pix, .02) * 1.5 / max(dot(nrm, -rdu), .12), rx = rv.x - .9 * max(fp - 8., 0.), re = rv.w < uRivN.x ? uRivE[int(rv.w)] : 0.;
+        float keep = (lava > .5 ? ss(-3., 2., sdP) : 1.) * ss(re - 60., re + 10., aw);
+        float cv = ss(.75 * fp, -.75 * fp, rx) * keep, bk = ss(10. + .6 * fp, 0., rx) * keep * (1. - cv) * (1. - ss(12., 90., fp));   // the water; its banks of pale sand
+        if (cv + bk > 0.) {
+          float fall = ss(uRiv.z - 30., uRiv.z + 90., aw) * ss(uRiv.w + 90., uRiv.w - 30., aw);   // down the bowl's bank: a cascade
+          float sp = 7. + 15. * fall, mid = 1. - sat(abs(rv.y) / rv.z);
+          float w1 = texture(uMap, vec2(rv.y, aw + uTime * sp) * vec2(1. / 17., 1. / 53.)).g, w2 = texture(uMap, vec2(rv.y + 7.3, aw + uTime * sp * 1.4) * vec2(1. / 6.1, 1. / 19.)).a;
+          // white water: along the banks, on the riffles where the current breaks, and all down the cascade, in steps
+          float stp = fract(aw / 31. + .45 * w1 + .25 * sin(rv.y * .07 + aw * .013));
+          float foam = ss(.66, .86, (1. - mid) + .5 * (w2 - .5)) * .8 + ss(.70, .84, w1 * .6 + w2 * .55) * (1. - fall) * .6
+                     + fall * sat(.68 + 1.2 * (w2 - .5) + .5 * ss(.3, 0., stp));
+          foam = sat(foam) * (1. - .8 * ss(40., 400., fp));   // (from far: the river's colour)
+          vec3 wc = mix(vec3(.10, .62, .62), vec3(.03, .33, .56), mid * mid);   // turquoise by the banks, a deeper blue down its middle
+          vec3 nr = normalize(nrm + (uVolE * (w1 - .5) + cross(uVolM, uVolE) * (w2 - .5)) * (.18 + .4 * fall));
+          alb = mix(alb, mix(wc * (.8 + .3 * w1), vec3(.92, .96, .98), foam), cv);
+          alb = mix(alb, mix(vec3(.66, .60, .47), vec3(.80, .77, .70), w1) * (.8 + .3 * tex), bk * .8);
+          N = normalize(mix(N, nr, cv)); gloss = mix(gloss, .35 * (1. - foam), cv);
+          float fr = .2 + .8 * pow(sat(1. - dot(nr, -rdu)), 3.);
+          em = mix(em, vec3(.30, .52, .78) * (.35 * fr * (1. - foam)), cv);   // the sky in it
+          // sparkles: points of sunlight on the ripples near the duck; a haze of spray at the cascade's foot
+          if (t < 900.) { float sk = texture(uMap, vec2(rv.y, aw + uTime * sp) * (1. / 2.3)).r * texture(uMap, p2 * (1. / 3.7) - vec2(uTime * .031, uTime * .043)).g;
+            em += vec3(1.7, 1.55, 1.15) * (ss(.55, .72, sk) * (1. - ss(250., 900., t)) * max(dot(sunU, n), 0.) * cv * (1. - foam)); }
+          em += vec3(.55, .6, .62) * (.3 * ss(uRiv.z + 220., uRiv.z, aw) * ss(uRiv.z - 260., uRiv.z, aw) * (cv + .5 * bk));
         }
       }
     }
@@ -551,12 +581,12 @@ void main() {
     }
     // (the sun's part is softened, sunSoft: in full sun a bright ground was far past white. Snow keeps all of it:
     // it is tuned above.)
-    vec3 sunC = alb * E * (ndl * sh);
+    vec3 sunC = alb * E * (ndl * sh) * (uPond.w > .5 ? vec3(1.1, 1., .84) : vec3(1.));   // (Lake Wampo's sun is golden)
     sunC = mix(sunSoft(sunC), sunC, uTint2.w);
     col = (sunC + alb * (ownShine(alb) * (1.5 * uShineK * uShineK * dn * sqrt(dn)) + vec3(.016, .019, .028) + NIGHT * ((1. - uShineK * uShineK) * snowN * nightLift(alb)) + uGlow.rgb * (uGlow.w * .05) + lit
                  + uSky.rgb * (uSky.w * (.55 + .45 * dot(N, n0)) * ss(-.15, .25, dot(n0, sunU))))) * under;
     col += E * gloss * sh * pow(max(dot(N, normalize(sunU - rdu)), 0.), 48.) + em;
-    col += uAir.rgb * (uAir.w * .8 * pow(sat(1. - dot(n, -rdu)), 3.) * ss(-.2, .5, dot(n0, sunU)));
+    col += uAir.rgb * (uAir.w * (uPond.w > .5 ? .3 : .8) * pow(sat(1. - dot(n, -rdu)), 3.) * ss(-.2, .5, dot(n0, sunU)));   // (Lake Wampo: clear air, not milky)
     if (uLamp.w > 0.) {   // a pool of light on the ground ahead of a vehicle
       vec3 lp = uCam + rd * t - uLamp.xyz; float al = dot(lp, uLampDir);
       if (al > 0. && al < 120.) { float sd = length(lp - uLampDir * al) / (1.1 + .38 * al); col += alb * vec3(1., .92, .72) * (uLamp.w * 1.7 * exp(-sd * sd * 2.2) * ss(0., 2.5, al) * ss(120., 50., al) / (1. + al * al * .0011)); }
@@ -750,7 +780,7 @@ export function createBodies({ Q }, U, L) {
       [V.Dm, V.Dc].forEach((D, i) => { const c = m.clone().multiplyScalar(D), h = hl[i][0].set(Math.round(c.x / 64) * 64, Math.round(c.y / 64) * 64, Math.round(c.z / 64) * 64); hl[i][1].copy(c).sub(h); });
     }
     return { uVol: { value: u }, uCone: { value: V && V.C ? V.C : 0 }, uVolM: { value: m }, uVolE: { value: e }, uMndH: { value: hl[0][0] }, uMndL: { value: hl[0][1] }, uCrtH: { value: hl[1][0] }, uCrtL: { value: hl[1][1] },
-      uRiv: { value: riv ? (riv.u = new THREE.Vector4(0, riv.th0, riv.lakeR, riv.rim)) : new THREE.Vector4() } };
+      uRiv: { value: riv ? (riv.u = new THREE.Vector4(riv.water ? 2 : 0, riv.th0, riv.lakeR, riv.rim)) : new THREE.Vector4() }, ...riverUniforms(riv, THREE.Vector4) };
   };
   const world = (wd) => {
     const k = wd.look, v4 = (a, w) => new THREE.Vector4(a ? a[0] : 0, a ? a[1] : 0, a ? a[2] : 0, a && a.length > 3 ? a[3] : w), Lt = wd.lat;
