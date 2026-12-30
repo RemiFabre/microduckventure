@@ -61,57 +61,67 @@ void main() {
 }`;
 
 // air: the lake's uniforms (wampo.js); R: the world's rivers; V: the volcano's numbers; o: { dogO, dx, dz, m, c (the
-// world's centre), lake (the water's radius) }. Returns { group, top(X, Z, h): the shelf's height over the water at the
-// place under (X, Z) when h metres up, or -1e9 off it; foot: where the water lands (the lake's axes) }
+// world's centre), lake (the water's radius) }. Returns { group, top(X, Z, h): a shelf's height over the water at the
+// place under (X, Z) when h metres up, or -1e9 off them; feet: where each river's water lands (the lake's axes); lip,
+// way, fall: river 0's (the tests' and the films') }
 export function createFalls(air, R, V, o) {
   const L = o.lake, q = {}, v = new THREE.Vector3();
-  const at = (a) => { riverPoint(R, 0, a, q); v.set(q.x, q.y, q.z).multiplyScalar(L).add(o.c).sub(o.dogO); return [v.dot(o.dx), v.dot(o.dz)]; };
-  const lip = at(R.lakeR + LIP), back = at(R.lakeR + 500);
-  let fx = lip[0] - back[0], fz = lip[1] - back[1]; const fl = Math.hypot(fx, fz); fx /= fl; fz /= fl;   // downstream
-  const sx = -fz, sz = fx;
-  // the bank's height over the water rho2 = X^2 + Z^2 from the axis (the bowl's ball: surface.js)
+  // the bank's height over the water rho2 = X^2 + Z^2 from the axis (the bowl's ball: surface.js), the same all round
   const bank = (r2) => Math.max(0, V.Dc - V.lake - Math.sqrt(Math.max(V.Rc * V.Rc - r2, 0)) + r2 / (2 * L));
-  const LB = R.rim - R.lakeR - LIP, hR = bank(R.rim * R.rim) - 2, h0 = hR - 0.02 * LB;
+  const LB = R.rim - R.lakeR - LIP, hR = bank(R.rim * R.rim) - 2, h0 = hR - 0.02 * LB, RR = (LB + WS) ** 2;
   // the cliff's line: a bay, its ends curving back up the bank to the rim, where the top meets the bank
   const front = (s) => -LB * Math.abs(s / WS) ** 1.7 + 6 * Math.sin(s * 0.06) * (1 - Math.abs(s / WS));
   const ht = (u, s) => h0 + (hR - h0) * Math.min(Math.max(-u / LB, 0), 1) - 1.4 * sst(CH, CH - 6, Math.abs(s)) + (Math.abs(s) > CH ? rough(u, s) * 0.6 * sst(CH, CH + 20, Math.abs(s)) : 0);
-  // a place on the shelf (u along, s across from the lip's middle, h over the water) in the lake's axes, upright there
-  const put = (u, s, h, out, i) => {
-    const X = lip[0] + fx * u + sx * s, Z = lip[1] + fz * u + sz * s, k = 1 + h / L, x = X * k, z = Z * k;
-    out[i] = x; out[i + 1] = -(x * x + z * z) / (2 * L) + h; out[i + 2] = z;
+  const rock = { p: [], a: [], idx: [] }, water = { p: [], a: [], idx: [] }, F = [];
+  // a grid of nu by ns cells into `to`: f(i, j) gives (u along, s across from the lip's middle, h over the water) and aQ
+  const grid = (to, w, nu, ns, f) => {
+    const k0 = to.p.length / 3, b = [];
+    for (let i = 0; i <= nu; i++) for (let j = 0; j <= ns; j++) {
+      const [u, s, h, A] = f(i, j), X = w.lip[0] + w.fx * u - w.fz * s, Z = w.lip[1] + w.fz * u + w.fx * s, k = 1 + h / L, x = X * k, z = Z * k;
+      to.p.push(x, -(x * x + z * z) / (2 * L) + h, z); to.a.push(...A);   // (upright there: along the lake's radial)
+    }
+    for (let i = 0; i < nu; i++) for (let j = 0; j < ns; j++) { const k = k0 + i * (ns + 1) + j; to.idx.push(k, k + 1, k + ns + 1, k + 1, k + ns + 2, k + ns + 1); }
   };
-  const grid = (nu, ns, f) => {
-    const p = new Float32Array((nu + 1) * (ns + 1) * 3), a = new Float32Array(p.length), idx = [];
-    for (let i = 0; i <= nu; i++) for (let j = 0; j <= ns; j++) { const b = (i * (ns + 1) + j) * 3, [u, s, h, A] = f(i, j); put(u, s, h, p, b); a.set(A, b); }
-    for (let i = 0; i < nu; i++) for (let j = 0; j < ns; j++) { const k = i * (ns + 1) + j; idx.push(k, k + 1, k + ns + 1, k + 1, k + ns + 2, k + ns + 1); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aQ', new THREE.BufferAttribute(a, 3));
-    g.setIndex(idx); g.computeVertexNormals(); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e12); return g;
+  for (let r = 0; r < R.P.n; r++) {   // one waterfall where each river comes over the rim
+    const at = (a) => { riverPoint(R, r, a, q); v.set(q.x, q.y, q.z).multiplyScalar(L).add(o.c).sub(o.dogO); return [v.dot(o.dx), v.dot(o.dz)]; };
+    const lip = at(R.lakeR + LIP), back = at(R.lakeR + 500);
+    let fx = lip[0] - back[0], fz = lip[1] - back[1]; const fl = Math.hypot(fx, fz); fx /= fl; fz /= fl;   // downstream
+    const w = { lip, fx, fz };
+    // the rock: its top from the rim to the lip, then its face straight down below the ground
+    grid(rock, w, NU + NF, NS, (i, j) => {
+      const s = (j / NS * 2 - 1) * WS, uf = front(s);
+      if (i <= NU) { const u = -LB + (uf + LB) * (i / NU) ** 0.8; return [u, s, ht(u, s), [u, s, 0]]; }
+      const k = (i - NU) / NF, top = ht(uf, s), u = uf + 4 * k * (1 - k) + rough(top * (1 - k), s) * 0.8 * k * (1 - k) * 4;
+      return [u, s, top * (1 - k) - 14 * k, [u, s, 1]];
+    });
+    // the falling water, thrown out from the lip, and its foam spreading on the land below
+    const hf = bank((lip[0] + fx * 30) ** 2 + (lip[1] + fz * 30) ** 2) + 0.6, hl = ht(front(0), 0) + 0.4, T = Math.sqrt(2 * (hl - hf) / 9.8);
+    grid(water, w, 26, 12, (i, j) => {
+      const t = i / 16, sn = j / 12 * 2 - 1, tt = Math.min(t, 1) * T, sw = CW * (1 + 0.35 * t + 1.2 * Math.max(t - 1, 0));
+      const u = front(sn * CW) + 1.5 + THROW * tt + 70 * Math.max(t - 1, 0), h = t < 1 ? hl - 4.9 * tt * tt : hf;
+      return [u, sn * sw, h, [sn, t, 0]];
+    });
+    F.push({ ...w, foot: new THREE.Vector3(lip[0] + fx * (THROW * T + 4), hf, lip[1] + fz * (THROW * T + 4)), fall: hl - hf });
+  }
+  const geo = (b) => {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('aQ', new THREE.Float32BufferAttribute(b.a, 3));
+    g.setIndex(b.idx); g.computeVertexNormals(); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e12); return g;
   };
-  // the rock: its top from the rim to the lip, then its face straight down below the ground
-  const rock = grid(NU + NF, NS, (i, j) => {
-    const s = (j / NS * 2 - 1) * WS, uf = front(s);
-    if (i <= NU) { const u = -LB + (uf + LB) * (i / NU) ** 0.8; return [u, s, ht(u, s), [u, s, 0]]; }
-    const k = (i - NU) / NF, top = ht(uf, s), u = uf + 4 * k * (1 - k) + rough(top * (1 - k), s) * 0.8 * k * (1 - k) * 4;
-    return [u, s, top * (1 - k) - 14 * k, [u, s, 1]];
-  });
-  // the falling water, thrown out from the lip, and its foam spreading on the land below
-  const hf = bank((lip[0] + fx * 30) ** 2 + (lip[1] + fz * 30) ** 2) + 0.6, hl = ht(front(0), 0) + 0.4, T = Math.sqrt(2 * (hl - hf) / 9.8);
-  const water = grid(26, 12, (i, j) => {
-    const t = i / 16, sn = j / 12 * 2 - 1, tt = Math.min(t, 1) * T, sw = CW * (1 + 0.35 * t + 1.2 * Math.max(t - 1, 0));
-    const u = front(sn * CW) + 1.5 + THROW * tt + 70 * Math.max(t - 1, 0), h = t < 1 ? hl - 4.9 * tt * tt : hf;
-    return [u, sn * sw, h, [sn, t, 0]];
-  });
   const mat = (frag, extra) => worldMaterial({ vert: VERT, frag, uniforms: air, side: THREE.DoubleSide, ...extra });
-  const group = new THREE.Group(); group.name = 'wampo waterfall';
-  const rm = new THREE.Mesh(rock, mat(ROCK)), wm = new THREE.Mesh(water, mat(WATER, { transparent: true, depthWrite: false,
+  const group = new THREE.Group(); group.name = 'wampo waterfalls';
+  const rm = new THREE.Mesh(geo(rock), mat(ROCK)), wm = new THREE.Mesh(geo(water), mat(WATER, { transparent: true, depthWrite: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation }));
-  wm.renderOrder = 5;   // (after the spray: the falling water shows through it)
+  // (the falling water after the spray: it shows through it)
+  wm.renderOrder = 5;
   for (const x of [rm, wm]) { x.frustumCulled = false; group.add(x); }
   const top = (X, Z, h) => {
-    const k = 1 + Math.max(h, 0) / L, dX = X / k - lip[0], dZ = Z / k - lip[1], u = dX * fx + dZ * fz, s = dX * sx + dZ * sz;
-    if (Math.abs(s) > WS || u < -LB || u > front(s)) return -1e9;
-    const y = ht(u, s); return y > 0 ? y : -1e9;
+    const k = 1 + Math.max(h, 0) / L; let y = -1e9;
+    for (const w of F) {
+      const dX = X / k - w.lip[0], dZ = Z / k - w.lip[1]; if (dX * dX + dZ * dZ > RR) continue;
+      const u = dX * w.fx + dZ * w.fz, s = dZ * w.fx - dX * w.fz;
+      if (Math.abs(s) <= WS && u >= -LB && u <= front(s)) y = Math.max(y, ht(u, s));
+    }
+    return y > 0 ? y : -1e9;
   };
-  const foot = new THREE.Vector3(lip[0] + fx * (THROW * T + 4), hf, lip[1] + fz * (THROW * T + 4));
-  return { group, top, foot, lip, way: [fx, fz], fall: hl - hf };
+  return { group, top, feet: F.map((w) => w.foot), all: F, lip: F[0].lip, way: [F[0].fx, F[0].fz], fall: F[0].fall };
 }
