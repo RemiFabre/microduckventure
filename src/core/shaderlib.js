@@ -6,6 +6,10 @@
 import * as THREE from 'three';
 import { ATMO_GLSL } from '../world/sky/atmo.js';
 
+// the sonar's pulse (game/sonar.js): metres a second, how far it reaches, and how many metres its front runs on while
+// the glow behind it fades (so the front alone is the clock of the whole effect)
+export const SONAR = { speed: 30, reach: 72, tail: 110 };
+
 // One object per uniform, shared by reference: main.js updates the values once per frame.
 export const G = {
   uTime: { value: 0 },
@@ -25,7 +29,8 @@ export const G = {
   uGloom: { value: 0 },         // FROM LAB: the storm's grey near the storm cloud (game/stormfx.js)
   uCurve: { value: 0 },         // bends the world down with distance: y -= d * d * uCurve (the planet's curve, seen from high up)
   uWorldFx: { value: 1 },       // 1 in the adventure; 0 where patched duck materials must show plain (the petting room)
-  uKelpSh: { value: null },     // sea pass: a top-down map of the kelp round the camera (r cover, g top), from sea.js
+  uSonar: { value: new THREE.Vector4(0, 0, 0, 0) }, // the sonar's pulse: where it left from, how far its front is (0 = none)
+  uKelpSh: { value: null },    // sea pass: a top-down map of the kelp round the camera (r cover, g top), from sea.js
   uKelpShO: { value: new THREE.Vector4(0, 0, 0, 0) }, // sea pass: its corner x, z, 1 / its width, 1 once it is drawn
 };
 // uniforms for lights on custom duck materials (the petting room's coat), updated per world each frame
@@ -54,6 +59,7 @@ uniform sampler2D uKelpSh; uniform vec4 uKelpShO; // sea pass
 uniform float uSpace;
 uniform float uGloom; // FROM LAB
 uniform float uCurve;
+uniform vec4 uSonar;
 const float TAU = 6.2831853;
 float sat(float x) { return clamp(x, 0., 1.); }
 float ss(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
@@ -141,6 +147,22 @@ float kelpShade(vec3 p) {
 vec3 sideLight(vec3 p, vec3 n, float open) {
   if (p.y > 0.) return vec3(0.);
   return WCOL * exp(KD * p.y) * open * (1. - abs(n.y)) * .7;
+}
+const float SONAR_REACH = float(${SONAR.reach});
+float sonarRing(vec3 p) {
+  if (uSonar.w <= 0.) return 0.;
+  float d = distance(p, uSonar.xyz), q = uSonar.w - d;
+  return ss(-1.5, 0., q) * exp(-max(q, 0.) * .45) * (1. - ss(SONAR_REACH * .5, SONAR_REACH, d));
+}
+float sonarLit(vec3 p) {
+  if (uSonar.w <= 0.) return 0.;
+  float d = distance(p, uSonar.xyz), q = uSonar.w - d;
+  return ss(0., 5., q) * (1. - ss(35., float(${SONAR.tail}), q)) * (1. - ss(SONAR_REACH * .8, SONAR_REACH, d));
+}
+vec3 sonarGlow(vec3 p, vec3 n, vec3 tint) {
+  float k = sonarLit(p); if (k <= 0.) return vec3(0.);
+  vec3 v = uCam - p; float d = length(v);
+  return tint * k * (.22 + .9 * pow(max(1. - abs(dot(n, v / max(d, 1e-3))), 0.), 2.)) * exp(-.01 * d);
 }
 vec4 fin(vec3 c) { return vec4(min(max(c, vec3(0.)), vec3(40.)), 1.); }
 `;

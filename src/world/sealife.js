@@ -105,7 +105,7 @@ void main() {
   vec3 H = normalize(V + L);
   c += E * (.25 + ca * .5) * pow(sat(dot(N, H)), mix(10., 70., gloss)) * gloss * ndl * 1.8;
   c += (amb(vWp, reflect(-V, N), 1.) + sideLight(vWp, reflect(-V, N), .7)) * ao * (.08 + gloss) * .6 * pow(1. - sat(dot(N, V)), 2.5);
-  fragColor = fin(applyMedium(c, vWp));
+  fragColor = fin(applyMedium(c, vWp) + sonarGlow(vWp, n0, vec3(.22, .92, .78)) * (.35 + hgt) * (mat <= 1 ? .3 : .9));
 }`;
 
 // ---------------------------------------------------------------- fish + mantas (all motion in the vertex shader)
@@ -148,7 +148,7 @@ void main() {
   vec3 E = sunE(vWp.y);
   vec3 c = alb * (E * (.25 + .75 * sat(dot(n, L))) + amb(vWp, n, 1.) * 1.3);
   c += E * pow(sat(dot(n, normalize(V + L))), 24.) * 1.6 + vec3(.3, .6, .7) * pow(1. - sat(dot(n, V)), 3.) * .25;
-  fragColor = fin(applyMedium(c, vWp));
+  fragColor = fin(applyMedium(c, vWp) + sonarGlow(vWp, n, vec3(1., .74, .30)) * 1.3);
 }`;
 const V_MANTA = /* glsl */`
 ${GLSL_COMMON}
@@ -202,7 +202,7 @@ void main() {
   c += E * pow(sat(dot(n, normalize(V + L))), 30.) * .5 * (.3 + ca * .5);
   vec3 sky = amb(vWp, vec3(0., 1., 0.), 1.);
   c += alb * sky * ca * .3 * (1. - top) + sky * pow(1. - ndv, 3.) * .35;
-  fragColor = fin(applyMedium(c, vWp));
+  fragColor = fin(applyMedium(c, vWp) + sonarGlow(vWp, n, vec3(1., .74, .30)));
 }`;
 
 export const MANTA_FRAG = F_MANTA; // LAB (ride a manta): the rideable manta is drawn with the same skin

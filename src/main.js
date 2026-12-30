@@ -21,6 +21,7 @@ import { createDucklings } from './game/ducklings.js';
 import { createNest } from './game/nest.js';
 import { createSea } from './world/sea.js';
 import { createSeaLife } from './world/sealife.js';
+import { createSonar } from './game/sonar.js';
 import { createFlora } from './sea/flora.js'; // sea pass
 import { createMotes } from './sea/motes.js'; // sea pass
 import { createSky } from './world/sky/index.js';
@@ -168,7 +169,7 @@ async function boot() {
   }
   const goalAim = { s: 0 }, topAim = { s: 0 }, topV = new THREE.Vector3();
   const placeEls = new Map(), NEST_PL = { id: '_kids' }, LAKE_PL = { id: '_lake' }, faceV = new THREE.Vector3();
-  const HUD_IDS = ['toast', 'verHud', 'goal', 'gems', 'snd', 'menuBtn', 'shot', 'jrn', 'nest', 'sizeBtn', 'ride', 'rideOff', 'look', 'jump', 'stickRest', 'gearTip', 'spd', 'gearM', 'stick', 'labSmoke', 'labPill'];
+  const HUD_IDS = ['toast', 'verHud', 'goal', 'gems', 'snd', 'menuBtn', 'shot', 'jrn', 'nest', 'sizeBtn', 'ride', 'rideOff', 'look', 'jump', 'sonar', 'stickRest', 'gearTip', 'spd', 'gearM', 'stick', 'labSmoke', 'labPill'];
   const hudBox = { t: -1, r: [] }, RING_HUD = ['ride', 'rideOff', 'gems', 'goal', 'nest', 'sizeBtn', 'gearTip']; let hudSent = -1;
   const hudRects = () => {
     if (Math.abs(time - hudBox.t) < 0.5) return hudBox.r;
@@ -812,6 +813,9 @@ async function boot() {
   // (no BOOST button: on a phone the stick itself is pressed again to go faster, input.js; the right thumb keeps JUMP)
   if (matchMedia('(pointer:coarse)').matches || params.has('touch')) body.classList.add('t');
   addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') body.classList.add('t'); }, true);
+  // the sonar (game/sonar.js): R, or its button, under water
+  const sonar = createSonar({ scene, G, P, life, camU: sea.camU, audio, button: $('sonar'), busy: () => menu || inRoom || postcard.isOpen() || postcard.isBusy() || body.classList.contains('scene'), first: !save.sonar,
+    onFirst() { save.sonar = 1; store(save); toast('Sonar', 'Gold: creatures · teal: reefs and wrecks', 3200); } });
   const toggleSound = () => { soundOn = !soundOn; if (soundOn) audio.start(); audio.setMuted(!soundOn); $('sndOn').style.display = soundOn ? '' : 'none'; };
   $('snd').onclick = toggleSound;
 
@@ -856,7 +860,7 @@ async function boot() {
   // Shift is the boost: a Shift + click must stay a click on the game, never the browser's "open in a new window"
   // or "extend the selection"
   for (const n of ['click', 'auxclick', 'mousedown', 'selectstart', 'dragstart']) addEventListener(n, (e) => { if (!menu && !inRoom && (e.shiftKey || n === 'selectstart' || n === 'dragstart' || e.button === 1)) e.preventDefault(); }, true);
-  function setHow() { $('how').textContent = body.classList.contains('t') ? 'The left thumb moves the duck: put it in the circle at the bottom left and slide it, left and right to turn, up to go ahead. In the air, down comes down and the thumb off hovers. Tap it, a quick tap, to go faster, up to 3 times (the small gauge over the stick says 2, 3 and 4 of 4); a brake, or the thumb off for more than a second, brings back the cruise. The button on the right jumps on the ground, stops the duck in water, and in the air (UP) climbs while held. To land, come down to the ground. The arrows beside the vehicle name change vehicle. Once you have the star, the Giant button above JUMP makes you giant or tiny.' : `Arrows or ${wasd()} steer and move,` + ' the same everywhere: left and right turn, up and down climb and dive. Hold Shift to go fast; let go and press it again for a faster gear (3 in all). In the air, without Shift the duck hovers. Space jumps on the ground and stops the duck in water and air. To land, come down to the ground. The keys 1 to 5 change vehicle, and ' + (azerty ? 'A' : 'Q') + ' and E step to the one before and after; G makes you giant or tiny once you have the star. Mouse: drag to steer, right button to go fast.'; }
+  function setHow() { $('how').textContent = body.classList.contains('t') ? 'The left thumb moves the duck: put it in the circle at the bottom left and slide it, left and right to turn, up to go ahead. In the air, down comes down and the thumb off hovers. Tap it, a quick tap, to go faster, up to 3 times (the small gauge over the stick says 2, 3 and 4 of 4); a brake, or the thumb off for more than a second, brings back the cruise. The button on the right jumps on the ground, stops the duck in water, and in the air (UP) climbs while held. To land, come down to the ground. The arrows beside the vehicle name change vehicle. Under water, the Sonar button makes the creatures and reefs near you glow. Once you have the star, the Giant button above JUMP makes you giant or tiny.' : `Arrows or ${wasd()} steer and move,` + ' the same everywhere: left and right turn, up and down climb and dive. Hold Shift to go fast; let go and press it again for a faster gear (3 in all). In the air, without Shift the duck hovers. Space jumps on the ground and stops the duck in water and air. To land, come down to the ground. The keys 1 to 5 change vehicle, and ' + (azerty ? 'A' : 'Q') + ' and E step to the one before and after; R sends a sonar pulse under water; G makes you giant or tiny once you have the star. Mouse: drag to steer, right button to go fast.'; }
   setHow();
   // the "load" mark is cleared here and not only on pagehide: in a frame without storage, what is written while the page
   // is being left is lost, and the next load took the reload for a crash and lowered the quality
@@ -1210,6 +1214,7 @@ async function boot() {
     const under = camera.position.y < 0 && !away;
     { const cy = camera.position.y; camera.near = under ? 0.25 : max(clamp(0.25 + (cy - 20) * 0.01, 0.25, 1.5), 0.2 * P.size); camera.far = under ? 420 : cy > 9000 || away ? 4e6 : 70000 + cy * 4; camera.updateProjectionMatrix(); }
     if (!away) { sea.update(dt, camera, camVel); life.update(dt, camera, P); flora.update(dt, camera, P, env); } else flora.group.visible = false; // sea pass
+    sonar.update(dt, away);
     if (dress && dress.update) dress.update(dt, G.uTime.value, 0);
     if (boingN && time >= boingAt) { audio.boing(boingN); boingN = 0; }
     env.alt = away ? space.earthAlt : camera.position.y + (space.earthAlt - P.pos.y); env.under = under; env.size = P.size; env.mode = P.mode; env.dt = dt;

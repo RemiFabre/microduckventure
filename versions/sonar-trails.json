@@ -1,0 +1,15 @@
+{
+  "name": "Sonar Trails",
+  "line": "Send a soft sonar ring through the sea and watch nearby creatures and reefs glow.",
+  "text": "A gentle sonar for exploring the sea floor. A quiet ping sends a ring through the water, and what it passes glows for a few seconds: gold for fish, mantas and jellyfish, teal for coral gardens, the wreck and the stone tail. Soft halos show through the leaves, so small schools are easier to find in the kelp forests. It only reaches what is near you: the rest of the sea stays yours to discover.",
+  "try": "Start a new game: you are already on the sea floor. Press R, or tap the Sonar button on the right. It is ready again after about six seconds.",
+  "changes": [
+    "A sonar pulse under water: the R key or a small button",
+    "Creatures glow gold, reefs and wrecks glow teal, for a few seconds",
+    "Soft halos that show through the kelp",
+    "A quiet ping, with a soft answer when creatures are near",
+    "A short wait between pulses, shown on the button's rim"
+  ],
+  "author": "MonikaDvorackova",
+  "base": "main"
+}

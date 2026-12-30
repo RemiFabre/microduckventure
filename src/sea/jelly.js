@@ -37,6 +37,7 @@ void main() {
   // lit from above by the sun through the water, and by the water's own glow; dimmed by the water to the camera
   float L = sunE(ctr.y).g * .6 + amb(ctr, vec3(0., 1., 0.), 1.).g * .8;
   vC = hue * L * mix(vec3(exp(-SIG.g * d)), exp(-SIG * d), .4) * fade * (.85 + .3 * pulse) * (aJ.x < .5 ? 1. : .5 * (1. - aJ.y)); // (the water's tint eased a little, so the pink still reads)
+  vC += vec3(1., .74, .30) * sonarLit(ctr) * fade * .5 * (aJ.x < .5 ? 1. : 1. - aJ.y);
   vN = normal; vWp = wp; vK = aJ.x;
 }`;
 const F_JF = /* glsl */`

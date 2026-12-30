@@ -281,6 +281,11 @@ function buildGraph(ac, ambience) {
       tone(t, 'sine', p, p, 0.55, 0.2, 0.004, 0.6); tone(t, 'sine', p * 2.01, p * 2.01, 0.3, 0.07, 0.003, 0.4); tone(t, 'triangle', p * 3.02, p * 3.02, 0.12, 0.03, 0.002);
       burst(t, 'bandpass', air ? 5200 : 2600, air ? 9000 : 5200, 1.2, 0.14, 0.05, 0.004, 0.1);
     },
+    // the sonar: one quiet round note in the reverb, and a softer one back when creatures are near
+    sonar(t, echo = 0) {
+      tone(t, 'sine', 880, 862, 1.3, 0.1, 0.012, 1.1); tone(t, 'sine', 1760, 1730, 0.5, 0.018, 0.008, 0.8);
+      if (echo) { tone(t + 0.62, 'sine', 1174.66, 1160, 1, 0.045, 0.03, 1.2); tone(t + 0.86, 'sine', 1174.66, 1160, 0.8, 0.018, 0.03, 1.2); }
+    },
     // a whole trail threaded: the scale runs up and rings out
     trail(t) {
       [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((f, i) => { const at = t + i * 0.055; tone(at, 'sine', f, f, i === 5 ? 1.1 : 0.4, 0.15, 0.004, 0.7); tone(at, 'sine', f * 2, f * 2, 0.25, 0.04, 0.003, 0.4); });
@@ -357,7 +362,7 @@ export function createAudio(getState, { contextFactory, ambience = 1 } = {}) {
   };
   // one-shots: silent before start(), on a hidden page, or when the browser keeps the context suspended
   // (except in the second after a gesture, when it is about to run), so sounds never pile up
-  for (const name of ['boostKick', 'pickup', 'splash', 'step', 'quack', 'chirp', 'door', 'squash', 'boing', 'ring', 'trail']) {
+  for (const name of ['boostKick', 'pickup', 'splash', 'step', 'quack', 'chirp', 'door', 'squash', 'boing', 'ring', 'trail', 'sonar']) {
     api[name] = (...args) => {
       if (!g || g.full()) return;
       if (!offline() && (hidden() || (ac.state !== 'running' && performance.now() - asked > 1000))) return;

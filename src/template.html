@@ -181,7 +181,7 @@ body.t .game .del:not(.sure) { min-width: 44px; padding: 0; font-size: 1.05em; }
 /* ---- in-game HUD */
 #hud { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .5s; }
 .g #hud { opacity: 1; }
-body.scene :is(#arrow, #arrowD, #goal, #gems, #snd, #shot, #jrn, #nest, #sizeBtn, #ride, #rideOff, #look, #jump, #stickRest, #gearTip, #spd, #gearM, #stick, #verHud, #savedTick, .pl) { opacity: 0 !important; pointer-events: none !important; transition: opacity .6s; }
+body.scene :is(#arrow, #arrowD, #goal, #gems, #snd, #shot, #jrn, #nest, #sizeBtn, #ride, #rideOff, #look, #jump, #sonar, #stickRest, #gearTip, #spd, #gearM, #stick, #verHud, #savedTick, .pl) { opacity: 0 !important; pointer-events: none !important; transition: opacity .6s; }
 #goal {
   position: absolute; left: 50%; top: max(.7em, env(safe-area-inset-top)); transform: translateX(-50%); max-width: 84vw;
   padding: .45em 1em; border-radius: 999px; background: #03131c8c; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
@@ -274,6 +274,15 @@ body.t #gemCard.on { pointer-events: none; } /* on a phone a thumb under it stil
 #look svg { width: 1.5em; height: 1.5em; }
 #look.on { box-shadow: inset 0 0 0 2px #ffb238; color: #ffd27a; }
 body.t #look { right: calc(max(1.1em, env(safe-area-inset-right)) + clamp(72px, 20vmin, 104px) + .8em); bottom: calc(max(1.6em, env(safe-area-inset-bottom)) + (clamp(72px, 20vmin, 104px) - clamp(46px, 12.5vmin, 64px)) / 2); width: clamp(46px, 12.5vmin, 64px); height: clamp(46px, 12.5vmin, 64px); }
+/* the sonar: beside the eye on a computer, over JUMP and the giant button on a phone; its rim fills between two pulses */
+#sonar { right: calc(max(1.1em, env(safe-area-inset-right)) + 4.2em); bottom: max(1.6em, env(safe-area-inset-bottom)); width: 3.3em; height: 3.3em; touch-action: none; cursor: pointer; }
+#sonar .cap { position: absolute; top: 100%; margin-top: .25em; font: 700 calc(11 * var(--u))/1 system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; color: #fff; opacity: .85; text-shadow: 0 1px 3px #0009; pointer-events: none; }
+#sonar .cap i { font-style: normal; }
+#sonar::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(#7ff0dc calc(var(--f, 1) * 360deg), #0000 0); -webkit-mask: radial-gradient(closest-side, #0000 calc(100% - 3px), #000 calc(100% - 2px)); mask: radial-gradient(closest-side, #0000 calc(100% - 3px), #000 calc(100% - 2px)); pointer-events: none; }
+#sonar.wait svg { opacity: .45; }
+#sonar.new { animation: gGlow 1.6s ease-in-out infinite; }
+body.t #sonar { right: calc(max(1.1em, env(safe-area-inset-right)) + (clamp(72px, 20vmin, 104px) - clamp(46px, 12.5vmin, 64px)) / 2); bottom: calc(max(1.6em, env(safe-area-inset-bottom)) + clamp(72px, 20vmin, 104px) + 7.4em); width: clamp(46px, 12.5vmin, 64px); height: clamp(46px, 12.5vmin, 64px); }
+body.t #sonar .cap i { display: none; }
 #ride {
   position: absolute; pointer-events: auto; left: max(.8em, env(safe-area-inset-left)); top: calc(max(.7em, env(safe-area-inset-top)) + 3.3em + 17 * var(--u)); height: 2.5em;
   display: flex; align-items: center; border-radius: 999px; background: #03131c73; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: inset 0 0 0 2px #ffffff59;
@@ -459,6 +468,7 @@ body.t #stickRest { display: block; }
   <button id="nest" class="hb" aria-label="Customize and pet your duck"><svg viewBox="0 0 24 24"><path d="M3 13c1 4.5 4.6 7 9 7s8-2.5 9-7M5 13h14M9.5 13a2.5 3.2 0 0 1 5 0M7 16.5l2 1M17 16.5l-2 1M11 17.5h2"/></svg><span class="l">Customize &amp; pet your duck</span><span class="s">Pet &amp; customize</span><span class="xs">Pet</span></button>
   <button id="sizeBtn" class="hb" aria-label="Giant or tiny" title="Giant or tiny · G" style="display:none"><svg viewBox="0 0 24 24"><path id="sizeIco" d=""/></svg><span class="cap" id="sizeCap"></span></button>
   <button id="look" class="hb" aria-label="Look around: drag from here, tap to recentre"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg></button>
+  <button id="sonar" class="hb" aria-label="Sonar pulse" title="Sonar · R" style="display:none"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.8"/><path d="M8.300 15.700a5.200 5.200 0 0 1 0-7.400M15.700 8.300a5.200 5.200 0 0 1 0 7.400M5.300 18.700a9.500 9.500 0 0 1 0-13.400M18.700 5.300a9.500 9.500 0 0 1 0 13.400"/></svg><span class="cap">Sonar<i> · R</i></span></button>
   <button id="raceChip" style="display:none"></button>
   <button id="jump" class="hb">Jump</button>
 </div>

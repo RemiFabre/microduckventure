@@ -110,7 +110,7 @@ void main() {
 #else
   vec3 gw = vec3(0.);
 #endif
-  fragColor = fin(applyMedium(c, p) * (1. - .45 * ring) * (1. - .3 * pk) + gw); // sea pass
+  fragColor = fin(applyMedium(c, p) * (1. - .45 * ring) * (1. - .3 * pk) + gw + vec3(.10, .42, .38) * sonarRing(p) * (.4 + hgt)); // sea pass
 }`;
 
 // ---------------------------------------------------------------- the glow that rises from the pit: what shows it from afar
@@ -313,7 +313,7 @@ void main() {
   float m = ss(.2, .0, abs(vUv.y - (.35 + .45 * vSd.y))) * max(1. - vUv.x * vUv.x, 0.);
   float lit = .35 + E.g * 1.2;
   c += vSpc * vPr.x * (.1 + tw) * m * lit * .6;
-  fragColor = fin(applyMedium(c, vWp));
+  fragColor = fin(applyMedium(c, vWp) + vec3(.08, .34, .28) * sonarRing(vWp));
 }`;
 
 // ---------------------------------------------------------------- drifting particles (additive), streaked by speed
