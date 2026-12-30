@@ -1445,8 +1445,9 @@ async function boot() {
       if (g.id === 'home' && P.size > 1.5 && hd < g.r * 0.7 && P.pos.y - terrain(P.pos.x, P.pos.z) < 1.8 * P.size && terrain(P.pos.x, P.pos.z) > 0) { auto.brake = 1; auto.boost = 0; }
     }
   }
-  // remember where the duck is (every few seconds, and when the page is hidden)
-  const remember = () => { if (inRoom || space.world) return; save.at = [round(P.pos.x), round(P.pos.y), round(P.pos.z), +P.yaw.toFixed(2), P.mode]; store(save); };
+  // remember where the duck is (every few seconds, and when the page is hidden); on another world there is no place on
+  // the Earth to note, but what was found (the rings) is still stored
+  const remember = () => { if (inRoom) return; if (!space.world) save.at = [round(P.pos.x), round(P.pos.y), round(P.pos.z), +P.yaw.toFixed(2), P.mode]; store(save); };
   setInterval(() => { if (!menu) { remember(); saves.touch(); } }, 4000);
   addEventListener('pagehide', remember); document.addEventListener('visibilitychange', () => { if (document.hidden) remember(); });
   // New game, Games: the game in play is kept in the list, the page reloads, and saves.js puts the other one in place
