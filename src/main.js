@@ -1284,7 +1284,6 @@ async function boot() {
       const bey = space.beyond && space.beyond.on && !away ? space.beyond : null; DV.beyond = bey;
       const tip = g && g.far && P.mode === 'walk' && P.can.fly && !away ? (touchUI() ? (P.size > 1.5 ? ' · JUMP twice to take off' : ' · JUMP to take off') + ', then hold UP to climb' : (P.size > 1.5 ? ' · Space twice to take off' : ' · Space to take off') + ', then press Shift three times, hold it, and climb')
         : g && g.far && P.mode !== 'jet' && P.mode !== 'drive' && P.mode !== 'walk' && P.pos.y < 12000 && !away ? (touchUI() ? ' · hold UP to climb, tap the stick to go faster' : ' · press Shift three times, hold it, and climb')
-        : g && away && P.mode === 'walk' && P.can.fly && space.world.id !== (g.id === 'reactor' ? (space.reactorWorld || 'moon') : g.id === 'giant' && space.bramble ? 'bramble' : '') ? (touchUI() ? ' · JUMP' : ' · Space') + (P.size > 1.5 ? ' twice' : '') + ' to take off'
         : g && g.id === 'home' && (P.mode === 'fly' || P.mode === 'jet') && qs.dist < 4000 ? ' · come down to the ground to land'
         : g && g.id === 'home' && P.size < 1.5 ? (touchUI() ? ' · as a giant: the size button' : ' · as a giant: key G')
         : g && g.id === 'home' && P.mode === 'walk' && qs.dist > 400 ? (touchUI() ? ' · tap the stick to run' : ' · hold Shift to run') : '';
