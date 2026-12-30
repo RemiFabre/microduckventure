@@ -415,6 +415,9 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
       const tAhead = tf ? max(0, yRaw) : 0, tBack = tf ? max(0, -yRaw) : 0;
       const vIn = (upBtn ? 1 : 0) - (tBack > 0.25 ? min(1, tBack) : 0);   // the phone's climb (+) and descent (-)
       const brake = !!I.brake && !P.upHeld, go = I.go && !brake, boost = I.boost && !brake;
+      // (swimming, left or right alone turns the duck on the spot, as on foot, in the boat and hovering: it swam ahead in a
+      // circle. Up or down still swim, the nose that way; the boost swims ahead)
+      const turnOnly = P.mode === 'swim' && !boost && abs(I.y) < 0.15;
       const hoverAir = low && !boost && (P.lgT > GEAR_FORGET || brake);
       const cruiseT = hoverAir && tf && tAhead > 0.15 && !brake;   // (the stick pushed ahead at the lowest gear: a calm flight ahead)
       const vAxis = tf ? vIn : (abs(I.y) > 0.15 ? I.y : 0) + (upBtn ? 1 : 0);   // up (+) and down (-), as the player says it
@@ -450,7 +453,7 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
       // (below space a gear's boost: its part of the way from the cruise to the full boost; the jetpack's build-up reaches
       // the lower gears' tops sooner)
       const gTop = high ? sp[1] * gearK : flying && P.lg === 1 ? CALM : sp[0] + (sp[1] - sp[0]) * gk;   // (flying, gear 1 is the calm pace: CALM)
-      const target = (boost ? (P.mode === 'swim' ? sp[0] + (sp[1] - sp[0]) * gk * revK : high ? sp[1] * gearK * jk : min(gTop, (sp[0] + (sp[1] - sp[0]) * FLY_GEARS[2]) * jk)) : hoverAir ? (cruiseT ? CALM * min(1, tAhead) : 0) : go && !tf ? sp[0] : flying && !P.hover ? sp[0] * 0.5 : 0) * gain * pw * (1 + 0.38 * min(P.surge, 1.5));
+      const target = (boost ? (P.mode === 'swim' ? sp[0] + (sp[1] - sp[0]) * gk * revK : high ? sp[1] * gearK * jk : min(gTop, (sp[0] + (sp[1] - sp[0]) * FLY_GEARS[2]) * jk)) : hoverAir ? (cruiseT ? CALM * min(1, tAhead) : 0) : go && !tf && !turnOnly ? sp[0] : flying && !P.hover ? sp[0] * 0.5 : 0) * gain * pw * (1 + 0.38 * min(P.surge, 1.5));
       P.top = sp[1] * gain * gearK * pw;
       const capV = max(P.vmax, 120 * Sf * pF * (high ? 1 : WORLD_JET[P.lg - 1])), capped = P.mode === 'jet' && (P.dry || high || P.pace > 1) && target > capV;   // (Lake Wampo's lake too: over it the game is not dry)
       if (free) {
