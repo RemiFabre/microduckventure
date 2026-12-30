@@ -18,9 +18,9 @@ import { FACE_PLATE } from './data/face_plate.js';
 
 export const LOOK_KEY = 'duckventure.look.v1', PAINT_KEY = 'duckventure.paint.v1';
 const KEPT_LOOK = 'duckventure.kept.look.v1', KEPT_PAINT = 'duckventure.kept.paint.v1';     // the player's own last duck, kept when a random one replaces it
-/** The room's sixteen colours (paint, coats, parts). */
+/** The room's eighteen colours (paint, coats, parts). */
 export const PALETTE = ['#f2c230', '#ffffff', '#1d1f26', '#e8283c', '#ff7a1a', '#ff8fb1', '#b36bff', '#2b6cff', '#22c1dc', '#2fbf6b', '#8a5a3c', '#9aa3ad',
-  '#ff2fa3', '#b6ee2e', '#8fd3ff', '#22308f', '#ffe9a0'];        // magenta, lime, sky blue, navy, candle (magenta and lime are bonus colours, won in the adventure; candle comes with the Light gem)
+  '#ff2fa3', '#b6ee2e', '#8fd3ff', '#22308f', '#ffe9a0', '#7b2cbf'];        // magenta, lime, sky blue, navy, candle, purple (magenta and lime are bonus colours, won in the adventure; candle comes with the Light gem; purple is free from the start)
 export const ZONES = ['shell', 'beak', 'feet', 'eyes', 'parts'];
 const NODES = ['trunk_base', 'yaw2roll', 'hip_l', 'upper_leg_left', 'leg', 'ankle_left', 'neck', 'neck_pitch', 'yaw_roll_motion', 'jaw_soft',
   'bearing_roll', 'hip_l_2', 'upper_leg_right', 'leg_2', 'ankle_right'];

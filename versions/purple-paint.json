@@ -1,0 +1,9 @@
+{
+  "name": "Purple paint",
+  "line": "A deep purple joins the duck's paint box, free from the very first minute.",
+  "text": "The Customize room gets one more colour: a rich, deep purple, darker than the lilac already there. Paint the duck with it, fill a part, or use it for the coat and its pattern.",
+  "try": "Press N (or tap Customize & pet your duck, top right), open the Paint tab and pick the purple swatch.",
+  "changes": ["A deep purple (#7b2cbf) in the paint palette, also for coats, patterns and parts"],
+  "author": "RemiFabre",
+  "base": "main"
+}
