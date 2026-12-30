@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { GLSL_COMMON, worldMaterial } from '../../core/shaderlib.js';
 import { OUT, SPACE_GLSL } from './common.js';
-import { RIVER_GLSL } from './rivers.js';
 
 const { sin, cos, PI, hypot, max, min, sqrt, pow } = Math;
 
@@ -252,8 +251,6 @@ uniform vec3 uAt; uniform vec3 uX, uY, uZ; uniform vec4 uSea;
 out vec3 vL; out vec3 vWp; out vec3 vN; out vec3 vK; out float vDay;
 #ifdef WIDE
 uniform vec3 uCamL; uniform vec4 uMound; uniform vec2 uBowl, uMid; uniform sampler2D uPondT; uniform vec4 uPondB;
-uniform vec4 uRivM;   // the rivers' two axes across the lake's axis (rivers.js), from the lake's x and z: (x.e, z.e, x.n, z.n)
-${RIVER_GLSL}
 // the ground's distance from the world's middle at th radians from the lake's axis: the mound's ball, the bowl's
 // ball inside it, land at the water's level in the bowl (uMound: the world's radius, the mound ball's centre and
 // radius, its lake's level; uBowl: the bowl ball's centre and radius)
@@ -291,8 +288,7 @@ void main() {
   y += ss(1750., 1450., rho) * max(0., 480. + .4 * S - y);       // never down on the dog
   y -= rho * rho / (2. * uSea.z);                                 // the water is round
 #else
-  if (kind > 5.5) { if (kind < 7.5) y = 0.; if (rho < 5700.) { vec2 up2 = vec2(q.y - uMid.y, q.x - uMid.x); fade *= step(30., (textureLod(uPondT, up2 * uPondB.x + .5, 0.).r - .5) * 1530.); }
-    if (kind < 7.5 && fade > 0.) { vec2 rq = vec2(dot(uRivM.xy, q), dot(uRivM.zw, q)); fade *= step(10., riverAt(atan(rq.y, rq.x), rho, uMound.x * sin(rho / uMound.x), 10.).x); } }   // (no tree in a pond or a river)
+  if (kind > 5.5) { if (kind < 7.5) y = 0.; if (rho < 5700.) { vec2 up2 = vec2(q.y - uMid.y, q.x - uMid.x); fade *= step(30., (textureLod(uPondT, up2 * uPondB.x + .5, 0.).r - .5) * 1530.); } }   // (no tree in a pond)
 #endif
   // its frame: forward along its way, nosing up or down as it rises or falls, banking into its turns
   float bank = kind < .5 ? 1.5 : kind < 1.5 ? 4. : kind < 2.5 ? 0. : kind < 3.5 ? 2. : kind < 4.5 ? 5. : .5;

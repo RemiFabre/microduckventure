@@ -465,7 +465,8 @@ async function boot() {
   $('shot').onclick = () => { $('shot').blur(); takeCard(); };
   addEventListener('keydown', (e) => { if (e.code === 'KeyC' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) takeCard(); });
   const showTricks = () => { const n = `${tricks.count} of ${tricks.total}`; $('tricksBtn').textContent = 'Tricks · ' + n; $('tricksBtn').style.display = save.got.palms || tricks.count ? '' : 'none'; $('tricksN').textContent = n; $('tricksList').innerHTML = tricks.html(); };
-  const tricks = createTricks({ P, save, store, on: { change: () => showTricks(), first(t, n, total) { tel.ev('trick', t.id); toastLater('New trick: ' + t.name, n + ' of ' + total + ' · it is in your journal', 3000); } } });
+  let mach1Card = -1e9;   // (when the Mach 1 trick's card was shown: the speed milestone's own card then stays quiet)
+  const tricks = createTricks({ P, save, store, on: { change: () => showTricks(), first(t, n, total) { tel.ev('trick', t.id); if (t.id === 'mach1') mach1Card = performance.now(); toastLater('New trick: ' + t.name, (t.id === 'mach1' ? 'The speed of sound, 343 m/s · ' : '') + n + ' of ' + total + ' · it is in your journal', 3000); } } });
   if (params.get('tricks') === 'all') for (const t of tricks.list) tricks.hit(t.id, true); // (tests: every badge, without its words)
   showTricks();
   $('tricksBtn').onclick = () => { $('tricks').classList.add('on'); $('tricks').scrollTop = 0; }; $('tricksClose').onclick = () => $('tricks').classList.remove('on');
@@ -604,7 +605,9 @@ async function boot() {
         mile.t = 0; mile.dir.copy(P.vel).normalize(); boom.position.copy(P.pos); boom.quaternion.setFromUnitVectors(Z1, mile.dir); boom.visible = true;
         audio.boostKick(); flash.v = max(flash.v, 0.22); P.cam.shake = max(P.cam.shake || 0, 0.7); buzz(30);
       }
-      if (n <= (m.air ? 2 : 1)) toast(m.name, m.sub, 2600);   // (the words: Mach 1 the first two times, the others once a visit; they came at every climb)
+      // (the words: Mach 1 the first two times, the others once a visit; they came at every climb. The first time Mach 1 is
+      // also a new trick: its card says the speed of sound, so one card, not two in a row)
+      if (n <= (m.air ? 2 : 1) && !(m.air && performance.now() - mach1Card < 3000)) toast(m.name, m.sub, 2600);
     }
     if (boom.visible) { // it stays where the barrier was crossed and opens as the duck leaves it behind
       mile.t += dt; const k = mile.t / 0.7, s = (3 + 26 * (1 - (1 - k) * (1 - k))) * P.size;
@@ -861,7 +864,8 @@ async function boot() {
   // the "load" mark is cleared here and not only on pagehide: in a frame without storage, what is written while the page
   // is being left is lost, and the next load took the reload for a crash and lowered the quality
   const reload = () => { Q.keep('load', ''); location.reload(); };
-  // Graphics: nothing to choose before playing. Auto by default; the levels stay under Options for special cases, with
+  // Graphics: nothing to choose before playing. Auto by default; the levels are plain buttons under Options (they were
+  // hidden behind a small Change link, and a player looking for them missed it), with
   // a report a player can copy and paste to us. The choice is kept on this device; a change restarts the game.
   {
     const cur = Q.auto ? 3 : Q.tier;
@@ -1027,7 +1031,7 @@ async function boot() {
   const FPS = params.has('fps') ? +params.get('fps') : 60, CAP = !params.has('fps') || FPS > 0;
   let prevNow = 0, prevCb = 0, menuSince = -1, lowRate = false, since = 0, gi = 0, every = 1, iv = 1000 / 60, fastN = 0;
   const gaps = new Float32Array(8), gs = new Float32Array(8);
-  // the performance report (Options > Graphics > Change): nothing personal, nothing sent; the player copies it
+  // the performance report (Options > Graphics): nothing personal, nothing sent; the player copies it
   function perfReport() {
     const q = gl.quality(), f = q.frames(60000), rate = Math.round(1000 / hz), dpr = +(devicePixelRatio || 1).toFixed(2), drawn = Math.round(1000 / (Math.max(1, Math.floor(1000 / FPS / hz + 0.2)) * hz));
     const ms = (v) => v.toFixed(1) + ' ms', moves = q.moves;

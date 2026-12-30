@@ -506,12 +506,10 @@ body.t #stickRest { display: block; }
     <h3>Graphics</h3>
     <p id="gfxSay">Auto: the game keeps itself smooth.</p>
     <p id="gfxSoft" style="display:none"></p>
-    <details id="gfxMore"><summary>Change</summary>
-      <div class="pills"><button id="qAuto">Auto</button><button id="qLow">Low</button><button id="qMed">Medium</button><button id="qHigh">High</button></div>
-      <p>Auto is best for almost everyone. Low for a device that gets hot, High for the sharpest picture on a strong computer. The game restarts.</p>
-      <p><button id="perfCopy" class="lnk">Copy a performance report</button> <span id="perfSay" aria-live="polite"></span></p>
-      <textarea id="perfText" readonly rows="9" style="display:none"></textarea>
-    </details>
+    <div class="pills"><button id="qAuto">Auto</button><button id="qLow">Low</button><button id="qMed">Medium</button><button id="qHigh">High</button></div>
+    <p>Auto is best for almost everyone. Low for a device that gets hot, High for the sharpest picture on a strong computer. Changing it restarts the game.</p>
+    <p><button id="perfCopy" class="lnk">Copy a performance report</button> <span id="perfSay" aria-live="polite"></span></p>
+    <textarea id="perfText" readonly rows="9" style="display:none"></textarea>
     <h3>Music</h3>
     <div class="pills"><button id="musOn">On</button><button id="musOff">Off</button></div>
     <h3>Background sounds</h3>
