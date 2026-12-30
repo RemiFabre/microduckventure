@@ -302,7 +302,7 @@ void main() {
       ci = mod(ci, 1024.);
       float hf = fract(sin(dot(ci, vec3(12.9898, 78.233, 37.719))) * 43758.5453), hg = fract(hf * 57.31);
       float rr = .13 + .1 * hg, edge = max(.03, t * pix * 3.), df = length(fr);
-      float fl = step(.45, hf) * ss(rr + edge, rr - .4 * edge, df) * (1. - ss(22., 60., t)) * uMeadow.x;
+      float fl = step(uPond.w > .5 ? .2 : .45, hf) * ss(rr + edge, rr - .4 * edge, df) * (1. - ss(22., 60., t)) * uMeadow.x;
       vec3 fc = hg < .4 ? vec3(1.5, 1.45, 1.3) : hg < .72 ? vec3(1.6, 1.2, .15) : vec3(1.6, .55, .85);
       if (hg < .4) fc = mix(fc, vec3(1.5, 1.05, .1), ss(rr * .45, rr * .3, df));   // a daisy's yellow heart
       alb = mix(alb, fc * (.85 + .2 * dt.b), fl); flw = fl;
@@ -356,12 +356,12 @@ void main() {
         vec4 f1 = tri(uMap, n * 7.3 + .4, w), f2 = tri(uMap, n * 31. + 1.7, w);
         // (a paradise: bright spring grass, warm where the sun is, and fields of luminous pastel flowers: rose, lilac,
         // butter, and white)
-        vec3 grass = mix(vec3(.17, .42, .12), vec3(.46, .64, .17), dt.b) * (.78 + .42 * fine);
-        vec3 bloom = mix(mix(vec3(.86, .42, .62), vec3(.60, .50, .92), ss(.40, .52, f2.g)), vec3(.97, .80, .34), ss(.56, .68, f2.g));
-        bloom = mix(bloom, vec3(.95, .93, .86), ss(.70, .78, f2.g));
+        vec3 grass = mix(vec3(.08, .34, .07), vec3(.34, .56, .08), dt.b) * (.75 + .45 * fine);
+        vec3 bloom = mix(mix(vec3(.95, .32, .58), vec3(.58, .36, .95), ss(.40, .52, f2.g)), vec3(1., .76, .18), ss(.56, .68, f2.g));
+        bloom = mix(bloom, vec3(.97, .95, .90), ss(.70, .78, f2.g));
         // (from close a field is flowers in the grass, not a sheet of colour)
         float dots = mix(1., ss(.42, .58, tri(uMap, n * 5200., w).a), 1. - ss(500., 3500., t));
-        grass = mix(grass, bloom * (.75 + .4 * fine), .66 * ss(.54, .68, f1.r) * (.3 + .7 * ss(.3, .6, f2.b)) * (.25 + .75 * dots));
+        grass = mix(grass, bloom * (.8 + .4 * fine), .82 * ss(.47, .62, f1.r) * (.4 + .6 * ss(.3, .6, f2.b)) * (.45 + .55 * dots));
         alb = mix(alb, grass, gr * (1. - flw));
       }
       if (ra < 3.2 * uVol.x) {
@@ -430,7 +430,7 @@ void main() {
             } else {
               // its bank: bare earth just above the water (white sand, far up the beach, on Lake Wampo)
               float hb = length(uPh + (uPl + rdu * t)) - r - uVol.z;
-              alb = uPond.w > .5 ? mix(vec3(.62, .51, .37) * (.72 + .28 * tex) * (.75 + .25 * ss(0., 1.2, hb)), alb, max(ss(4., 16., hb + (dt.a - .5) * 6.), uPondB.w * ss(60., 140., sdP))) : mix(vec3(.46, .38, .25) * tex, alb, ss(.1, .8, hb));
+              alb = uPond.w > .5 ? mix(vec3(.84, .72, .54) * (.78 + .22 * tex) * (.75 + .25 * ss(0., 1.2, hb)), alb, max(ss(4., 16., hb + (dt.a - .5) * 6.), uPondB.w * ss(60., 140., sdP))) : mix(vec3(.46, .38, .25) * tex, alb, ss(.1, .8, hb));
             }
           } else if (lava > .5) {
             vec2 fl = p2 * (1. / 520.) + vec2(uTime * .0035, 0.);
@@ -538,12 +538,12 @@ void main() {
     }
     // (the sun's part is softened, sunSoft: in full sun a bright ground was far past white. Snow keeps all of it:
     // it is tuned above.)
-    vec3 sunC = alb * E * (ndl * sh);
+    vec3 sunC = alb * E * (ndl * sh) * (uPond.w > .5 ? vec3(1.1, 1., .84) : vec3(1.));   // (Lake Wampo's sun is golden)
     sunC = mix(sunSoft(sunC), sunC, uTint2.w);
     col = (sunC + alb * (ownShine(alb) * (1.5 * uShineK * uShineK * dn * sqrt(dn)) + vec3(.016, .019, .028) + NIGHT * ((1. - uShineK * uShineK) * snowN * nightLift(alb)) + uGlow.rgb * (uGlow.w * .05) + lit
                  + uSky.rgb * (uSky.w * (.55 + .45 * dot(N, n0)) * ss(-.15, .25, dot(n0, sunU))))) * under;
     col += E * gloss * sh * pow(max(dot(N, normalize(sunU - rdu)), 0.), 48.) + em;
-    col += uAir.rgb * (uAir.w * .8 * pow(sat(1. - dot(n, -rdu)), 3.) * ss(-.2, .5, dot(n0, sunU)));
+    col += uAir.rgb * (uAir.w * (uPond.w > .5 ? .3 : .8) * pow(sat(1. - dot(n, -rdu)), 3.) * ss(-.2, .5, dot(n0, sunU)));   // (Lake Wampo: clear air, not milky)
     if (uLamp.w > 0.) {   // a pool of light on the ground ahead of a vehicle
       vec3 lp = uCam + rd * t - uLamp.xyz; float al = dot(lp, uLampDir);
       if (al > 0. && al < 120.) { float sd = length(lp - uLampDir * al) / (1.1 + .38 * al); col += alb * vec3(1., .92, .72) * (uLamp.w * 1.7 * exp(-sd * sd * 2.2) * ss(0., 2.5, al) * ss(120., 50., al) / (1. + al * al * .0011)); }

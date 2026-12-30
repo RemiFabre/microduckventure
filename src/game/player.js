@@ -405,7 +405,7 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
       const brake = !!I.brake, go = I.go && !brake, boost = I.boost && !brake;
       if (brake) P.hover = true; else if (I.go || I.boost) P.hover = false;
       const gain = (P.mode === 'jet' ? jetGain(pos.y) : 1) * Sf;
-      const sp = SPEED[P.mode];
+      const sp = P.mode === 'swim' && P.lakeSwim ? P.lakeSwim : SPEED[P.mode];   // (Lake Wampo's water has its own swimming speeds: main.js)
       const agile = (P.mode === 'swim' ? 1 : P.mode === 'fly' ? 0.85 : 0.7) / pow(S, 0.15);
       const drop = !!P.drop && flying && air;
       const free = (air && !flying) || drop;

@@ -112,10 +112,10 @@ async function boot() {
   let holdWords = () => false, sceneWas = false, sceneQuiet = 0;
   { const now = toast; setInterval(() => {
     const on = $('toast').classList.contains('on');
-    if (laterNow && (!on || $('toast').dataset.low !== '1')) { if (on && performance.now() - laterNow.t < 1500) laterQ.unshift(laterNow.q); laterNow = null; }
+    if (laterNow && (!on || $('toast').dataset.low !== '1')) { if (on && performance.now() - laterNow.t < 1500 && !laterNow.q[5]) { laterNow.q[5] = 1; laterQ.unshift(laterNow.q); } laterNow = null; }   // (put back once at most: "New trick: Mach 1" came 4 times, cut short by each speed card)
     while (laterQ.length && laterQ[0][4] && performance.now() > laterQ[0][4]) laterQ.shift();   // (gone stale: see toast)
     const k = performance.now() < lakeQuiet ? laterQ.findIndex((q) => lakeWord(q[0])) : 0;
-    if (!on && laterQ.length && k >= 0 && !menu && !holdWords()) { const q = laterQ.splice(k, 1)[0]; now(q[0], q[1], q[2]); $('toast').dataset.low = '1'; laterNow = { q: [q[0], q[1], q[2], null, q[4]], t: performance.now() }; if (q[3]) q[3](); }
+    if (!on && laterQ.length && k >= 0 && !menu && !holdWords()) { const q = laterQ.splice(k, 1)[0]; now(q[0], q[1], q[2]); $('toast').dataset.low = '1'; laterNow = { q: [q[0], q[1], q[2], null, q[4], q[5]], t: performance.now() }; if (q[3]) q[3](); }
   }, 500); }
   const switched = saves.begin();
   const save = loadSave(); save.got ||= {};
@@ -271,6 +271,7 @@ async function boot() {
     gemCardEl.classList.add('on'); clearTimeout(gemCard.t); gemCard.t = setTimeout(() => gemCardEl.classList.remove('on'), 6200);
   }
   gemCardEl.onclick = () => gemCardEl.classList.remove('on');
+  const LAKE_SWIM = [30, 207];   // swimming in Lake Wampo, m/s: [cruise, full boost] (the sea's: SPEED.swim)
   let gemSeen = null, wampoTest = false, lakeD = 1e12, lakeNear = false, lakeAim = null;   // (wampoTest: a test visit opens the lake without the gems)
   function allGems() {
     save.allGems = 1; store(save); applyParts(); gems.crown(true, true); tel.ev('allgems');
@@ -1152,7 +1153,11 @@ async function boot() {
       if (dropTop > 11000) tricks.hit('meteor'); dropTop = 0; // (the boat let fall from the edge of space to the sea)
     }
     if (!menu) labRides.frame(I); // FROM LAB
-    lab.frame(I); // LAB
+    lab.frame(I);
+    P.lakeSwim = away && space.world.id === 'wampo' ? LAKE_SWIM : null;
+    // (its water is round: the game's frame turns with it every 120 m (space/index.js) and the duck kept its heading in space,
+    // so a level swim came up through the surface in 7 s at these speeds: in the lake the heading turns with the water)
+    if (P.lakeSwim && P.mode === 'swim') P.pitch -= Math.hypot(P.vel.x, P.vel.z) / space.world.r * dt;
     player.update(dt, I);
     if (P.brk && I === input.state) input.dropGear(); // a brake brings the phone's stick back to the cruise
     guide.update(dt, I);

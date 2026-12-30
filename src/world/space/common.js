@@ -102,8 +102,8 @@ export function layout() {
     // look.sky: the light of its own sky (rgb, strength); pond: its water (rgb; w = 1: white sand round it, and a bar
     // of sand in its middle); far: not drawn from farther than this (m); locked: closed until the game opens it
     worlds.push({ id: 'wampo', name: 'Lake Wampo', c, r, g: 0.3, lat, locked: true,
-      look: { tint: [0.42, 0.385, 0.365, 0.7], tint2: [0.52, 1.0, 0.58], snow: 0, air: [0.66, 0.82, 1, 0.34], bands: [0, 0, 0.04, 0], floor: [1, 1, 1],
-        stoneTint: [0.93, 0.91, 0.88], rocks: [26, 0], meadow: [1, 1], sky: [0.80, 0.66, 0.50, 0.38], pond: [0.13, 0.55, 0.60, 1], far: 2.6e6 } }); }
+      look: { tint: [0.42, 0.385, 0.365, 0.7], tint2: [0.52, 1.0, 0.58], snow: 0, air: [1.0, 0.84, 0.66, 0.3], bands: [0, 0, 0.04, 0], floor: [1, 1, 1],
+        stoneTint: [0.93, 0.91, 0.88], rocks: [26, 0], meadow: [1, 1], sky: [0.80, 0.66, 0.50, 0.28], pond: [0.13, 0.55, 0.60, 1], far: 2.6e6 } }); }
   const hc = at(-6000, 11400, 7800), hh = hc.clone().multiplyScalar(-1).normalize();
   const hole = { c: hc, rs: 300 * KM, n: new THREE.Vector3().crossVectors(hh, p).normalize().addScaledVector(hh, 0.27).normalize(), r0: 1.6, r1: 5 };
   return { sunAz, a, p, at, moon, ring, goal, moon2, giant, worlds, hole, reachy };
