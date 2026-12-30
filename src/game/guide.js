@@ -128,8 +128,10 @@ export function createGuide({ scene, camera, P, save, store, fresh, touch, keys,
     else if (step === 2) {
       if (ring.visible && ringFade <= 0) {
         if (threaded()) { onRing(); ringFade = 0.6; ringHit = true; done = true; }
-        // walked past it, or well away from it: the ring goes, the guide goes on
-        else if (rv.copy(P.pos).sub(ring.position).dot(rn) > 4 || hypot(P.pos.x - ring.position.x, P.pos.z - ring.position.z) > 16) { ringFade = 0.6; done = true; }
+        else {
+          const dx = ring.position.x - P.pos.x, dz = ring.position.z - P.pos.z, ahead = dx * Math.sin(P.yaw) - dz * Math.cos(P.yaw);
+          if (rv.copy(P.pos).sub(ring.position).dot(rn) > 0.5 || ahead < -1 || hypot(dx, dz) > 16) { ringFade = 0.6; done = true; }
+        }
       }
       // a pulse, so the eye finds it
       if (ring.visible && ringFade <= 0) ring.scale.setScalar(1 + 0.06 * Math.sin(t * 5));
