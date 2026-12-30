@@ -76,11 +76,11 @@ void main() {
 }`;
 const V_PUFF = /* glsl */`
 ${GLSL_COMMON}
-in vec4 iP; uniform vec3 uC; out vec2 vUv; out float vD; out float vY; out vec3 vW;
-void main() { vec3 w = uC + iP.xyz; vW = w; vec4 mv = viewMatrix * vec4(bend(w), 1.); vD = -mv.z; mv.xy += position.xy * iP.w; gl_Position = projectionMatrix * mv; vUv = position.xy; vY = iP.y; }`;
+in vec4 iP; uniform vec3 uC; out vec2 vUv; out float vD; out float vY; out vec3 vW; out vec3 vF;
+void main() { vec3 w = uC + iP.xyz; vW = w; vF = w + vec3(position.xy * iP.w, 0.) * mat3(viewMatrix); vec4 mv = viewMatrix * vec4(bend(w), 1.); vD = -mv.z; mv.xy += position.xy * iP.w; gl_Position = projectionMatrix * mv; vUv = position.xy; vY = iP.y; }`;
 const F_PUFF = /* glsl */`
 ${GLSL_COMMON}
-in vec2 vUv; in float vD; in float vY; in vec3 vW; uniform float uKind;
+in vec2 vUv; in float vD; in float vY; in vec3 vW; in vec3 vF; uniform float uKind; uniform vec3 uC;
 layout(location = 0) out highp vec4 fragColor;
 void main() {
   float r = length(vUv), a = smoothstep(1., .25, r);
@@ -88,6 +88,9 @@ void main() {
   vec3 col = mix(vec3(.62, .68, .8), vec3(1.5, 1.52, 1.55), top) * (uKind > .5 ? 1.15 : 1.);
   col = applyMedium(col, vW);
   a *= (uKind > .5 ? .55 : .85) * smoothstep(6., 70., vD);
+  // (the bank under the sea: nothing of it above the water inside the rim. Its puffs, up to 160 m wide, rose through the
+  // water and were cut flat by it: white smears with straight edges over the sea, seen from above)
+  if (uKind < .5) a *= 1. - (1. - smoothstep(${(SKY_R - 30).toFixed(1)}, ${(SKY_R + 10).toFixed(1)}, length(vF.xz - uC.xz))) * smoothstep(-14., -2., vF.y - uC.y);
   fragColor = vec4(col * a, a);
 }`;
 const PREMUL = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
