@@ -48,6 +48,7 @@ h1 {
   color: #0000; background: linear-gradient(#fff 25%, #ffe9a8 55%, #ff9d1e); -webkit-background-clip: text; background-clip: text;
   filter: drop-shadow(0 .06em .2em #000c);
 }
+#verName { display: block; margin-top: .3em; font-size: .46em; letter-spacing: .08em; }
 #sub { margin: 0; font-size: .85em; letter-spacing: .12em; text-transform: uppercase; color: #9ff6ff; }
 #bar { width: min(22em, 70vw); height: .5em; overflow: hidden; border-radius: 1em; background: #03131c; box-shadow: 0 0 0 2px #7ff3ff80, 0 0 1.5em #14a9c4; }
 #bar i { display: block; height: 100%; background: linear-gradient(90deg, #14a9c4, #9ff6ff); transform: scaleX(0); transform-origin: 0; transition: transform .4s; }
@@ -169,7 +170,7 @@ body.t .game .del:not(.sure) { min-width: 44px; padding: 0; font-size: 1.05em; }
 #saved { width: min(30em, calc(100vw - 2em)); }
 #slotsSay { margin: 0 0 .5em; font-size: max(11px, .78em); font-weight: 600; color: #cfeef5; }
 #slotsSay.good { color: #ffd27a; font-weight: 800; }
-#slots { display: grid; gap: .5em; max-height: max(9.5em, calc(100dvh - 27em)); overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #ffffff55 #0000; }
+#slots { display: grid; gap: .5em; max-height: max(8em, calc(100dvh - 29em)); overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #ffffff55 #0000; }
 @media (max-height: 460px) and (min-width: 600px) { /* a phone lying down: the games beside the buttons */
   #menu { grid-template-columns: auto auto; column-gap: 1.6em; }
   .m #menu > #saved { grid-column: 2; grid-row: 1 / span 5; align-self: center; width: min(27em, 52vw); }
@@ -350,6 +351,10 @@ body.t #stickRest { display: block; }
 #guide b { color: #ffd27a; }
 @media (max-width: 760px) and (min-height: 461px) { #guide { left: auto; right: max(.8em, env(safe-area-inset-right)); bottom: calc(max(.8em, env(safe-area-inset-bottom)) + 7.4em); max-width: calc(100vw - 172px); transform: translateY(8px); font-size: clamp(15px, 4.1vw, 19px); } #guide.on { transform: none; } } /* upright: beside the stick, over JUMP, clear of the duck and of the speed gauge */
 @media (max-height: 460px) { #guide { bottom: calc(max(.8em, env(safe-area-inset-bottom)) + 3.4em); max-width: 46vw; font-size: 14px; } }
+#ballMark, #ballMarkD { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .3s; pointer-events: none; }
+#ballMark svg { position: absolute; left: calc(-20 * var(--u)); top: calc(-20 * var(--u)); width: calc(40 * var(--u)); height: calc(40 * var(--u)); overflow: visible; filter: drop-shadow(0 1px 3px #000a); }
+#ballMarkD { width: calc(60 * var(--u)); margin: calc(-6 * var(--u)) 0 0 calc(-30 * var(--u)); text-align: center; font: 800 calc(12 * var(--u))/1 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 3px #000, 0 0 8px #000c; white-space: nowrap; }
+body.scene :is(#ballMark, #ballMarkD), body:has(#gemPanel.on) :is(#ballMark, #ballMarkD) { opacity: 0 !important; }
 #guideArrow { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; transition: opacity .3s; pointer-events: none; }
 #guideArrow.on { opacity: 1; }
 #guideArrow > div { position: absolute; left: -19px; top: -19px; width: 38px; height: 38px; animation: gNudge 1s ease-in-out infinite; }
@@ -465,7 +470,7 @@ body.t #stickRest { display: block; }
 <div id="ui"></div>
 <div id="fade"></div>
 <div id="menu">
-  <h1><small>Micro</small>Duckventure</h1>
+  <h1><small>Micro</small>Duckventure<span id="verName">Beach ball</span></h1>
   <p id="labNote"></p>
   <p id="sub">Pilot a Microduck. Find its missing parts.</p>
   <p id="liveNow" style="display:none"></p>

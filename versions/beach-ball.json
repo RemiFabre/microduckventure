@@ -1,12 +1,13 @@
 {
   "name": "Beach ball",
-  "line": "A big striped beach ball on the first island: push it, bounce it, chase it out to sea.",
-  "text": "A big red, white and yellow beach ball waits in front of the duck when a new game starts, on the first island's beach. Walk into it and it rolls away, bounces off rocks, trees and houses with a boing, and floats when it lands in the sea, where the boat can keep pushing it. Lose it far away and it comes back to its beach.",
+  "line": "A big striped beach ball on the first island: push it, bounce it, float it on the sea.",
+  "text": "A big red, white and yellow beach ball waits in front of the duck when a new game starts, on the first island's beach. Walk into it and it rolls a few metres, and bounces off rocks, trees and houses with a boing. It floats on the sea, where the boat can keep pushing it, and the waves wash it back to the beach. A small striped marker shows where it is when it is off the screen.",
   "try": "A new game starts beside the ball: walk into it with the arrows or the thumb. Follow it into the sea and the duck hops into its boat. In a saved game: pause, Lab, Beach ball.",
   "changes": [
-    "A big striped beach ball the duck pushes by walking into it",
-    "It rolls, and bounces off rocks, trees and houses with a boing",
-    "It floats on the sea, and the boat pushes it too",
+    "A big striped beach ball the duck pushes by walking into it: it rolls a few metres and stops",
+    "It bounces off rocks, trees and houses with a boing",
+    "It floats on the sea, the boat pushes it too, and the waves bring it back to the beach",
+    "A small marker points to the ball when it is off the screen",
     "A new game starts on the first island's beach, webbed feet and boat already found",
     "With the boat chosen, wading into the sea puts the duck aboard",
     "A Lab entry that goes to the ball"

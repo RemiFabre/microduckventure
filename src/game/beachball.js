@@ -1,25 +1,31 @@
 // ============================================================================
 // The beach ball: big, light, striped red, white and yellow. It waits on the first island's beach, where a new game
 // starts. The duck pushes it by walking (swimming, sailing, flying) into it; it rolls, bounces off the ground, trees,
-// rocks and houses with a boing, and floats on the sea.
+// rocks and houses with a boing, and floats on the sea. A push sends it a few metres. It stays by its island: a
+// current washes it back to the beach, and a wave throws it back when it is taken too far out.
 // Two draw calls (the ball, its soft shadow), two shader programs, built at load with the rest.
 //   const ball = createBeachBall(ctx)   after the land, the quest and the boat exist
 //   ball.start()                        puts the duck on the beach, facing the ball
 //   ball.update(dt, away)               in the frame, after the player and the land
+//   ball.mark(dt, hud)                  in the frame, after the goal's arrow: the ball's marker (ballmark.js)
 // ============================================================================
 import * as THREE from 'three';
 import { GLSL_COMMON, worldMaterial } from '../core/shaderlib.js';
 import { terrain, O as TO, WORLD } from '../world/terrain.js';
 import { FLOAT } from './player.js';
+import { createBallMark } from './ballmark.js';
 import { sin, cos, min, max, abs, hypot, atan2, exp, clamp } from '../core/math.js';
 
 const { ceil } = Math;
 const R = 1.15;            // its radius, in metres (the duck stands 1.25 m)
 const GRAV = 15;           // light: it falls slower than the duck
 const SINK = 0.18;         // how much of it is under water when it floats
-const TOP = 28;            // never faster than this, in m/s
-const BOUNCE = 0.66, WALL = 0.7;
-const SAND = 2.1;          // what the ground takes from its roll, in m/s each second: it rests on a gentle beach
+const TOP = 14;            // never faster than this, in m/s
+const KICK = 7, KICK_SEA = 11;   // the most a push gives it, in m/s: on foot, and from the boat or in flight
+const BOUNCE = 0.6, WALL = 0.8;
+const SAND = 5;            // what the ground takes from its roll, in m/s each second: a push rolls it 4 or 5 m
+const DRAG = 0.9;          // how fast the sea brings it to the current's own speed, each second
+const FREE = 60, OUT = 150;      // metres from its place on the beach: past FREE the current grows, at OUT a wave throws it back
 const LOST = 400;          // this far from the duck, it goes back to its beach
 
 const VERT = /* glsl */`
@@ -66,7 +72,7 @@ export function beachStart(save, hasProgress, test) {
   return !!save.beach && !Array.isArray(save.at);
 }
 
-export function createBeachBall({ scene, P, player, land, quest, ramps, life, space, save, store, audio, toast, buzz, touchUI, keys, isMenu }) {
+export function createBeachBall({ scene, camera, P, player, land, quest, ramps, life, space, save, store, audio, toast, buzz, touchUI, keys, isMenu }) {
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(R, 36, 24), worldMaterial({ vert: VERT, frag: FRAG }));
   const dark = { value: 0 };
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), worldMaterial({ vert: VERT, frag: FRAG_SHADOW, uniforms: { uDark: dark },
@@ -77,8 +83,9 @@ export function createBeachBall({ scene, P, player, land, quest, ramps, life, sp
 
   const pos = mesh.position, vel = new THREE.Vector3(), spin = new THREE.Vector3(), axis = new THREE.Vector3(), dq = new THREE.Quaternion();
   const n = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-  let time = 0, near = [], spare = [], nearT = 0, nearX = 1e9, nearZ = 1e9, boingT = 0, kickT = 0, wet = false, keepT = 0;
-  let settling = true, withDuck = false, hello = false;
+  let time = 0, near = [], spare = [], nearT = 0, nearX = 1e9, nearZ = 1e9, boingT = 0, kickT = 0, wet = false, keepT = 0, waveT = 0, waveSaid = false, strayT = 0;
+  let settling = true, withDuck = false, hello = '', shown = false;
+  const marker = createBallMark({ camera, P, pos, R });
   const slope = (x, z) => { const h = terrain(x, z); return { h, s: hypot(TO[1], TO[2]) }; };
 
   // ---- the beach: from the island's peak outwards, first towards the wings: the first shore with open water beyond it
@@ -105,7 +112,7 @@ export function createBeachBall({ scene, P, player, land, quest, ramps, life, sp
   const spot = { x: home.x, z: home.z }, ballX = () => spot.x + fx * 7 + rx * 1.1, ballZ = () => spot.z + fz * 7 + rz * 1.1;
 
   function put(x, z, up = 0) {
-    pos.set(x, max(terrain(x, z), 0) + R + up, z); vel.set(0, 0, 0); spin.set(0, 0, 0); nearT = 0; wet = false;
+    pos.set(x, max(terrain(x, z), 0) + R + up, z); vel.set(0, 0, 0); spin.set(0, 0, 0); nearT = 0; wet = false; waveT = strayT = 0;
     mesh.quaternion.setFromEuler(new THREE.Euler(0.45, 0.4, 0.5));
   }
   function placeDuck() {
@@ -134,7 +141,7 @@ export function createBeachBall({ scene, P, player, land, quest, ramps, life, sp
     withDuck = false;
   }
 
-  const boing = (v) => { if (v < 2.2 || boingT > 0) return; boingT = 0.22; if (hypot(pos.x - P.pos.x, pos.z - P.pos.z) < 60 + 3 * P.size) audio.boing(1); };
+  const boing = (v) => { if (v < 1.2 || boingT > 0) return; boingT = 0.3; if (hypot(pos.x - P.pos.x, pos.z - P.pos.z) < 60 + 3 * P.size) audio.boing(1); };
   // the sea under the ball: a small lapping, and the surf waves the boat rides
   const seaAt = (x, z) => 0.09 * sin(time * 1.1 + x * 0.21) + 0.07 * sin(time * 1.7 - z * 0.27) + ramps.swellAt(x, z);
 
@@ -148,9 +155,10 @@ export function createBeachBall({ scene, P, player, land, quest, ramps, life, sp
     if (d >= R + r) return;
     if (d < 0.05) { dx = sin(P.yaw); dz = -cos(P.yaw); d = 1; } else { dx /= d; dz /= d; }
     const out = min(R + r - d, (14 + P.speed) * dt); if (out > 0) { pos.x += dx * out; pos.z += dz * out; }
-    const into = (P.vel.x - vel.x) * dx + (P.vel.z - vel.z) * dz; if (into <= 0) return;
-    vel.x += dx * into * 1.4; vel.z += dz * into * 1.4;
-    if (into > 2) { vel.y = max(vel.y, min(0.35 * into, 6)); if (kickT <= 0) { kickT = 0.35; boing(into); buzz(10); } }
+    // it leaves a little faster than the duck comes, up to a limit: a run or the boat does not send it out of sight
+    const into = min((P.vel.x * dx + P.vel.z * dz) * 1.1, P.mode === 'walk' ? KICK : KICK_SEA) - (vel.x * dx + vel.z * dz); if (into <= 0) return;
+    vel.x += dx * into; vel.z += dz * into;
+    if (into > 2) { vel.y = max(vel.y, min(0.25 * into, 1.8)); if (kickT <= 0) { kickT = 0.35; boing(into); buzz(10); } }
   }
 
   function step(dt) {
@@ -159,7 +167,14 @@ export function createBeachBall({ scene, P, player, land, quest, ramps, life, sp
     if (sub > 0) {
       if (!wet && vel.y < -2.5) { audio.splash(min(0.7, -vel.y / 16)); life.burst(pos.x, -0.3, pos.z, 12, 1.4, 0.12); }
       wet = true; vel.y += GRAV * min(sub / SINK, 4) * dt;
-      vel.y *= exp(-3.2 * min(1, sub * 4) * dt); const k = exp(-0.55 * dt); vel.x *= k; vel.z *= k;
+      vel.y *= exp(-3.2 * min(1, sub * 4) * dt);
+      // the current: hardly there by the beach, stronger further out, always towards the beach
+      const hx = spot.x - pos.x, hz = spot.z - pos.z, d = hypot(hx, hz) || 1, c = 0.7 + 4.3 * clamp((d - FREE) / 60, 0, 1), k = 1 - exp(-DRAG * dt);
+      vel.x += (hx / d * c - vel.x) * k; vel.z += (hz / d * c - vel.z) * k;
+      if (d > OUT && waveT <= 0) {
+        waveT = 3; vel.set(hx / d * 11, 6, hz / d * 11); audio.splash(0.6); life.burst(pos.x, -0.3, pos.z, 16, 1.6, 0.14);
+        if (!waveSaid && !isMenu()) { waveSaid = true; toast('A wave!', 'It brings the ball back to the beach', 2800); }
+      }
     } else if (pos.y - R > sea + 0.3) wet = false;
     vel.multiplyScalar(air);
     const sp = vel.length(); if (sp > TOP) vel.multiplyScalar(TOP / sp);
@@ -171,7 +186,7 @@ export function createBeachBall({ scene, P, player, land, quest, ramps, life, sp
     if (gap < 0.02) {
       if (gap < 0) pos.addScaledVector(n, -gap);
       const vn = vel.dot(n);
-      if (vn < -1.3) { vel.addScaledVector(n, -vn * (1 + BOUNCE)); boing(-vn); } else if (vn < 0) vel.addScaledVector(n, -vn);
+      if (vn < -1.3) { vel.addScaledVector(n, -vn * (1 + BOUNCE)); vel.x *= 0.85; vel.z *= 0.85; boing(-vn); } else if (vn < 0) vel.addScaledVector(n, -vn);
       const v = vel.length(); if (v > 1e-4 && vn >= -1.3) vel.multiplyScalar(max(0, 1 - SAND * dt / v) * exp(-0.15 * dt));
       spin.crossVectors(n, vel).divideScalar(R);
     } else if (sub > 0) { axis.crossVectors(UP, vel).multiplyScalar(0.5 / R); spin.lerp(axis, 1 - exp(-2 * dt)); }
@@ -182,7 +197,8 @@ export function createBeachBall({ scene, P, player, land, quest, ramps, life, sp
       let dx = pos.x - s.x, dz = pos.z - s.z, d = hypot(dx, dz); if (d >= s.r + R) continue;
       if (d < 1e-3) { dx = 1; dz = 0; } else { dx /= d; dz /= d; }
       pos.x = s.x + dx * (s.r + R); pos.z = s.z + dz * (s.r + R);
-      const into = -(vel.x * dx + vel.z * dz); if (into > 0) { vel.x += dx * into * (1 + WALL); vel.z += dz * into * (1 + WALL); if (into > 2) vel.y += 0.2 * into; boing(into); }
+      // (a clear bounce, even at the end of a roll)
+      const into = -(vel.x * dx + vel.z * dz); if (into > 0) { const b = into + (into > 0.8 ? max(into * WALL, 2) : 0); vel.x += dx * b; vel.z += dz * b; if (into > 1.2) vel.y += min(0.3 * into, 2); boing(into); }
     }
     const w = spin.length(); if (w > 1e-3) mesh.quaternion.premultiply(dq.setFromAxisAngle(axis.copy(spin).divideScalar(w), w * dt)).normalize();
   }
@@ -197,12 +213,16 @@ export function createBeachBall({ scene, P, player, land, quest, ramps, life, sp
 
   function update(dt, away) {
     const here = !away && P.pos.y < 3000 && abs((space.earthAlt ?? P.pos.y) - P.pos.y) < 1;
-    group.visible = here; if (!here) return;
-    time += dt; boingT -= dt; kickT -= dt;
+    group.visible = shown = here; if (!here) return;
+    time += dt; boingT -= dt; kickT -= dt; waveT -= dt;
     // the Earth repeats: the ball is met at its nearest image, and so is its beach
     for (const o of [pos, home, spot]) { o.x += WORLD * Math.round((P.pos.x - o.x) / WORLD); o.z += WORLD * Math.round((P.pos.z - o.z) / WORLD); }
     if (settling && hypot(P.pos.x - home.x, P.pos.z - home.z) < 250) settle();
-    if (hello && !isMenu()) { hello = false; toast('A beach ball!', touchUI() ? 'Thumb in the circle, bottom left: walk into it' : `Arrows or ${keys()}: walk into it`, 9000); }
+    if (hello && !isMenu()) {
+      if (hello === 'new') toast('Beach ball', touchUI() ? 'Thumb in the circle, bottom left: walk into the ball' : `Arrows or ${keys()}: walk into the ball`, 9000);
+      else toast('Beach ball', 'The ball is on the first island', 3600);
+      hello = '';
+    }
     if (!isMenu()) wade();
 
     const far = hypot(pos.x - P.pos.x, pos.z - P.pos.z);
@@ -212,8 +232,11 @@ export function createBeachBall({ scene, P, player, land, quest, ramps, life, sp
         const l = land.solidsNear(pos.x, pos.z, 16, spare); if (l) { spare = near; near = l; nearT = 0.5; nearX = pos.x; nearZ = pos.z; }
       }
       const k = clamp(ceil(max(dt / 0.017, vel.length() * dt / 0.4)), 1, 8);
-      push(dt); for (let i = 0; i < k; i++) step(dt / k);
+      if (waveT <= 0) push(dt); for (let i = 0; i < k; i++) step(dt / k);
     }
+    // left alone far from its beach (another shore, a hill, the far side of the island): it goes back there
+    strayT = far > 45 && hypot(pos.x - spot.x, pos.z - spot.z) > 90 && hypot(vel.x, vel.z) < 0.6 ? strayT + dt : 0;
+    if (strayT > 12) put(ballX(), ballZ());
     if ((keepT += dt) > 2) { keepT = 0; save.ball = [Math.round(pos.x), Math.round(pos.z)]; }
 
     const g = terrain(pos.x, pos.z), up = max(0, pos.y - R - g); shadow.visible = g > -0.05 && up < 12;
@@ -225,5 +248,6 @@ export function createBeachBall({ scene, P, player, land, quest, ramps, life, sp
 
   // where it was left, unless that is far from everything
   { const b = save.ball; if (Array.isArray(b) && b.length === 2 && b.every(Number.isFinite)) put(b[0], b[1]); else put(ballX(), ballZ()); }
-  return { mesh, group, pos, vel, spot, home, near: () => near, update, start, welcome() { hello = true; } };
+  return { mesh, group, pos, vel, spot, home, near: () => near, update, start, welcome(fresh) { hello = fresh ? 'new' : 'back'; },
+    mark(dt, hud) { marker(dt, shown && !isMenu() && !space.scene, hud); } };
 }

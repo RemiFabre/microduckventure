@@ -149,7 +149,7 @@ async function boot() {
   } });
   const P = player.P;
   player.place(0, 0); P.yaw = 0; P.cam.yaw = 0;
-  const onBeach = beachStart(save, saves.hasProgress(save), ['start', 'goto', 'at', 'pilot', 'noguide'].some((k) => params.has(k))); // (a new game starts beside the beach ball)
+  const testStart = ['start', 'goto', 'at', 'pilot', 'noguide'].some((k) => params.has(k)), onBeach = beachStart(save, saves.hasProgress(save), testStart); // (a new game starts beside the beach ball)
   let resumeAt = Array.isArray(save.at) && save.at.length === 5 && save.at.every((v, i) => (i === 4 ? typeof v === 'string' : Number.isFinite(v))) ? save.at : null;
   const quest = createQuest({ scene, duck, makeIcon: makePartIcon, extra: { giant: space.goal, reactor: (space.spots && space.spots.reactor) || space.goal } });
   let homeSet = false, wraps = 0, gearTold = false, blockT = 0, wasAway = null, gearPop = 0; const shiftTip = { t: '', until: 0 };
@@ -369,8 +369,8 @@ async function boot() {
   // FROM LAB: the waterspout under the storm cloud, comet surfing in space (game/rides.js)
   labRides = createRides({ scene, P, player, boat, duck, storm, space, camera, save, audio, toast, buzz, flash, G, applyParts: () => applyParts(), moorBoat: () => moorBoat(), touchUI: () => touchUI() });
   // LAB: the experiments (waterspout, comet surfing, manta, stunt park, sky sea, ghost race) and the jump menu
-  const ball = createBeachBall({ scene, P, player, land, quest, ramps, life, space, save, store, audio, toast, buzz, touchUI: () => touchUI(), keys: () => wasd(), isMenu: () => menu });
-  if (onBeach) { ball.start(); ball.welcome(); }
+  const ball = createBeachBall({ scene, camera, P, player, land, quest, ramps, life, space, save, store, audio, toast, buzz, touchUI: () => touchUI(), keys: () => wasd(), isMenu: () => menu });
+  if (onBeach) ball.start(); if (!testStart) ball.welcome(onBeach);
   lab = createLab({ ball, scene, P, player, quest, boat, rings, ramps, life, duck, createDuck, lookShop, isMenu: () => menu, audio, toast, buzz, flash, terrain, G, space, camera, save, storm, rides: labRides, goto: (id) => go(id), applyParts: () => applyParts(), moorBoat: () => moorBoat(), start: (st) => start(st), touchUI: () => touchUI(), $, ui: (m) => ui(m), play: () => $('go').click(), skipGuide: () => guide.skip() });
   gems.put('current', { x: storm.home.x, z: storm.home.z, y: storm.home.y + 10, zone: 3000, beamH: -430, mag: 60, r: 5 });
   const findSummit = () => {
@@ -1354,6 +1354,7 @@ async function boot() {
       }
       if (arrow.style.opacity === '0') arrowD.style.opacity = 0;
     } else { arrow.style.opacity = 0; arrowD.style.opacity = 0; goalAim.has = false; }
+    ball.mark(dt, { rects: hudRects, goal: goalAim.has && arrow.style.opacity !== '0' ? goalAim : null, hu });
     const gemT = (save.gems.distance || !quest.state.goal) && !menu ? gems.nearest(P, away) : null; // (after the story, without the Distance gem too)
     const gemPl = gemT && space.places ? space.places.find((p) => p.pos.distanceToSquared(gemT.pos) < p.r * p.r * 1.3 && (p.kind === 'hole' || gemT.dist > 20 * p.r)) : null;
     let gemSaid = false;
