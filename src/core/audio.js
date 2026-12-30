@@ -236,6 +236,7 @@ function buildGraph(ac, ambience) {
   };
 
   const shots = {
+    sonar(t) { tone(t, 'sine', 740, 630, 0.42, 0.07, 0.025, 0.55); },
     boostKick(t) {
       tone(t, 'sine', 165, 44, 0.32, 0.62, 0.004);
       burst(t, 'lowpass', 1400, 200, 0.7, 0.09, 0.3, 0.002);
@@ -357,7 +358,7 @@ export function createAudio(getState, { contextFactory, ambience = 1 } = {}) {
   };
   // one-shots: silent before start(), on a hidden page, or when the browser keeps the context suspended
   // (except in the second after a gesture, when it is about to run), so sounds never pile up
-  for (const name of ['boostKick', 'pickup', 'splash', 'step', 'quack', 'chirp', 'door', 'squash', 'boing', 'ring', 'trail']) {
+  for (const name of ['sonar', 'boostKick', 'pickup', 'splash', 'step', 'quack', 'chirp', 'door', 'squash', 'boing', 'ring', 'trail']) {
     api[name] = (...args) => {
       if (!g || g.full()) return;
       if (!offline() && (hidden() || (ac.state !== 'running' && performance.now() - asked > 1000))) return;

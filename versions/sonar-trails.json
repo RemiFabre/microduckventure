@@ -1,0 +1,15 @@
+{
+  "name": "Sonar Trails",
+  "line": "Discover the quiet life of the sea with a gentle sonar pulse.",
+  "text": "Send a soft expanding wall through the water. Fish and reef formations glow brightly for a moment, and the wave speeds up to catch a fast swimmer or manta rider. A quiet ping and a short cooldown keep exploring calm.",
+  "try": "Dive in from the sea floor, press P or tap the sonar icon underwater. Change the shortcut in Options.",
+  "changes": [
+    "Expanding underwater sonar wall",
+    "Bright, fading echoes on creatures and reefs",
+    "Wave speeds up to catch fast swimmers",
+    "Gentle ping and a four-second cooldown",
+    "Icon button and configurable keyboard shortcut"
+  ],
+  "author": "MonikaDvorackova",
+  "base": "main"
+}

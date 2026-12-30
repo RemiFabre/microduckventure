@@ -270,6 +270,14 @@ body.t #gemCard.on { pointer-events: none; } /* on a phone a thumb under it stil
   width: clamp(72px, 20vmin, 104px); height: clamp(72px, 20vmin, 104px); font-size: max(12px, .8em); letter-spacing: .08em; text-transform: uppercase; transition: transform .08s;
 }
 #jump.on { transform: scale(.92); filter: brightness(1.3); }
+#sonarBtn { right: max(1.1em, env(safe-area-inset-right)); bottom: calc(max(1.6em, env(safe-area-inset-bottom)) + 4em); width: 3.3em; height: 3.3em; }
+body.t #sonarBtn { right: calc(max(1.1em, env(safe-area-inset-right)) + clamp(72px, 20vmin, 104px) + .8em); bottom: calc(max(1.6em, env(safe-area-inset-bottom)) + clamp(72px, 20vmin, 104px) + .7em); width: clamp(46px, 12.5vmin, 64px); height: clamp(46px, 12.5vmin, 64px); }
+#sonarBtn { color: #b7ffff; background: #063547c9; box-shadow: inset 0 0 0 2px #a5faffc4, 0 0 .6em #34cadd40; }
+#sonarBtn svg { position: absolute; width: 84%; height: 84%; stroke-width: 1.35; }
+#sonarBtn span { position: absolute; font: 800 max(13px, .87em)/1 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 3px #001c29; }
+#sonarBtn.cooling { opacity: .48; }
+#sonarKey { min-height: 2.5em; border: 1px solid #9ff6ff80; border-radius: .6em; padding: .3em .65em; color: #fff; background: #123543; font: inherit; }
+#sonarBtn[hidden], body:not(.g) #sonarBtn, body.scene #sonarBtn { display: none; }
 /* the eye: drag from it to look around, tap it to recentre (amber while the camera is turned away) */
 #look { right: max(1.1em, env(safe-area-inset-right)); bottom: max(1.6em, env(safe-area-inset-bottom)); width: 3.3em; height: 3.3em; touch-action: none; cursor: grab; }
 #look svg { width: 1.5em; height: 1.5em; }
@@ -461,6 +469,7 @@ body.t #stickRest { display: block; }
   <button id="sizeBtn" class="hb" aria-label="Giant or tiny" title="Giant or tiny · G" style="display:none"><svg viewBox="0 0 24 24"><path id="sizeIco" d=""/></svg><span class="cap" id="sizeCap"></span></button>
   <button id="look" class="hb" aria-label="Look around: drag from here, tap to recentre"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg></button>
   <button id="raceChip" style="display:none"></button>
+  <button id="sonarBtn" class="hb" aria-label="Sonar pulse" title="Sonar pulse · P" aria-keyshortcuts="P" hidden disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="10.5"/></svg><span aria-hidden="true">P</span></button>
   <button id="jump" class="hb">Jump</button>
 </div>
 <div id="ui"></div>
@@ -521,6 +530,8 @@ body.t #stickRest { display: block; }
     <p>Which places of the game you visit and how long you play (with the gems found, the build, phone or computer), to make it better. A random number instead of your name, no account, no IP address kept. Off: nothing is sent.</p>
     <h3>Controls</h3>
     <p id="how"></p>
+    <p><label for="sonarKey">Sonar shortcut</label> <select id="sonarKey"><option value="KeyP">P</option><option value="KeyB">B</option><option value="KeyO">O</option><option value="KeyR">R</option><option value="KeyU">U</option></select></p>
+    <p>Send a sonar pulse under water with this key or the round Sonar button.</p>
     <div id="more" class="pills"><button id="fsBtn" style="display:none">Full screen</button><button id="aboutBtn">About</button><button id="testBtn">Test shortcuts</button></div>
     <button id="optClose" class="close">Close</button>
   </div></div>

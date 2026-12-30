@@ -18,6 +18,8 @@ export const G = {
   uTerrOff: { value: new THREE.Vector2() },
   uDuck: { value: new THREE.Vector4(0, -1e4, 0, 1) }, // duck position + radius (blob shadow, parting plants)
   uDuckVel: { value: new THREE.Vector3() },
+  uSonar: { value: new THREE.Vector4() },
+  uSonarStrength: { value: 0 },
   uFar: { value: 230 },         // how far things are drawn under water
   uDet: { value: 1 },           // draw distance scale from the adaptive quality (1 = full)
   uRes: { value: new THREE.Vector4(1, 1, 1, 1) }, // w, h, 1/w, 1/h of the scene target

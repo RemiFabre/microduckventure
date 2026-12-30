@@ -11,6 +11,7 @@
 // ============================================================================
 import * as THREE from 'three';
 import { GLSL_COMMON, worldMaterial } from '../core/shaderlib.js';
+import { SONAR_GLSL } from '../game/sonar.js';
 import { terrain, O as TO, PIT, pitDist, floraField, FL } from '../world/terrain.js';
 import { rnd, rr, rseed, TAU, floor, cos, sin, sqrt, max, hypot, ihash, sstep, vnoise } from '../core/math.js';
 
@@ -110,7 +111,7 @@ void main() {
 }`;
 
 const F_FLORA = /* glsl */`
-${GLSL_COMMON}${OUT}
+${GLSL_COMMON}${SONAR_GLSL}${OUT}
 in vec3 vWp; in vec3 vN; in vec3 vCol; in vec2 vUv; flat in vec3 vK;
 void main() {
   float dist = length(vWp - uCam);
@@ -136,7 +137,7 @@ void main() {
   // a faint glow, brightest at the tips (the carpets, the feathers)
   c += vCol * vK.y * (.012 + 1.6 * dot(am + E * .25, vec3(.1, .5, .5))) * (.25 + .75 * vUv.y * vUv.y);
   c += vCol * vK.y * (.02 + ss(.78, 1., vUv.y) * .1); // a faint glow of their own, brightest at the tips
-  fragColor = fin(applyMedium(c, vWp));
+  fragColor = fin(applyMedium(c, vWp) + sonarGlow(vWp) * mix(.35, 1., step(3.5, vK.x)));
 }`;
 
 export function createFlora(ctx) {

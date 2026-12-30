@@ -7,6 +7,7 @@
 // ============================================================================
 import * as THREE from 'three';
 import { G, GLSL_COMMON, worldMaterial } from '../core/shaderlib.js';
+import { SONAR_GLSL } from '../game/sonar.js';
 import { terrain, O as TO, kelpDensity, PIT, pitDist, pitDrop } from './terrain.js';
 import * as MS from '../sea/meshes.js';
 import { rnd, rr, rseed, TAU, PI, floor, cos, sin, pow, min, max, hypot, ihash, qAxis, qMul, qFromY, qRand, fract } from '../core/math.js';
@@ -28,7 +29,7 @@ void main() {
   vWp = w; vN = qrot(iB, normal); vOp = position * iA.w + iC.y * 37.; vOn = normal; vM = iC; vQ = iB; vAo = aux;
 }`;
 const F_SOLID = /* glsl */`
-${GLSL_COMMON}${OUT}
+${GLSL_COMMON}${SONAR_GLSL}${OUT}
 in vec3 vWp; in vec3 vN; in vec3 vOp; in vec3 vOn; flat in vec4 vM; flat in vec4 vQ; in float vAo;
 struct TP { float h; float c; vec3 n; };
 TP tri(vec3 p, vec3 n, float s) {
@@ -105,7 +106,7 @@ void main() {
   vec3 H = normalize(V + L);
   c += E * (.25 + ca * .5) * pow(sat(dot(N, H)), mix(10., 70., gloss)) * gloss * ndl * 1.8;
   c += (amb(vWp, reflect(-V, N), 1.) + sideLight(vWp, reflect(-V, N), .7)) * ao * (.08 + gloss) * .6 * pow(1. - sat(dot(N, V)), 2.5);
-  fragColor = fin(applyMedium(c, vWp));
+  fragColor = fin(applyMedium(c, vWp) + sonarGlow(vWp));
 }`;
 
 // ---------------------------------------------------------------- fish + mantas (all motion in the vertex shader)
@@ -136,7 +137,7 @@ void main() {
   vSc = iB.z < .36 ? iB.w : -1.; // sea pass
 }`;
 const F_FISH = /* glsl */`
-${GLSL_COMMON}${OUT}
+${GLSL_COMMON}${SONAR_GLSL}${OUT}
 in vec3 vWp; in vec3 vN; in vec3 vOp; flat in float vSd; flat in float vSc; // sea pass
 void main() {
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
@@ -148,7 +149,7 @@ void main() {
   vec3 E = sunE(vWp.y);
   vec3 c = alb * (E * (.25 + .75 * sat(dot(n, L))) + amb(vWp, n, 1.) * 1.3);
   c += E * pow(sat(dot(n, normalize(V + L))), 24.) * 1.6 + vec3(.3, .6, .7) * pow(1. - sat(dot(n, V)), 3.) * .25;
-  fragColor = fin(applyMedium(c, vWp));
+  fragColor = fin(applyMedium(c, vWp) + sonarGlow(vWp));
 }`;
 const V_MANTA = /* glsl */`
 ${GLSL_COMMON}
@@ -178,7 +179,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); vWp = w; vN = S * ln.x + Up * ln.y + T * ln.z; vOp = position; vSd = iB.w;
 }`;
 const F_MANTA = /* glsl */`
-${GLSL_COMMON}${OUT}
+${GLSL_COMMON}${SONAR_GLSL}${OUT}
 in vec3 vWp; in vec3 vN; in vec3 vOp; flat in float vSd;
 void main() {
   float dist = length(vWp - uCam);
@@ -202,7 +203,7 @@ void main() {
   c += E * pow(sat(dot(n, normalize(V + L))), 30.) * .5 * (.3 + ca * .5);
   vec3 sky = amb(vWp, vec3(0., 1., 0.), 1.);
   c += alb * sky * ca * .3 * (1. - top) + sky * pow(1. - ndv, 3.) * .35;
-  fragColor = fin(applyMedium(c, vWp));
+  fragColor = fin(applyMedium(c, vWp) + sonarGlow(vWp));
 }`;
 
 export const MANTA_FRAG = F_MANTA; // LAB (ride a manta): the rideable manta is drawn with the same skin
