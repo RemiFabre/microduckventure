@@ -76,6 +76,34 @@ export function dogTop(x, z) {
   return y;
 }
 
+export function meshTop(M, cell = 0.04, B = DOG) {
+  const P = M.pos, I = M.idx, lo = B.lo, nx = Math.ceil((B.hi[0] - lo[0]) / cell) + 1, nz = Math.ceil((B.hi[2] - lo[2]) / cell) + 1;
+  const box = (t, f) => {
+    const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+    const i0 = max(0, floor((min(P[a], P[b], P[c]) - lo[0]) / cell)), i1 = min(nx - 1, floor((max(P[a], P[b], P[c]) - lo[0]) / cell));
+    const k0 = max(0, floor((min(P[a + 2], P[b + 2], P[c + 2]) - lo[2]) / cell)), k1 = min(nz - 1, floor((max(P[a + 2], P[b + 2], P[c + 2]) - lo[2]) / cell));
+    for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) f(i + nx * k);
+  };
+  const start = new Int32Array(nx * nz + 1);
+  for (let t = 0; t < I.length; t += 3) box(t, (o) => start[o + 1]++);
+  for (let o = 0; o < nx * nz; o++) start[o + 1] += start[o];
+  const fill = start.slice(0, nx * nz), list = new Int32Array(start[nx * nz]);
+  for (let t = 0; t < I.length; t += 3) box(t, (o) => { list[fill[o]++] = t; });
+  return (x, z) => {
+    const i = floor((x - lo[0]) / cell), k = floor((z - lo[2]) / cell);
+    if (i < 0 || k < 0 || i >= nx || k >= nz) return -1;
+    let y = -1;
+    for (let j = start[i + nx * k], e = start[i + nx * k + 1]; j < e; j++) {
+      const t = list[j], a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, ax = P[a], az = P[a + 2], bx = P[b], bz = P[b + 2], cx = P[c], cz = P[c + 2];
+      const den = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (abs(den) < 1e-12) continue;
+      const l1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / den, l2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / den, l3 = 1 - l1 - l2;
+      if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue;
+      const h = l1 * P[a + 1] + l2 * P[b + 1] + l3 * P[c + 1]; if (h > y) y = h;
+    }
+    return y;
+  };
+}
+
 // ---- the mesh. makeMesher(cell, D, B) -> { step(): does one slab, true when all is done; done(): { pos, nrm, idx } }
 // (D: the shape, a distance below 0 inside; B: its box { lo, hi }. The sleeper by default; other shapes pass their own.)
 export function makeMesher(cell = 0.04, D = dogD, B = DOG) {
