@@ -305,11 +305,13 @@ export function createWampo({ Q }, U, L, F, big, wd) {
   const fish = new THREE.Mesh(fishGeometry(11), worldMaterial({ vert: FISH_VERT, frag: FISH_FRAG, side: THREE.DoubleSide, uniforms: air }));
   const feathers = new THREE.Mesh(featherGeometry(56), worldMaterial({ vert: FEATHER_VERT, frag: FEATHER_FRAG, side: THREE.DoubleSide, uniforms: air }));
   for (const o of [fish, feathers]) { o.frustumCulled = false; o.visible = false; group.add(o); }
-  const falls = createFalls(air, wd.lat.riv, V, { dogO, dx, dz, m, c: wd.c, lake: V.lake }); group.add(falls.group);   // the waterfall (falls.js)
-  const mist = createMist(air, wd.lat.riv, { dogO, dx, dz, m, c: wd.c, lake: V.lake, foot: falls.foot }); group.add(mist);   // the spray of the rivers' cascades (mist.js)
+  const falls = createFalls(air, wd.lat.riv, V, { dogO, dx, dz, m, c: wd.c, lake: V.lake }); group.add(falls.group);   // the waterfalls (falls.js)
+  const mist = createMist(air, wd.lat.riv, { dogO, dx, dz, m, c: wd.c, lake: V.lake, feet: falls.feet }); group.add(mist);   // the spray of the rivers' cascades (mist.js)
   fish.name = 'wampo fish'; feathers.name = 'wampo feathers';
   const flyers = createFlyers(air); group.add(flyers); flyers.name = 'wampo flyers';
   const wideU = { uMound: { value: new THREE.Vector4(wd.r, V.Dm, V.Rm, V.lake) }, uBowl: { value: new THREE.Vector2(V.Dc, V.Rc) }, uMid: { value: new THREE.Vector2(mid[0] * S, mid[1] * S) }, uPondT: { value: null }, uPondB: { value: new THREE.Vector4() } };
+  // (the rivers, as the ground's picture has them: no tree stands in one)
+  { const uu = big.uniformsOf('wampo'), e = uu.uVolE.value, n = new V3().crossVectors(uu.uVolM.value, e); for (const k of ['uRiv', 'uRivN', 'uRivB', 'uRivW', 'uRivT']) wideU[k] = uu[k]; wideU.uRivM = { value: new THREE.Vector4(dx.dot(e), dz.dot(e), dx.dot(n), dz.dot(n)) }; }
   const wide = createFlyers(air, wideU); group.add(wide); wide.name = 'wampo trees and wide flyers';   // blossom trees, bushes and floating animals all over the world   // whales, rays, jellyfish, turtles, paper birds, puffers in the air (flyers.js)
   const dragon = createDragon(air); group.add(dragon.mesh);   // the sky dragon: rare (dragon.js)
   const giants = createGiants(U, F, wd, m, f0); group.add(giants.group);   // the other sleepers, round the world (sleepers.js)
