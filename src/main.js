@@ -738,7 +738,8 @@ async function boot() {
   // vehicle chip's left arrow on a phone). Already in the air: the landing only.
   function flyTip() {
     const t = touchUI(), up = P.mode === 'fly' || P.mode === 'jet' || P.mode === 'boat';
-    const off = up ? '' : P.mode === 'swim' ? (t ? 'Stick up at the surface to take off · ' : 'Up at the surface to take off · ') : t ? 'JUMP to take off · ' : 'Space to take off · ';
+    // (next to the dog on Lake Wampo the jump key pets it, so the words say to step away first)
+    const off = up ? '' : P.mode === 'swim' ? (t ? 'Stick up at the surface to take off · ' : 'Up at the surface to take off · ') : petNear() ? (t ? 'Step away from the dog, then JUMP to take off · ' : 'Step away from the dog, then Space to take off · ') : t ? 'JUMP to take off · ' : 'Space to take off · ';
     return off + (t ? 'To land: pull the stick back, down to the ground' : 'To land: key 1, back on foot');
   }
   function invTip() {
