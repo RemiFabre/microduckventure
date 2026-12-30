@@ -135,7 +135,7 @@ void main() {
 // ---------------------------------------------------------------- the biggest ones, for the journal and the album
 const big = (id, name, rarity, how, icon) => ({ id, name, rarity, how, world: 'fernwood', icon });
 const FERN_BIG = [
-  big('trex', 'T-rex', 'uncommon', 'Walks its round near the clearing of Fernwood. Come close: it bows its head to say hello', 'M20.500 4.500c-3-1.500-6.500-1-7.500 1.500-1 2-1 4-3 5.500-2 1.500-5 2-8 1.500 2.500 2 5 2.500 7 2.500V21h2.500M13 15l1 3-1 3h2.500M14.500 11.500c1-.5 1.500-1.500 1.500-3h5.500V6zM15.500 11l2 1M17 4.800v.01M16.500 8.500l1-1 1 1 1-1 1 1'),
+  big('trex', 'T-rex', 'uncommon', 'Walks its round near the clearing of Fernwood. Come close and it runs after you, all roar and no harm', 'M20.500 4.500c-3-1.500-6.500-1-7.500 1.500-1 2-1 4-3 5.500-2 1.500-5 2-8 1.500 2.500 2 5 2.500 7 2.500V21h2.500M13 15l1 3-1 3h2.500M14.500 11.500c1-.5 1.500-1.500 1.500-3h5.500V6zM15.500 11l2 1M17 4.800v.01M16.500 8.500l1-1 1 1 1-1 1 1'),
   big('greatneck', 'Great long-neck', 'uncommon', 'Seven of them walk round the meadow under the waterfall of Fernwood', 'M21 3.500c-1.500-1.500-4-1-4 1.500 0 4-1 6-4 6-4 0-6 1-7.500 4L2 17.500h3.500M5.500 16v5M8.500 17.500V21M13 17.500V21M16 16v5M6 16.500c3.500 1.500 7 1.500 10 0 2.500-2 3-5 2.800-9.500L22.500 6zM19.500 4.500v.01'),
   big('greatglider', 'Great glider', 'common', 'Circles in the sky of Fernwood, on wings of seven metres', 'M12 10 2 6c2 4 4 6 8 7l2 4 2-4c4-1 6-3 8-7zM12 10V7.500l3-2.500-4 .5L10 8M12 17v3'),
 ];
@@ -199,7 +199,7 @@ export function createFernwood({ U, F, L, worlds, wd, src, bodies, lite = false 
   }
 
   // ---- the places
-  const scene = createFernScene({ U, F, wd, src, bodies, lite }); group.add(scene.group);
+  const scene = createFernScene({ U, F, wd, src, bodies, lite }); group.add(scene.group); scene.trunks = near;
 
   // ---- the sky, the smoke
   const uAmount = { value: 0 }, sky = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), worldMaterial({ vert: SKY_VERT, frag: SKY_FRAG, uniforms: { ...U, uAmount }, transparent: true, depthWrite: false, side: THREE.DoubleSide,

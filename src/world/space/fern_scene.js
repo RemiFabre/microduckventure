@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { radiusAt } from './surface.js';
 import { damp, clamp } from '../../core/math.js';
+import { createChase } from './fern_chase.js';
 import { kitMaterial } from './fern_kit.js';
 import { longneckBody } from './longneck.js';
 import * as M from './fern_models.js';
@@ -141,23 +142,35 @@ export function createFernScene({ U, F, wd, src, bodies, lite = false }) {
     y.copy(up); z.copy(h).negate(); z.addScaledVector(y, -z.dot(y)).normalize(); x.crossVectors(y, z); Qu.setFromRotationMatrix(b3.makeBasis(x, y, z)); if (bank) Qu.multiply(q2.setFromAxisAngle(z.set(0, 0, 1), bank)); if (F.turned) Qu.premultiply(F.q); return Qu;
   }
 
-  // ---- the T-rex: round its loop at a walk; now and then it stops, lifts its head and calls. Near the duck it stops and bows its head to look
+  // ---- the T-rex: round its loop at a walk; now and then it stops, lifts its head and calls. It runs after the duck (fern_chase.js: what it has
+  // in mind); to someone on the long-neck's back, or as tall as itself, it bows its head
   const rexMat = kitMaterial(src.material), RW8 = rexMat.uniforms.uWh.value, rexMesh = new THREE.Mesh(M.rex(), rexMat); rexMesh.frustumCulled = false; rexMesh.name = 'T-rex'; group.add(rexMesh);
-  const rex = { u: new V3(), up: new V3(), pos: new V3(), a: 2.2, go: 0, ph: 0, call: 0, wait: 16, neck: 0, yaw: 0, jaw: 0, near: 1e9, calls: 0, steps: 0, tall: 7.4, visible: false };
-  const rexBody = [0, 1].map(() => { const b = { x: 0, y: -1e9, z: 0, r: 0 }; bodies.push(b); return b; });
-  function rexStep(dt, time, pU, show) {
-    const greet = rex.near < 24, want = greet || rex.call > 0 ? 0 : 2.3; rex.go = damp(rex.go, want, 2, dt); rex.a += rex.go * dt / REX.R; const p0 = rex.ph; rex.ph += rex.go * dt * 0.85;
-    if (rex.go > 0.6 && Math.floor(rex.ph / PI) !== Math.floor(p0 / PI)) rex.steps++;
-    rex.wait -= dt; if (rex.wait < 0 && !greet) { rex.wait = 26 + 20 * Math.random(); rex.call = 3.4; rex.calls++; } if (show && rex.call <= 0) { rex.call = 3.4; rex.calls++; }
+  const chase = createChase(), mind = chase.o, X = { duck: [0, 0], cam: [0, 0], near: 1e9, prey: false, still: false, trees: [] };
+  const rex = { u: new V3(), up: new V3(), pos: new V3(), mind, h: 0, lean: 0, run: 0, ph: 0, call: 0, wait: 16, neck: 0, yaw: 0, jaw: 0, near: 1e9, calls: 0, steps: 0, tall: 7.4, visible: false };
+  const rexBody = [0, 1].map(() => { const b = { x: 0, y: -1e9, z: 0, r: 0 }; bodies.push(b); return b; }), HIP = 4.1, HIPZ = 0.5, X1 = new V3(1, 0, 0);
+  const plane = (p, out) => { g.copy(p).sub(c).normalize(); const k = r / max(0.2, g.dot(site.n0)); out[0] = g.dot(site.w) * k; out[1] = g.dot(site.side) * k; return out; };
+  const roar = () => { rex.wait = 26 + 20 * Math.random(); rex.call = 3.4; rex.calls++; };
+  function rexStep(dt, time, pU, camU, show) {
+    plane(camU, X.cam); plane(pU, X.duck); X.near = rex.near; X.still = rex.call > 0; X.prey = api.prey && pU.distanceTo(c) - height(g) < 9;   // (g: the way to the duck, from plane; not one that flies high)
+    X.trees.length = 0; if (mind.mood === 2 || mind.mood === 4) for (const o of api.trunks) if (o.r > 0.8) X.trees.push([...plane(o.u, [0, 0]), o.r]);
+    const seen = mind.seen; chase.step(dt, X); if (mind.seen !== seen) roar();
+    const idle = mind.mood === 0, greet = idle && rex.near < 24 && !X.prey, after = mind.mood === 1 || mind.mood === 2, amp = min(1, mind.go / 2), p0 = rex.ph;
+    const fast = rex.run = damp(rex.run, st(4, 10, mind.go), 6, dt); rex.ph += mind.go * dt * (0.85 - 0.2 * fast);
+    if (mind.go > 0.6 && Math.floor(rex.ph / PI) !== Math.floor(p0 / PI)) rex.steps++;
+    rex.wait -= dt; if (rex.wait < 0 && idle && !greet) roar(); if (show && rex.call <= 0) { rex.call = 3.4; rex.calls++; }
     rex.call = max(0, rex.call - dt);
-    site.near(REX.d + REX.R * cos(rex.a), REX.s + REX.R * sin(rex.a), rex.up); rex.u.copy(rex.up).multiplyScalar(height(rex.up)).add(c);
-    w.copy(site.w).multiplyScalar(-sin(rex.a)).addScaledVector(site.side, cos(rex.a)); const Q = basis(rex.up, w);
+    site.near(mind.d, mind.s, rex.up); const h = height(rex.up); rex.h = abs(h - rex.h) < 40 ? damp(rex.h, h, 12, dt) : h; rex.u.copy(rex.up).multiplyScalar(rex.h + 0.3 * fast * abs(sin(rex.ph))).add(c);
+    w.copy(site.w).multiplyScalar(cos(mind.h)).addScaledVector(site.side, sin(mind.h)); const Q = basis(rex.up, w);
     F.toGame(rexMesh.position.copy(rex.u)); rexMesh.quaternion.copy(Q); rex.pos.copy(rexMesh.position); rex.near = rex.u.distanceTo(pU);
-    const cry = rex.call > 0 ? st(3.4, 2.7, rex.call) * st(0, 0.6, rex.call) : 0, amp = min(1, rex.go / 2);
-    x.crossVectors(w, rex.up); v.copy(pU).sub(rex.u); const side = greet ? clamp(atan2(-v.dot(x), v.dot(w)), -0.8, 0.8) : 0.22 * sin(time * 0.4);
-    rex.yaw = damp(rex.yaw, side, 1.6, dt); rex.neck = damp(rex.neck, greet ? -0.62 + 0.05 * sin(time * 2) : 0.42 * cry + 0.05 * sin(rex.ph * 2) * amp - 0.04, greet ? 1.3 : 3, dt); rex.jaw = damp(rex.jaw, cry > 0.3 ? 0.12 + 0.012 * sin(time * 31) : greet ? 0.03 : 0, 7, dt);
-    for (const i of [0, 1]) { const f = rex.ph + i * PI; RW8[i].set(0, 0.42 * amp * sin(f), 0.3 * amp * max(0, cos(f)), 0); }
-    RW8[2].set(0, 0.12 * sin(time * 1.7), 0, 0); RW8[4].set(rex.yaw, rex.neck, 0.05 * amp * sin(rex.ph * 2), 0); RW8[6].set(rex.yaw, rex.neck - rex.jaw, RW8[4].z, 0); RW8[5].set(0.13 * sin(rex.ph) * amp + 0.08 * sin(time * 0.6), 0.03 * sin(time * 0.8) - 0.1 * cry, 0, 0);
+    // it leans forward to run and to bite, about its hips; its legs stay under it
+    rex.lean = damp(rex.lean, -0.13 * fast, 4, dt); const lean = rex.lean - 0.33 * mind.lunge, sl = sin(lean), cl = cos(lean);
+    rexMesh.position.add(v.set(0, HIP - (HIP * cl - HIPZ * sl), HIPZ - (HIP * sl + HIPZ * cl)).applyQuaternion(Q)); rexMesh.quaternion.multiply(q2.setFromAxisAngle(X1, lean));
+    const cry = rex.call > 0 ? st(3.4, 2.7, rex.call) * st(0, 0.6, rex.call) : 0; basis(rex.up, w); x.crossVectors(w, rex.up); v.copy(pU).sub(rex.u);
+    const turn = atan2(-v.dot(x), v.dot(w)), side = greet ? clamp(turn, -0.8, 0.8) : after ? (abs(turn) < 2.4 ? clamp(turn, -0.95, 0.95) : 0) : 0.22 * sin(time * 0.4) + 0.34 * mind.sulk * sin(mind.t * 8);
+    rex.yaw = damp(rex.yaw, side, after ? 5 : mind.sulk > 0 ? 9 : 1.6, dt); rex.neck = damp(rex.neck, greet ? -0.62 + 0.05 * sin(time * 2) : 0.42 * cry + 0.05 * sin(rex.ph * 2) * amp - 0.04 - 0.3 * mind.sulk, greet ? 1.3 : 3, dt); rex.jaw = damp(rex.jaw, cry > 0.3 ? 0.12 + 0.012 * sin(time * 31) : greet ? 0.03 : 0.07 * fast, 7, dt);
+    const neck = rex.neck + 0.3 * mind.rear - 0.92 * mind.lunge, jaw = rex.jaw + 0.42 * mind.gape;
+    for (const i of [0, 1]) { const f = rex.ph + i * PI; RW8[i].set(0, (0.42 + 0.16 * fast) * amp * sin(f) - lean, (0.3 + 0.25 * fast) * amp * max(0, cos(f)), 0); }
+    RW8[2].set(0, (0.12 + 0.25 * fast) * sin(fast > 0.05 ? rex.ph * 2 : time * 1.7), 0, 0); RW8[4].set(rex.yaw, neck, 0.05 * amp * sin(rex.ph * 2), 0); RW8[6].set(rex.yaw, neck - jaw, RW8[4].z, 0); RW8[5].set(0.13 * sin(rex.ph) * amp + 0.08 * sin(time * 0.6), 0.03 * sin(time * 0.8) - 0.1 * cry, 0, 0);
   }
 
   // ---- the great herd: five giants and two young ones, all along one loop round the meadow under the waterfall
@@ -237,8 +250,8 @@ export function createFernScene({ U, F, wd, src, bodies, lite = false }) {
     glide(dt, time, pU, du); if (got.egg) follow(dt, time, du); else baby.fresh = true;
     if (on) {
       F.toGame(base.position.copy(AU)); if (F.turned) base.quaternion.copy(F.q); else base.quaternion.identity();
-      rexStep(dt, time, pU, api.show > 0 && api.show < 0.1); shade(rex.up, 3.4); herdStep(dt, time, pU); shine(time);
-      if (near) rexBody.forEach((b, i) => { v.set(i ? 1.1 : -1.1, 0.9, 0.4).applyQuaternion(rexMesh.quaternion).add(rexMesh.position); b.x = v.x; b.y = v.y; b.z = v.z; b.r = 1.0; });
+      rexStep(dt, time, pU, camU, api.show > 0 && api.show < 0.1); shade(rex.up, 3.4); herdStep(dt, time, pU); shine(time);
+      if (near && mind.solid) rexBody.forEach((b, i) => { v.set(i ? 1.1 : -1.1, 0.9, 0.4).applyQuaternion(rexMesh.quaternion).add(rexMesh.position); b.x = v.x; b.y = v.y; b.z = v.z; b.r = 1.0; });
       bub.forEach((o, i) => { const t = (time * 0.22 + o.t) % 1, k = o.s * st(0, 0.75, t) * (t > 0.94 ? 0 : 1); bubbles.setMatrixAt(i, m4.copy(o.M).scale(sc.set(max(k, 1e-3), max(k * 0.8, 1e-3), max(k, 1e-3)))); }); bubbles.instanceMatrix.needsUpdate = true;
     } else rex.near = herd.near = 1e9;
     // the wow moment: the flocks come low over the meadow
@@ -247,7 +260,8 @@ export function createFernScene({ U, F, wd, src, bodies, lite = false }) {
   }
   const highN = site.near(-110, 440), lowN = site.near(-122, 345);
   const place = (d, s) => spot(d, s).add(c);
-  const api = { group, update, solids, caps, rex, herd, sky, baby, got, finds, eggU, show: 0, place,
+  // prey: may the T-rex run after the duck now? trunks: the solid things near the duck (fernwood.js)
+  const api = { group, update, solids, caps, rex, herd, sky, baby, got, finds, eggU, show: 0, prey: false, trunks: [], place,
     seats: SEATS.map((o) => ({ id: o.id, u: place(o.d, o.s), to: place(o.to[0], o.to[1]) })) };
   return api;
 }

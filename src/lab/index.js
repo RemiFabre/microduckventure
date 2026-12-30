@@ -384,7 +384,7 @@ export function createLab(ctx) {
     { id: 'longneck', group: 'Fernwood', name: 'Ride the long-neck', note: 'On its back, in the clearing · Space or LOOK: it lifts its head', stay: true, go() { ctx.goto('longneck'); } },
     { id: 'fernvolcano', group: 'Fernwood', name: 'The rim of the smoking volcano', note: 'On foot, above its lake of lava', stay: true, go() { ctx.goto('fernvolcano'); } },
     { id: 'fernlookout', group: 'Fernwood', name: 'The lookout over the falls', note: 'Stand still on the flat stone: the view opens, and the great herd sings', stay: true, go() { ctx.goto('fernlookout'); } },
-    { id: 'ferntrex', group: 'Fernwood', name: 'Meet the T-rex', note: 'In the middle of its round · come close and it bows its head', stay: true, go() { ctx.goto('ferntrex'); } },
+    { id: 'ferntrex', group: 'Fernwood', name: 'Meet the T-rex', note: 'In the middle of its round · come close and it runs after you', stay: true, go() { ctx.goto('ferntrex'); } },
     { id: 'fernherd', group: 'Fernwood', name: 'Among the great herd', note: 'Seven great long-necks walk round this meadow', stay: true, go() { ctx.goto('fernherd'); } },
     { id: 'fernfalls', group: 'Fernwood', name: 'The singing falls', note: 'Something is hidden behind the water', stay: true, go() { ctx.goto('fernfalls'); } },
     { id: 'ferngrove', group: 'Fernwood', name: 'The mushroom grove', note: 'Jump on a small cap, then on taller and taller ones', stay: true, go() { ctx.goto('ferngrove'); } },
