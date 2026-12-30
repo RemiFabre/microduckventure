@@ -465,7 +465,8 @@ async function boot() {
   $('shot').onclick = () => { $('shot').blur(); takeCard(); };
   addEventListener('keydown', (e) => { if (e.code === 'KeyC' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) takeCard(); });
   const showTricks = () => { const n = `${tricks.count} of ${tricks.total}`; $('tricksBtn').textContent = 'Tricks · ' + n; $('tricksBtn').style.display = save.got.palms || tricks.count ? '' : 'none'; $('tricksN').textContent = n; $('tricksList').innerHTML = tricks.html(); };
-  const tricks = createTricks({ P, save, store, on: { change: () => showTricks(), first(t, n, total) { tel.ev('trick', t.id); toastLater('New trick: ' + t.name, n + ' of ' + total + ' · it is in your journal', 3000); } } });
+  let mach1Card = -1e9;   // (when the Mach 1 trick's card was shown: the speed milestone's own card then stays quiet)
+  const tricks = createTricks({ P, save, store, on: { change: () => showTricks(), first(t, n, total) { tel.ev('trick', t.id); if (t.id === 'mach1') mach1Card = performance.now(); toastLater('New trick: ' + t.name, (t.id === 'mach1' ? 'The speed of sound, 343 m/s · ' : '') + n + ' of ' + total + ' · it is in your journal', 3000); } } });
   if (params.get('tricks') === 'all') for (const t of tricks.list) tricks.hit(t.id, true); // (tests: every badge, without its words)
   showTricks();
   $('tricksBtn').onclick = () => { $('tricks').classList.add('on'); $('tricks').scrollTop = 0; }; $('tricksClose').onclick = () => $('tricks').classList.remove('on');
@@ -604,7 +605,9 @@ async function boot() {
         mile.t = 0; mile.dir.copy(P.vel).normalize(); boom.position.copy(P.pos); boom.quaternion.setFromUnitVectors(Z1, mile.dir); boom.visible = true;
         audio.boostKick(); flash.v = max(flash.v, 0.22); P.cam.shake = max(P.cam.shake || 0, 0.7); buzz(30);
       }
-      if (n <= (m.air ? 2 : 1)) toast(m.name, m.sub, 2600);   // (the words: Mach 1 the first two times, the others once a visit; they came at every climb)
+      // (the words: Mach 1 the first two times, the others once a visit; they came at every climb. The first time Mach 1 is
+      // also a new trick: its card says the speed of sound, so one card, not two in a row)
+      if (n <= (m.air ? 2 : 1) && !(m.air && performance.now() - mach1Card < 3000)) toast(m.name, m.sub, 2600);
     }
     if (boom.visible) { // it stays where the barrier was crossed and opens as the duck leaves it behind
       mile.t += dt; const k = mile.t / 0.7, s = (3 + 26 * (1 - (1 - k) * (1 - k))) * P.size;
