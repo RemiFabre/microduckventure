@@ -97,7 +97,8 @@ export function volcanoR(x, y, z, V) {
 // how far from the world's centre the ground is, along the unit direction (x, y, z): r, less in a hollow, more
 // on a volcano
 export function radiusAt(x, y, z, r, Lt) {
-  const b = radiusBase(x, y, z, r, Lt);
+  let b = radiusBase(x, y, z, r, Lt);
+  if (Lt.land) { const h = Lt.land(x, y, z); if (h > 0 && r + h > b) b = r + h; }   // (hills of its own: Fernwood's, fern_places.js)
   if (Lt.volc) { const v = volcanoR(x, y, z, Lt.volc); if (v > b) return v; }
   return b;
 }
@@ -134,6 +135,17 @@ export function createGround(wd, F, V3) {
         TO[0] = c.y - sq; TO[1] = ex / sq; TO[2] = ez / sq;
         break;
       }
+    }
+    const land = wd.lat.land;
+    if (land) {
+      // hills given by their height along each direction from the world's middle: the height over (x, z), and its slopes
+      const up = (ax, az) => {
+        let h = 0;
+        for (let k = 0; k < 2; k++) { const R = r + h, y = Math.sqrt(Math.max(R * R - ax * ax - az * az, 1)); F.dirToUniverse(v.set(ax, y, az)).multiplyScalar(1 / R); h = Math.max(0, land(v.x, v.y, v.z)); if (!k && !h) return 0; }
+        return h;
+      };
+      const at = (h, ax, az) => cg.y + Math.sqrt(Math.max((r + h) * (r + h) - ax * ax - az * az, 1)), h = up(dx, dz), y = h > 0 ? at(h, dx, dz) : -1e30;
+      if (y > TO[0]) { TO[0] = y; TO[1] = (at(up(dx + 0.4, dz), dx + 0.4, dz) - y) / 0.4; TO[2] = (at(up(dx, dz + 0.4), dx, dz + 0.4) - y) / 0.4; }
     }
     const V = wd.lat.volc;
     if (V) {

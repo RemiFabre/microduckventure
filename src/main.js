@@ -539,6 +539,7 @@ async function boot() {
     star() { return overWorld(space.goalWorld || 'moon', () => overSpot(space.goal, space.goalWorld || 'moon', space.bramble ? 14 : 110)) ? (space.bramble ? 'The Amount gem' : 'The star') : ''; },
     nest() { return goNest(); },
     fernwood() { return fern.visit('start'); }, longneck() { return fern.visit('ride'); }, fernvolcano() { return fern.visit('rim'); },
+    ...Object.fromEntries(['falls', 'lookout', 'grove', 'canyon', 'tar', 'bones', 'greattree', 'trex', 'herd'].map((k) => ['fern' + k, () => fern.visit(k)])),
     // (placed again a few frames later: the lake's own frame settles round the duck as it arrives, its water's level the game's y = 0)
     wampo() { wampoTest = true; space.wampo.open = true; const put = () => overSpot(space.spots.wampo, 'wampo', 40);
       return overWorld('wampo', () => { put(); goWait = { n: 0, f: () => { put(); goWait = { n: 0, f: () => (put(), true) }; return true; } }; }) ? 'Lake Wampo' : ''; },

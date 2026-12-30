@@ -16,6 +16,10 @@ import { createPlume } from './plume.js';
 import { createLongneck } from './longneck.js';
 import { FERN_CAST, FERN_MODELS, HERDS, LONGNECK } from './fern_fauna.js';
 import { kit, kitMaterial } from './fern_kit.js';
+import { createFernScene } from './fern_scene.js';
+import { FERN_CAST2, FERN_MODELS2, HERDS2 } from './fern_fauna2.js';
+import { giantTree, clump, CLUMP, bones, pond } from './fern_models.js';
+import { clear, waterAt, tarAt } from './fern_places.js';
 
 const V3 = THREE.Vector3, TAU = Math.PI * 2;
 const ROOT = [0.05, 0.16, 0.03], TIP = [0.24, 0.52, 0.09], ROOT2 = [0.04, 0.20, 0.09], TIP2 = [0.16, 0.50, 0.20], NEW = [0.46, 0.66, 0.14];
@@ -90,14 +94,19 @@ const low = (d, s) => glade(d, s, 0) || round(d, s, 0, 0, 7) || path(d, s, 2.2) 
 const view = (d, s) => round(d, s, 0, 0, 24) || (d > 0 && d < 900 && Math.abs(s) < 15 + 0.34 * d) || glade(d, s, 3);   // (open towards the volcano: its whole cone shows between the trees)
 const stone = (d, s) => glade(d, s, 2) || round(d, s, 0, 0, 12) || path(d, s, 5) || round(d, s, HOME[0], HOME[1], 12);
 const KINDS = [
-  { id: 'fern', geo: fern, cell: 4.4, fill: 0.72, near: 66, s: [0.8, 1.3], keep: low, clump: 1 },
-  { id: 'fiddle', geo: fiddle, cell: 7, fill: 0.7, near: 74, s: [0.75, 1.25], keep: low, clump: 1 },
+  { id: 'fern', geo: fern, cell: 4.4, fill: 0.72, near: 66, s: [0.8, 1.3], keep: low, clump: 1, size: 0 },
+  { id: 'fiddle', geo: fiddle, cell: 7, fill: 0.7, near: 74, s: [0.75, 1.25], keep: low, clump: 1, size: 0 },
   { id: 'treefern', geo: treeFern, cell: 17, fill: 0.6, near: 170, s: [0.7, 1.35], keep: (d, s) => round(d, s, 0, 0, 16) || path(d, s, 8) || (d > 0 && d < 400 && Math.abs(s) < 4 + 0.24 * d) || glade(d, s, 3) || round(d, s, HOME[0], HOME[1], 13), solid: 0.45, high: 0.6 },
   { id: 'oldtree', geo: oldTree, cell: 33, fill: 0.75, near: 390, s: [0.7, 1.3], keep: view, solid: 0.95, high: 0.6 },
-  { id: 'horsetail', geo: horsetail, cell: 12, fill: 0.5, near: 70, s: [0.7, 1.2], keep: low, clump: 1 },
-  { id: 'cycad', geo: cycad, cell: 15, fill: 0.6, near: 85, s: [0.8, 1.4], keep: stone, solid: 0.5, high: 0.5 },
-  { id: 'rock', geo: rock, cell: 17, fill: 0.6, near: 125, s: [0.45, 2.1], keep: stone, solid: 0.95, high: 0.2 },
-  { id: 'nest', geo: nest, cell: 52, fill: 0.7, near: 65, s: [0.9, 1.3], keep: (d, s) => round(d, s, 0, 0, 15) || path(d, s, 4) || glade(d, s, 2) || round(d, s, HOME[0], HOME[1], 12) },
+  { id: 'horsetail', geo: horsetail, cell: 12, fill: 0.5, near: 70, s: [0.7, 1.2], keep: low, clump: 1, size: 0 },
+  { id: 'cycad', geo: cycad, cell: 15, fill: 0.6, near: 85, s: [0.8, 1.4], size: 1, keep: stone, solid: 0.5, high: 0.5 },
+  { id: 'rock', geo: rock, cell: 17, fill: 0.6, near: 125, s: [0.45, 2.1], size: 1, keep: stone, solid: 0.95, high: 0.2 },
+  { id: 'nest', geo: nest, cell: 52, fill: 0.7, near: 65, s: [0.9, 1.3], size: 1, keep: (d, s) => round(d, s, 0, 0, 15) || path(d, s, 4) || glade(d, s, 2) || round(d, s, HOME[0], HOME[1], 12) },
+  // all over the world: giant trees that stand over everything, rings of bouncy mushrooms, old bones, ponds
+  { id: 'giant', geo: giantTree, cell: 135, fill: 0.62, near: 640, s: [0.62, 1.05], keep: (d, s) => view(d, s) || round(d, s, 0, 0, 70), solid: 3.9, high: 1.5 },
+  { id: 'clump', geo: clump, cell: 74, fill: 0.5, near: 150, s: [0.8, 1.5], size: 1, keep: (d, s) => stone(d, s) || round(d, s, 0, 0, 40), bouncy: 1 },
+  { id: 'bones', geo: bones, cell: 270, fill: 0.55, near: 210, s: [0.55, 0.95], keep: (d, s) => view(d, s) || round(d, s, 0, 0, 180) },
+  { id: 'pond', geo: pond, cell: 96, fill: 0.5, near: 160, s: [0.8, 1.7], size: 2, flat: 9, keep: (d, s) => view(d, s) || round(d, s, 0, 0, 50) },
 ];
 
 // ---------------------------------------------------------------- the sky: pale at the horizon, soft clouds, the sun's haze; gone at night and from high up
@@ -123,6 +132,14 @@ void main() {
   fragColor = vec4(c * (a * (.35 + .65 * day)), a);
 }`;
 
+// ---------------------------------------------------------------- the biggest ones, for the journal and the album
+const big = (id, name, rarity, how, icon) => ({ id, name, rarity, how, world: 'fernwood', icon });
+const FERN_BIG = [
+  big('trex', 'T-rex', 'uncommon', 'Walks its round near the clearing of Fernwood. Come close: it bows its head to say hello', 'M20.500 4.500c-3-1.500-6.500-1-7.500 1.500-1 2-1 4-3 5.500-2 1.500-5 2-8 1.500 2.500 2 5 2.500 7 2.500V21h2.500M13 15l1 3-1 3h2.500M14.500 11.500c1-.5 1.500-1.500 1.500-3h5.500V6zM15.500 11l2 1M17 4.800v.01M16.500 8.500l1-1 1 1 1-1 1 1'),
+  big('greatneck', 'Great long-neck', 'uncommon', 'Seven of them walk round the meadow under the waterfall of Fernwood', 'M21 3.500c-1.500-1.500-4-1-4 1.500 0 4-1 6-4 6-4 0-6 1-7.500 4L2 17.500h3.500M5.500 16v5M8.500 17.500V21M13 17.500V21M16 16v5M6 16.500c3.500 1.500 7 1.500 10 0 2.500-2 3-5 2.800-9.500L22.500 6zM19.500 4.500v.01'),
+  big('greatglider', 'Great glider', 'common', 'Circles in the sky of Fernwood, on wings of seven metres', 'M12 10 2 6c2 4 4 6 8 7l2 4 2-4c4-1 6-3 8-7zM12 10V7.500l3-2.500-4 .5L10 8M12 17v3'),
+];
+
 // ---------------------------------------------------------------- the module
 // veh: the vehicles (vehicles.js; src: one of their meshes, for its material); bodies: the solid spheres of space
 export function createFernwood({ U, F, L, worlds, wd, src, bodies, lite = false }) {
@@ -131,7 +148,7 @@ export function createFernwood({ U, F, L, worlds, wd, src, bodies, lite = false 
   const kinds = KINDS.map((K, i) => {
     const near = K.near * (lite ? 0.75 : 1), max = Math.ceil(1.35 * Math.PI * near * near * K.fill / (K.cell * K.cell)) + 12;
     const mesh = new THREE.InstancedMesh(K.geo(), material, max); mesh.count = 0; mesh.frustumCulled = false; mesh.name = 'fernwood ' + K.id; plants.add(mesh);
-    return { ...K, near, max, mesh, salt: 101 + 17 * i, step: Math.min(Math.max(near * 0.045, 2.5), 16), at: new V3(1e9, 0, 0), anchor: new V3(), solids: [], h: 0 };
+    return { ...K, near, max, mesh, salt: 101 + 17 * i, step: Math.min(Math.max(near * 0.045, 2.5), 16), at: new V3(1e9, 0, 0), anchor: new V3(), solids: [], caps: [], h: 0 };
   });
   const NB = 32, pool = Array.from({ length: NB }, () => { const b = { x: 0, y: -1e9, z: 0, r: 0 }; bodies.push(b); return b; });
   group.add(plants);
@@ -141,7 +158,7 @@ export function createFernwood({ U, F, L, worlds, wd, src, bodies, lite = false 
   const D = [0, 0, 0], Q = [0, 0, 0], h01 = (a, b, s) => hashu(a, b, s) / 4294967296;
   function fill(K, h) {
     const s = K.cell, reach = Math.sqrt(Math.max(0, K.near * K.near - h * h)), im = K.mesh; let k = 0;
-    K.solids.length = 0; K.at.copy(du); K.h = h; K.anchor.copy(du).multiplyScalar(r); D[0] = du.x; D[1] = du.y; D[2] = du.z;
+    K.solids.length = K.caps.length = 0; K.at.copy(du); K.h = h; K.anchor.copy(du).multiplyScalar(r); D[0] = du.x; D[1] = du.y; D[2] = du.z;
     if (reach > 1) for (let f = 0; f < 6; f++) {
       const m = f >> 1, sg = f & 1 ? -1 : 1, a = (m + 1) % 3, b = (m + 2) % 3, dm = D[m] * sg; if (dm < 0.35) continue;
       const u0 = D[a] / dm * r / s, v0 = D[b] / dm * r / s, half = Math.ceil(reach / s / (dm * dm)) + 1;
@@ -153,18 +170,23 @@ export function createFernwood({ U, F, L, worlds, wd, src, bodies, lite = false 
         // (the cells get smaller towards a face's corners: fewer of them are filled there; some kinds grow in thickets)
         let p = K.fill * l * l * l; if (K.clump) p *= 1 + 0.75 * Math.sin(n.x * r / 17 + 2 * Math.sin(n.y * r / 41)) * Math.sin(n.z * r / 19 + 2 * Math.sin(n.x * r / 37));
         if (h01(A, j, K.salt + 2) > p) continue;
-        if (n.dot(site.n0) > 0.99 && K.keep(n.dot(site.w) * r, n.dot(site.side) * r)) continue;
+        const c0 = n.dot(site.n0); if (c0 > 0.99) { const d0 = n.dot(site.w) * r / c0, s0 = n.dot(site.side) * r / c0; if (K.keep(d0, s0) || clear(d0, s0, K.size === undefined ? 2 : K.size)) continue; }
         const R = radiusAt(n.x, n.y, n.z, r, lat); if (R > r + 75) continue;   // (the volcano is bare)
+        if (K.flat && !level(R, K.flat)) continue;
         const z = h01(A, j, K.salt + 3), d = Math.sqrt(d2 + h * h), e = Math.min(1, Math.max(0, (K.near - d) / (0.16 * K.near))), size = (K.s[0] + (K.s[1] - K.s[0]) * z * (K.id === 'rock' ? z : 1)) * e;
         if (size < 0.03 || k >= K.max) continue;
         q.setFromUnitVectors(UP, n).multiply(qy.setFromAxisAngle(UP, TAU * h01(A, j, K.salt + 4)));
         im.setMatrixAt(k++, m4.compose(v.copy(n).multiplyScalar(R - 0.05).sub(K.anchor), q, sc.set(size, size, size)));
-        if (K.solid && d < 34) K.solids.push({ u: n.clone().multiplyScalar(R + K.high * size).add(c), r: K.solid * size, d });
+        if (K.bouncy && d < 40) { v.setFromMatrixPosition(m4).add(K.anchor); for (const [cx, cz, ch] of CLUMP) K.caps.push({ u: new V3(cx, ch, cz).applyMatrix4(m4).add(K.anchor).add(c), R: 0.62 * ch * size, h: ch * size }); }
+        if (K.solid && d < 34 + K.solid) K.solids.push({ u: n.clone().multiplyScalar(R + K.high * size).add(c), r: K.solid * size, d });
       }
     }
     im.count = k; im.instanceMatrix.needsUpdate = true;
   }
-  let turn = 0; const near = [];
+  // is the ground as high m metres off, four ways round n?
+  const n4 = new V3(), ax = new V3(), bx = new V3();
+  function level(R, m) { ax.crossVectors(n, Math.abs(n.y) < 0.9 ? UP : n4.set(1, 0, 0)).normalize(); bx.crossVectors(n, ax); for (let k = 0; k < 4; k++) { n4.copy(n).addScaledVector(k & 1 ? ax : bx, (k & 2 ? m : -m) / r).normalize(); if (Math.abs(radiusAt(n4.x, n4.y, n4.z, r, lat) - R) > 0.06) return false; } return true; }
+  let turn = 0; const near = [], caps = [];
   function grow(pU) {
     du.copy(pU).sub(c); const l = du.length(); du.multiplyScalar(1 / l); const h = Math.max(0, l - radiusAt(du.x, du.y, du.z, r, lat)); let left = 2, fresh = false;
     for (let i = 0; i < kinds.length; i++) {
@@ -173,8 +195,11 @@ export function createFernwood({ U, F, L, worlds, wd, src, bodies, lite = false 
       fill(K, h); fresh = true;
     }
     turn++;
-    if (fresh) { near.length = 0; for (const K of kinds) near.push(...K.solids); near.sort((a, b) => a.d - b.d); near.length = Math.min(near.length, NB); }
+    if (fresh) { near.length = 0; caps.length = 0; for (const K of kinds) { near.push(...K.solids); caps.push(...K.caps); } for (const o of scene.solids) { o.d = o.u.distanceTo(pU); if (o.d < 40) near.push(o); } for (const o of scene.caps) if (o.u.distanceTo(pU) < 60) caps.push(o); near.sort((a, b) => a.d - b.d); near.length = Math.min(near.length, NB); }
   }
+
+  // ---- the places
+  const scene = createFernScene({ U, F, wd, src, bodies, lite }); group.add(scene.group);
 
   // ---- the sky, the smoke
   const uAmount = { value: 0 }, sky = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), worldMaterial({ vert: SKY_VERT, frag: SKY_FRAG, uniforms: { ...U, uAmount }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -189,9 +214,12 @@ export function createFernwood({ U, F, L, worlds, wd, src, bodies, lite = false 
   const home = site.near(HOME[0], HOME[1]), long = createLongneck({ F, wd, src, bodies, home, heading: site.side.clone().multiplyScalar(-1).addScaledVector(site.w, -0.25) });
   group.add(long.group);
   const ground = (dir) => dir.clone().multiplyScalar(radiusAt(dir.x, dir.y, dir.z, r, lat)).add(c);
-  const startU = ground(site.n0), fauna = createFauna(U, F, worlds, L, { cast: FERN_CAST, models: FERN_MODELS, cell: 100, keep: [{ u: startU, r: 12 }, { u: ground(home), r: 14 }],
+  const startU = ground(site.n0), fauna = createFauna(U, F, worlds, L, { cast: FERN_CAST, models: FERN_MODELS, cell: 100, avoid: (dir) => avoid(dir), keep: [{ u: startU, r: 12 }, { u: ground(home), r: 14 }],
     herds: HERDS.map(([id, count, d, s]) => ({ id, count, n0: site.near(d, s) })) });
   group.add(fauna.group);
+  const where = (dir, f) => { const c0 = dir.dot(site.n0); return c0 > 0.985 && f(dir.dot(site.w) * r / c0, dir.dot(site.side) * r / c0); }, avoid = (dir) => where(dir, (d, s) => waterAt(d, s) < 1.5 || tarAt(d, s) < 2);
+  const fauna2 = createFauna(U, F, worlds, L, { cast: FERN_CAST2, models: FERN_MODELS2, cell: 104, salt: 60, avoid, keep: [{ u: startU, r: 12 }, { u: ground(home), r: 14 }], herds: HERDS2.map(([id, count, d, s]) => ({ id, count, n0: site.near(d, s) })) });
+  group.add(fauna2.group);
 
   // the rim of the crater, on the side of the clearing: the edge itself, with the lake below
   const rim = (() => { let best = 0, bR = 0; for (let d = 0; d < 400; d += 0.5) { n.copy(site.m).multiplyScalar(Math.cos(d / r)).addScaledVector(v.copy(site.n0).addScaledVector(site.m, -site.n0.dot(site.m)).normalize(), Math.sin(d / r)); const R = radiusAt(n.x, n.y, n.z, r, lat); if (R > bR) { bR = R; best = d; } } return best; })();
@@ -207,11 +235,21 @@ export function createFernwood({ U, F, L, worlds, wd, src, bodies, lite = false 
     const x = 0.25 * (p0.x + p1.x) + 0.5, y0 = 0.5 - 0.5 * p0.y, y1 = 0.5 - 0.5 * p1.y;
     return x < 0.05 || x > 0.95 || y0 + y1 < 0 || y0 + y1 > 2 ? null : { x, y: (y0 + y1) / 2, h: Math.abs(y0 - y1) };
   }
+  // the big ones of the scene in the picture: the T-rex, the nearest of the great herd, the nearest glider
+  const a0 = new V3(), a1 = new V3(), BIG = FERN_BIG.map((entry, i) => ({ entry, o: [scene.rex, scene.herd, scene.sky][i], reach: [120, 260, 170][i] }));
+  function bigIn(camera) {
+    const out = []; for (const b of BIG) {
+      if (!b.o.visible || b.o.near > b.reach) continue; a0.copy(b.o.pos).project(camera); a1.copy(b.o.pos); a1.y += b.o.tall; a1.project(camera); if (a0.z > 1 || a1.z > 1 || a0.z < -1) continue;
+      const px = 0.25 * (a0.x + a1.x) + 0.5, y0 = 0.5 - 0.5 * a0.y, y1 = 0.5 - 0.5 * a1.y; if (px > 0.05 && px < 0.95 && y0 + y1 > 0 && y0 + y1 < 2) out.push({ c: b.entry, x: px, y: (y0 + y1) / 2, h: Math.abs(y0 - y1) });
+    } return out;
+  }
+  let bigSeen = [];
   // once a frame, after the game has moved; nw, nd: the world nearest the camera, how far its ground is
   function update(dt, camera, camU, pU, P, cur, nw, nd, time) {
     const here = !!cur && cur.id === wd.id, close = here && nw === wd && nd < 1500;
     plants.visible = close || warm;
     if (close) grow(pU);
+    scene.update(dt, time, close, pU, camU); bigSeen = close ? bigIn(camera) : [];
     if (plants.visible) for (const K of kinds) { K.mesh.visible = K.mesh.count > 0; if (!K.mesh.visible) continue; F.toGame(K.mesh.position.copy(K.anchor).add(c)); if (F.turned) K.mesh.quaternion.copy(F.q); else K.mesh.quaternion.identity(); }
     for (let i = 0; i < NB; i++) { const b = pool[i], s = close ? near[i] : null; if (s) { F.toGame(g.copy(s.u)); b.x = g.x; b.y = g.y; b.z = g.z; b.r = s.r; } else { b.y = -1e9; b.r = 0; } }
     const t = Math.min(1, Math.max(0, (6000 - nd) / 4500)); uAmount.value = nw === wd ? t * t * (3 - 2 * t) : 0; sky.visible = uAmount.value > 0.004 || warm;
@@ -219,16 +257,18 @@ export function createFernwood({ U, F, L, worlds, wd, src, bodies, lite = false 
     long.update(dt, camera, here, time, P.pos);
     if (here && long.group.visible) { up.set(0, 2.4, 0).applyQuaternion(long.group.quaternion).add(long.car.pos); const s = U.uCars.value[3]; if (!s.w) s.set(up.x, up.y, up.z, 1.9); }   // its shadow
     fauna.update(dt, camera, camU, pU, P, nw === wd ? wd : null, nd, time);
+    fauna2.update(dt, camera, camU, pU, P, nw === wd ? wd : null, nd, time);
     inFrame = here && long.car.near < 60 ? framed(camera) : null;
-    if (warm) { warm = false; fauna.warm(); }
+    if (warm) { warm = false; fauna.warm(); fauna2.warm(); }
   }
   const up = new V3();
   // the creatures of all the worlds, for the game's list and album: the other worlds' (a), then Fernwood's
   function join(a) {
-    const b = fauna.api, entry = LONGNECK, list = [...a.list, ...b.list, entry], none = [];
-    return { list, get near() { const l = inFrame && !long.car.ridden ? [entry.id] : none; return b.near.length || l.length ? [...a.near, ...b.near, ...l] : a.near; },
-      inView(camera, W, H) { const o = [...a.inView(camera, W, H), ...b.inView(camera, W, H)], e = framed(camera); if (e && e.h > 0.06 && long.car.near < 200) o.push({ c: entry, px: e.x * W, py: e.y * H, ph: e.h * H }); return o; },
-      nearest: (id, u, t) => a.nearest(id, u, t) || b.nearest(id, u, t), get live() { return a.live + b.live; }, get tris() { return a.tris + b.tris; }, get pool() { return [...a.pool, ...b.pool]; } };
+    const b = fauna.api, b2 = fauna2.api, entry = LONGNECK, list = [...a.list, ...b.list, entry, ...b2.list, ...FERN_BIG], none = [];
+    return { list, get near() { const l = inFrame && !long.car.ridden ? [entry.id] : none; return b.near.length || b2.near.length || l.length || bigSeen.length ? [...a.near, ...b.near, ...b2.near, ...l, ...bigSeen.map((o) => o.c.id)] : a.near; },
+      inView(camera, W, H) { const o = [...a.inView(camera, W, H), ...b.inView(camera, W, H), ...b2.inView(camera, W, H)], e = framed(camera); if (e && e.h > 0.06 && long.car.near < 200) o.push({ c: entry, px: e.x * W, py: e.y * H, ph: e.h * H });
+        for (const g of bigIn(camera)) if (g.h > 0.03) o.push({ c: g.c, px: g.x * W, py: g.y * H, ph: g.h * H }); return o; },
+      nearest: (id, u, t) => a.nearest(id, u, t) || b.nearest(id, u, t) || b2.nearest(id, u, t), get live() { return a.live + b.live + b2.live; }, get tris() { return a.tris + b.tris + b2.tris; }, get pool() { return [...a.pool, ...b.pool, ...b2.pool]; } };
   }
-  return { group, update, join, long, spots, site, world: wd, kinds, warped: long.warped };
+  return { group, update, join, scene, caps, long, spots, site, world: wd, kinds, warped: long.warped };
 }

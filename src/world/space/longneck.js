@@ -11,6 +11,7 @@ import { damp, clamp } from '../../core/math.js';
 const V3 = THREE.Vector3;
 const SKIN = [0.27, 0.38, 0.64], DEEP = [0.16, 0.23, 0.47], CREAM = [0.86, 0.78, 0.6], TOE = [0.8, 0.74, 0.62], DARK = [0.02, 0.02, 0.03], WHITE = [0.95, 0.95, 0.95], MOSS = [0.24, 0.48, 0.1], BLUSH = [0.86, 0.5, 0.5];
 const LEGS = [[-0.85, -1.45, 0], [0.85, -1.45, Math.PI], [-0.85, 1.5, Math.PI * 1.5], [0.85, 1.5, Math.PI * 0.5]];   // x, z, and when each one steps (four beats)
+export { body as longneckBody };   // (the great herd wears it too, larger: fern_scene.js)
 function body() {
   const B = kit(), coat = (n, p) => (n.y < -0.35 ? CREAM : Math.sin(p.x * 3.1 + 1) * Math.sin(p.z * 2.7) * Math.sin(p.y * 2.3 + 0.6) > 0.3 ? DEEP : SKIN);
   B.egg(0, 3.6, 0, 1.28, 1.25, 2.6, coat, 1, 22, 14);

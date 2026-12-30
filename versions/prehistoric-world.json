@@ -1,15 +1,17 @@
 {
   "name": "Prehistoric world",
-  "line": "Ferns taller than the duck, ten strange creatures, and a long-neck to ride.",
-  "text": "Fernwood is a new world: a hazy green forest of giant ferns, mossy rocks and nests of eggs, with a volcano smoking on the horizon. Ten kinds of creatures wander there, some as big as a boulder, some tiny, three of them rare. A gentle long-neck browses near the clearing: hop on its back and see over the ferns.",
-  "try": "A new game starts in the clearing. Walk to the long-neck and press Space (or JUMP) to hop on; arrows steer, Space (or LOOK) lifts its head, key 1 steps down. In a game you already have: the Lab, Fernwood.",
+  "line": "Walk with a T-rex and giant long-necks among falls, canyons and giant trees.",
+  "text": "Fernwood is a whole prehistoric world to explore. A friendly T-rex walks near the clearing and bows its head to say hello. Seven great long-necks circle the meadow under a waterfall, gliders sail overhead, and giant beetles and dragonflies live in the ferns. Find a red canyon, tar pools, old bones, a quiet lake, bouncy giant mushrooms, five golden fossils and one rare egg. Four calm spots open a wide view for your photos. The gentle long-neck to ride and the smoking volcano are still there.",
+  "try": "A new game starts in the clearing. Space (or JUMP) beside the long-neck to ride it. The T-rex is straight ahead, the waterfall far to the right. Stand still on the flat stone above the falls and wait. In a game you already have: the Lab, Fernwood, has a shortcut to every place.",
   "changes": [
-    "A new world, Fernwood, where a new game starts",
-    "Giant ferns, tree ferns, old trees, mossy rocks, nests of eggs, a hazy sky",
-    "A smoking volcano to climb, with a lake of lava in it",
-    "Ten new kinds of creatures and the long-neck, for the journal and the album",
-    "One long-neck to ride, slowly, with a view over the ferns",
-    "Three shortcuts in the Lab: the clearing, the ride, the volcano"
+    "A friendly T-rex, a herd of seven great long-necks, and great gliders in the sky",
+    "Ten more creatures: giant beetles, dragonflies, a mossy giant, babies near their nests",
+    "A waterfall, a river and lake, a red canyon, tar pools, old bones and a great tree",
+    "Giant trees, hills, ponds and bouncy mushrooms all over the world",
+    "Five golden fossils to find, and a rare egg that hatches a friend who follows you",
+    "Four calm spots with a wide view, one with a surprise",
+    "The long-neck to ride, the volcano and the first ten creatures are still here",
+    "Up to date with the latest official game"
   ],
   "author": "RemiFabre",
   "base": "main"

@@ -267,6 +267,7 @@ void main() {
 // worlds: the worlds to land on ({ id, c, r, lat }); L: the layout (the Ring Moon's ring); opt.vehicles: the toys
 // parked on the worlds ({ uPos, wd, rail }); opt.keep: [{ u, r }] places of the universe to stay clear of;
 // opt.cast, opt.models, opt.cell: another cast than the one above, with several kinds on a world (Fernwood's);
+// opt.salt: another draw of who lives where; opt.avoid(n): true where nobody may stand (Fernwood's water);
 // opt.herds: [{ id, n0, count }] groups that are always there (n0: which way from their world's middle)
 export function createFauna(U, F, worlds, L, opt = {}) {
   const CAST = opt.cast || FAUNA, SHAPES = opt.models || MODELS, CELL = opt.cell || CUBE;
@@ -312,7 +313,7 @@ export function createFauna(U, F, worlds, L, opt = {}) {
     return out;
   }
   function fits(wd, n, pr) {
-    if (pr.slope > 0.5) return false;
+    if (pr.slope > 0.5 || (opt.avoid && opt.avoid(n))) return false;
     const V = wd.lat.volc, sc = byWorld[wd.id] && byWorld[wd.id][0];
     if (sc && sc.shore) {
       // a kind of the lake's shore: only on its beach
@@ -334,7 +335,7 @@ export function createFauna(U, F, worlds, L, opt = {}) {
   // ---- the groups near the duck
   const groups = new Map(), pl = new V3(), pUd = new V3();
   let curW = null, s0 = 1e9, s1 = 1e9, s2 = 1e9, stamp = 0;
-  const salt = (wd) => worlds.indexOf(wd) + 1;
+  const salt = (wd) => worlds.indexOf(wd) + 1 + (opt.salt || 0);
   // what lives in the cube (i, j, k) of world wd: a group, or null
   function cube(wd, cs, i, j, k) {
     const x = (i + 0.5) * CELL, y = (j + 0.5) * CELL, z = (k + 0.5) * CELL, d = hypot(x, y, z);
