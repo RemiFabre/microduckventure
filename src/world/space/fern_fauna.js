@@ -12,7 +12,7 @@ export const FERN_CAST = [
     { slots: 5, share: 0.18, n: [3, 5], size: 1, r: 0.35, far: 130, go: 1.7, run: 7, step: 5.5, leg: 0.65, shy: 5, turn: 1, tall: 0.85, seen: 28 },
     'M3 13c4 0 5-2 8-2 2 0 3-1 3.500-4 .3-2 2-2.500 3.500-2 1.500.4 2.500 1.500 3 2.500l-3.500.5c0 4-1.500 7-5 7.500M10.500 15.500 9.500 20h2M13.500 15 14.500 20h2M18 6.500v.01'),
   kind('hootcrest', 'Hootcrest', 'common', 'A duck-billed grazer. It takes the duck for family',
-    { slots: 4, share: 0.14, n: [2, 4], size: 1.6, r: 1.3, far: 170, go: 1, run: 2.8, step: 1.9, leg: 0.42, tall: 2.1, seen: 45 },
+    { slots: 5, share: 0.14, n: [2, 4], size: 1.6, r: 1.3, far: 170, go: 1, run: 2.8, step: 1.9, leg: 0.42, tall: 2.1, seen: 45 },
     'M2.500 15c4-.5 5-4 9-4 2.500 0 3.500-1.500 4-4L12 4c3-.8 6 0 6.500 2.500L22 8c-1 1.500-2.500 1.500-4 1.200-.5 4-2 6.300-4.500 6.800M9 15.500V20.500M14 15.500v5M17.500 7v.01'),
   kind('bramblehorn', 'Bramblehorn', 'uncommon', 'Three blunt horns and a frill like a flower. Mostly it naps on its feet',
     { slots: 2, share: 0.1, n: [1, 2], size: 1.9, r: 1.9, far: 180, go: 0.7, run: 1.8, step: 1.7, leg: 0.35, turn: 0.45, tall: 1.7, seen: 50 },
@@ -27,7 +27,7 @@ export const FERN_CAST = [
     { slots: 4, share: 0.12, n: [1, 3], size: 1.2, r: 0.4, far: 130, go: 3.4, run: 6, step: 11, leg: 0.75, shy: 3, turn: 0.4, tall: 0.5, seen: 28, fly: 2.6, roam: 16 },
     'M12 5v15M10.500 4a1.500 1.500 0 1 0 3 0a1.500 1.500 0 1 0-3 0M12 8C8 4.500 3.500 5 2.500 7s4 3.500 9.500 2.500M12 8c4-3.500 8.500-3 9.500-1s-4 3.500-9.500 2.500M12 11c-4 0-7 1.500-7 3.500s4 1 7-2M12 11c4 0 7 1.500 7 3.500s-4 1-7-2'),
   kind('kitelizard', 'Kite lizard', 'uncommon', 'Glides in slow rings over the treetops. Look up',
-    { slots: 3, share: 0.09, n: [1, 3], size: 2.2, r: 0.8, far: 260, go: 6, run: 8, step: 0.9, leg: 0.8, turn: 0.4, tall: 0.9, seen: 75, fly: 19, roam: 45 },
+    { slots: 2, share: 0.09, n: [1, 2], size: 2.2, r: 0.8, far: 260, go: 6, run: 8, step: 0.9, leg: 0.8, turn: 0.4, tall: 0.9, seen: 75, fly: 19, roam: 45 },
     'M12 10 2 6.500C5 7 7 11 9 14.500L12 13l3 1.500C17 11 19 7 22 6.500zM12 10V7l3.500-3.500L13 5l-3-1.500L12 7M12 13v5'),
   kind('goldcrown', 'Goldcrown', 'rare', 'Its round golden brow catches the sun. There are very few',
     { slots: 1, share: 0.035, n: [1, 1], size: 1.5, r: 0.8, far: 170, go: 1.2, run: 5, step: 2.8, leg: 0.5, shy: 6, turn: 0.9, tall: 1.5, seen: 40 },
@@ -38,6 +38,12 @@ export const FERN_CAST = [
   kind('firstfluff', 'First fluff', 'rare', 'The very first ball of fur, no bigger than a fern bud',
     { slots: 2, share: 0.04, n: [1, 2], size: 0.9, r: 0.3, far: 130, go: 1.4, run: 6, step: 7, leg: 0.6, hop: 0.16, shy: 5, turn: 0.9, tall: 0.5, seen: 24 },
     'M5 15a7 5.500 0 1 0 14 0a7 5.500 0 1 0-14 0M7 10.500a2 2 0 1 1 3-1.500M17 10.500a2 2 0 1 0-3-1.500M9.500 14v.01M14.500 14v.01M12 16.500v.01M12 16.500 6.500 18M12 16.500l5.500 1.500'),
+];
+// who is always at home near the clearing, so that a visit meets somebody at once: id, how many, where (metres from the
+// start towards the volcano, and to the right of it), the radius of their glade among the ferns (0: they fly)
+export const HERDS = [
+  ['thimbletail', 4, 17, -5, 5], ['hootcrest', 3, 36, -9, 8], ['bramblehorn', 1, 53, 7, 6], ['ferndart', 2, 22, -11, 0],
+  ['sailplate', 1, 8, -50, 7], ['knobtail', 1, 78, -7, 6], ['kitelizard', 1, 100, -22, 0], ['hootcrest', 1, -14, -112, 8], ['bramblehorn', 1, 135, 12, 7], ['knobtail', 1, -4, 48, 6],
 ];
 // the long-neck is there from the start, always near the clearing: it has its own file, and a card in the list like the others
 export const LONGNECK = { id: 'longneck', name: 'Long-neck', rarity: 'uncommon', how: 'Browses near the clearing of Fernwood. Walk up to it and hop on', world: FERN,

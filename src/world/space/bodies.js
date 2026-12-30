@@ -106,6 +106,7 @@ uniform vec3 uLampDir;
 // level above the ground, w = the bowl ball's radius (its axis and a direction across it: rivers.js); the two balls' centres
 // from the world's centre, each as a multiple of 64 m and the rest
 uniform vec4 uVol;
+uniform float uCone;     // 0: the mound is a ball; else a cone: 1 + (its sides' run / their rise) squared, and its tip in place of the ball's centre
 uniform vec3 uMndH, uMndL, uCrtH, uCrtL;
 void main() {
   vec3 rd = normalize(vRay), oc = -uBody.xyz;
@@ -122,9 +123,19 @@ void main() {
   float tv = -1., lava = 0.; vec3 nv = vec3(0.); bool bowl = false;
   if (uVol.y > 0. && !inside) {
     vec3 dm = (uPh - uMndH) + (uPl - uMndL);
-    float bm = dot(dm, rdu), hm = bm * bm - dot(dm, dm) + uVol.y * uVol.y;
-    if (hm > 0.) {
-      float sq = sqrt(hm), ta = max(-bm - sq, 0.), tb = -bm + sq;
+    float bm = dot(dm, rdu), hm = bm * bm - dot(dm, dm) + uVol.y * uVol.y, ta = 0., tb = -1., am = 0., ar = 0.;
+    if (uCone > 0.) {
+      // C (q . m)^2 = q . q, q = dm + rdu t: in through one side and out through the other, or, on a steep way, down into it for good (up: out of it for good)
+      am = dot(dm, uVolM); ar = dot(rdu, uVolM);
+      float A = uCone * ar * ar - 1., B = uCone * am * ar - bm, C = uCone * am * am - dot(dm, dm), h = B * B - A * C;
+      if (h > 0.) {
+        float w = B < 0. ? sqrt(h) - B : -sqrt(h) - B, r1 = w / (abs(A) < 1e-7 ? 1e-7 : A), r2 = C / (abs(w) < 1e-7 ? 1e-7 : w), lo = min(r1, r2), hi = max(r1, r2);
+        if (A < 0.) { ta = max(lo, 0.); tb = hi; } else if (ar < 0.) { ta = max(hi, 0.); tb = 1e20; } else { ta = 0.; tb = lo; }
+        // only the part that stands on the ground, not the cone above the tip or under the world
+        float s = am + ar * ta; if (s > .01 || s < -1.1 * uVol.x / sqrt(uCone - 1.)) tb = -1.;
+      }
+    } else if (hm > 0.) { float sq = sqrt(hm); ta = max(-bm - sq, 0.); tb = -bm + sq; }
+    {
       if (tb > 0.) {
         vec3 dk2 = (uPh - uCrtH) + (uPl - uCrtL);
         float bc = dot(dk2, rdu), hc = bc * bc - dot(dk2, dk2) + uVol.w * uVol.w, ca = 1e30, cb = -1e30;
@@ -136,7 +147,7 @@ void main() {
             float a2 = uAlt - uVol.z, c2 = a2 * (2. * (r + uVol.z) + a2);
             if (a2 > 0. && b < 0. && b * b > c2) { float tl = c2 / (-b + sqrt(b * b - c2)); if (tl < tv && tl > ca) { tv = tl; lava = 1.; } }
           }
-        } else { tv = ta; nv = (dm + rdu * ta) / uVol.y; }
+        } else { tv = ta; nv = uCone > 0. ? normalize(dm + rdu * ta - uVolM * (uCone * (am + ar * ta))) : (dm + rdu * ta) / uVol.y; }
       }
     }
   }
@@ -308,8 +319,8 @@ void main() {
             }
           } else if (lava > .5) {
             vec2 fl = p2 * (1. / 520.) + vec2(uTime * .0035, 0.);
-            float cr1 = texture(uMap, fl).b * .65 + texture(uMap, p2 * (1. / 110.) + .3).g * .35;
-            float isle = ss(46., 24., ra);                                        // a dry island in the middle
+            float cr1 = texture(uMap, fl).b * .65 + texture(uMap, p2 * (1. / 110.) + .3).g * .35 - .12 * uMeadow.w;
+            float isle = ss(46., 24., ra) * (1. - uMeadow.w);                                        // a dry island in the middle
             float crust = max(ss(.33, .47, cr1), isle);
             float hot = .55 + .6 * texture(uMap, p2 * (1. / 37.) + vec2(0., uTime * .01)).a;
             float fp = max(t * pix, .02) * 1.5 / max(dot(n, -rdu), .12), kp = 1. - ss(1.2, 4., fp);
@@ -588,7 +599,7 @@ export function createBodies({ Q }, U, L) {
       m.set(V.mx, V.my, V.mz); e.crossVectors(m, new THREE.Vector3(0.3, 0.2, 0.93)).normalize(); u.set(V.foot, V.Rm, V.lake - r, V.Rc);
       [V.Dm, V.Dc].forEach((D, i) => { const c = m.clone().multiplyScalar(D), h = hl[i][0].set(Math.round(c.x / 64) * 64, Math.round(c.y / 64) * 64, Math.round(c.z / 64) * 64); hl[i][1].copy(c).sub(h); });
     }
-    return { uVol: { value: u }, uVolM: { value: m }, uVolE: { value: e }, uMndH: { value: hl[0][0] }, uMndL: { value: hl[0][1] }, uCrtH: { value: hl[1][0] }, uCrtL: { value: hl[1][1] },
+    return { uVol: { value: u }, uCone: { value: V && V.C ? V.C : 0 }, uVolM: { value: m }, uVolE: { value: e }, uMndH: { value: hl[0][0] }, uMndL: { value: hl[0][1] }, uCrtH: { value: hl[1][0] }, uCrtL: { value: hl[1][1] },
       uRiv: { value: riv ? (riv.u = new THREE.Vector4(0, riv.th0, riv.lakeR, riv.rim)) : new THREE.Vector4() } };
   };
   const world = (wd) => {

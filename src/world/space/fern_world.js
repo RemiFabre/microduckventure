@@ -25,9 +25,10 @@ export function fernWorld(at, S) {
     if (free) lat = L;
   }
   if (!lat) lat = lattice(r, { seed: 21, dens1: 0, dens2: 0 });
-  // the volcano: 1.5 km from the clearing, 420 m high; a bowl in its top with a lake of lava
+  // the volcano: 1.5 km from the clearing, a cone 560 m high (its tip, cut off, would be at 696); a bowl in its top, 160 m
+  // from the middle to the rim, with a lake of lava 110 m wide each way, 60 m under the rim
   const VD = 1500 / r, m = n0.clone().multiplyScalar(Math.cos(VD)).addScaledVector(w, Math.sin(VD)).normalize();
-  lat.volc = volcano(r, m, { h: 420, foot: 1000, bowl: 330, bottom: 260, lake: 20 });
+  lat.volc = volcano(r, m, { cone: true, h: 696, foot: 930, bowl: 202.5, bottom: 467.5, lake: 32.5 });
   return { id: FERN, name: 'Fernwood', c, r, g: 0.5, lat, site: { n0, w, side, m, near },
     // (meadow's third number: a bare volcano, dark rock towards the top, no streams of lava down its sides)
     look: { tint: [0.17, 0.30, 0.09, 0.8], tint2: [1.75, 1.2, 0.75], glow: [1, 0.3, 0.05, 0], air: [0.62, 0.72, 0.5, 0.5], bands: [0, 0, 0, 0], floor: [0.8, 0.95, 0.7],

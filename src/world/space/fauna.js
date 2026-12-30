@@ -224,7 +224,8 @@ void main() {
 // ---------------------------------------------------------------- the module
 // worlds: the worlds to land on ({ id, c, r, lat }); L: the layout (the Ring Moon's ring); opt.vehicles: the toys
 // parked on the worlds ({ uPos, wd, rail }); opt.keep: [{ u, r }] places of the universe to stay clear of;
-// opt.cast, opt.models, opt.cell: another cast than the one above, with several kinds on a world (Fernwood's)
+// opt.cast, opt.models, opt.cell: another cast than the one above, with several kinds on a world (Fernwood's);
+// opt.herds: [{ id, n0, count }] groups that are always there (n0: which way from their world's middle)
 export function createFauna(U, F, worlds, L, opt = {}) {
   const CAST = opt.cast || FAUNA, SHAPES = opt.models || MODELS, CELL = opt.cell || CUBE;
   const V3 = THREE.Vector3, vehicles = opt.vehicles || [], keep = opt.keep || [];
@@ -298,10 +299,13 @@ export function createFauna(U, F, worlds, L, opt = {}) {
     n0.addScaledVector(t1, (h01(i, j, k, s + 31) - 0.5) * 0.6 * CELL / wd.r).addScaledVector(t2, (h01(i, j, k, s + 37) - 0.5) * 0.6 * CELL / wd.r).normalize();
     return { n0, c, count: c.n[0] + floor(h01(i, j, k, s + 11) * (c.n[1] - c.n[0] + 0.999)), seed: h01(i, j, k, s + 23), live: 0, stamp: 0, i, j, k };
   }
+  // (first in the list: they have their slots before the groups met by chance)
+  const herds = (opt.herds || []).map((h, i) => ({ c: CAST.find((e) => e.id === h.id), n0: h.n0, count: h.count, seed: (0.37 + 0.618 * i) % 1, live: 0, stamp: 0, i, j: 7, k: 3 }));
   function scan(wd, cs) {
     const ci = floor(pl.x / CELL), cj = floor(pl.y / CELL), ck = floor(pl.z / CELL);
     if (ci === s0 && cj === s1 && ck === s2) return;
     s0 = ci; s1 = cj; s2 = ck; stamp++;
+    herds.forEach((e, i) => { if (e.c.world !== wd.id) return; e.stamp = stamp; if (!groups.has('herd' + i)) groups.set('herd' + i, e); });
     if (cs[0].single) {
       let e = groups.get('one');
       if (!e) { e = { c: cs[0], n0: new V3(0.36, 0.48, 0.8).normalize(), count: 1, seed: 0.37, live: 0, stamp: 0, i: 0, j: 0, k: 0 }; groups.set('one', e); }

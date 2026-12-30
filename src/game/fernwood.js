@@ -13,7 +13,7 @@ const FERN = 'fernwood', LOOK = 2.8;   // LOOK: how long the long-neck looks up 
 export function createFernGame(ctx) {
   const { P, player, space, save, store, audio, buzz, toast, touch } = ctx, W = space.fernwood;
   const v = new THREE.Vector3(), w = new THREE.Vector3(), up = new THREE.Vector3();
-  let said = false, riding = false, k = 0, high = 0, wasHere = false, first = false;
+  let said = false, riding = false, k = 0, high = 0, edge = 0, wasHere = false, first = false;
   if (!W) return { frame() {}, look() {}, begin() {}, visit: () => '' };
   const long = W.long, car = long.car, here = () => !!space.world && space.world.id === FERN;
 
@@ -72,6 +72,14 @@ export function createFernGame(ctx) {
   // on its back the view is from behind and above the rider, over the ferns; higher while the long-neck looks up
   function look(dt) {
     const on = P.veh === car, A = P.cam.aim; k = clamp(k + (on ? 1.6 : -2.4) * dt, 0, 1); high = damp(high, on && car.look > 0.3 ? 1 : 0, 2.5, dt);
+    // on foot at the crater's edge, facing the lake: the view from above the duck, down over the edge
+    let e = 0;
+    if (P.mode === 'walk' && P.size < 1.5 && here()) {
+      const d = space.toLocal(v.copy(W.spots.rim)).distanceTo(P.pos);
+      if (d < 30) { space.toLocal(w.copy(W.spots.lake)).sub(P.pos); w.y = 0; w.normalize(); e = clamp((30 - d) / 15, 0, 1) * clamp((w.x * Math.sin(P.cam.yaw) - w.z * Math.cos(P.cam.yaw) - 0.2) / 0.5, 0, 1); }
+    }
+    edge = damp(edge, e, 3, dt);
+    if (k <= 0 && edge > 0.01 && !(A.k > 0)) { A.k = edge; A.yaw = P.cam.yaw; A.pitch = -0.27; A.up = 3.4; A.dist = 5; return; }
     if (k <= 0 || A.k > 0) return;
     A.k = k * k * (3 - 2 * k); A.yaw = P.cam.yaw; A.pitch = -0.13 - 0.05 * high; A.up = 6.3 + 3.4 * high; A.dist = 11 + 2 * high;
   }

@@ -14,7 +14,7 @@ import { radiusAt, lakeRadius, hashu } from './surface.js';
 import { createFauna } from './fauna.js';
 import { createPlume } from './plume.js';
 import { createLongneck } from './longneck.js';
-import { FERN_CAST, FERN_MODELS, LONGNECK } from './fern_fauna.js';
+import { FERN_CAST, FERN_MODELS, HERDS, LONGNECK } from './fern_fauna.js';
 import { kit, kitMaterial } from './fern_kit.js';
 
 const V3 = THREE.Vector3, TAU = Math.PI * 2;
@@ -85,18 +85,19 @@ function nest() {
 const HOME = [25, 9.5];   // where the long-neck stands (d, s)
 const round = (d, s, a, b, q) => (d - a) * (d - a) + (s - b) * (s - b) < q * q;
 const path = (d, s, w) => d > -4 && d < 70 && Math.abs(s) < w;
-const low = (d, s) => round(d, s, 0, 0, 7) || path(d, s, 2.2) || round(d, s, HOME[0], HOME[1] - 1, 8.5);
-const view = (d, s) => round(d, s, 0, 0, 24) || (d > 0 && d < 900 && Math.abs(s) < 15 + 0.15 * d);
-const stone = (d, s) => round(d, s, 0, 0, 12) || path(d, s, 5) || round(d, s, HOME[0], HOME[1], 12);
+const glade = (d, s, more) => HERDS.some((h) => h[4] && round(d, s, h[2], h[3], h[4] + more));   // where the creatures near the clearing graze
+const low = (d, s) => glade(d, s, 0) || round(d, s, 0, 0, 7) || path(d, s, 2.2) || round(d, s, HOME[0], HOME[1] - 1, 8.5);
+const view = (d, s) => round(d, s, 0, 0, 24) || (d > 0 && d < 900 && Math.abs(s) < 15 + 0.34 * d) || glade(d, s, 3);   // (open towards the volcano: its whole cone shows between the trees)
+const stone = (d, s) => glade(d, s, 2) || round(d, s, 0, 0, 12) || path(d, s, 5) || round(d, s, HOME[0], HOME[1], 12);
 const KINDS = [
   { id: 'fern', geo: fern, cell: 4.4, fill: 0.72, near: 66, s: [0.8, 1.3], keep: low, clump: 1 },
   { id: 'fiddle', geo: fiddle, cell: 7, fill: 0.7, near: 74, s: [0.75, 1.25], keep: low, clump: 1 },
-  { id: 'treefern', geo: treeFern, cell: 17, fill: 0.6, near: 170, s: [0.7, 1.35], keep: (d, s) => round(d, s, 0, 0, 16) || path(d, s, 8) || round(d, s, HOME[0], HOME[1], 13), solid: 0.45, high: 0.6 },
+  { id: 'treefern', geo: treeFern, cell: 17, fill: 0.6, near: 170, s: [0.7, 1.35], keep: (d, s) => round(d, s, 0, 0, 16) || path(d, s, 8) || (d > 0 && d < 400 && Math.abs(s) < 4 + 0.24 * d) || glade(d, s, 3) || round(d, s, HOME[0], HOME[1], 13), solid: 0.45, high: 0.6 },
   { id: 'oldtree', geo: oldTree, cell: 33, fill: 0.75, near: 390, s: [0.7, 1.3], keep: view, solid: 0.95, high: 0.6 },
   { id: 'horsetail', geo: horsetail, cell: 12, fill: 0.5, near: 70, s: [0.7, 1.2], keep: low, clump: 1 },
   { id: 'cycad', geo: cycad, cell: 15, fill: 0.6, near: 85, s: [0.8, 1.4], keep: stone, solid: 0.5, high: 0.5 },
   { id: 'rock', geo: rock, cell: 17, fill: 0.6, near: 125, s: [0.45, 2.1], keep: stone, solid: 0.95, high: 0.2 },
-  { id: 'nest', geo: nest, cell: 52, fill: 0.7, near: 65, s: [0.9, 1.3], keep: (d, s) => round(d, s, 0, 0, 15) || path(d, s, 4) || round(d, s, HOME[0], HOME[1], 12) },
+  { id: 'nest', geo: nest, cell: 52, fill: 0.7, near: 65, s: [0.9, 1.3], keep: (d, s) => round(d, s, 0, 0, 15) || path(d, s, 4) || glade(d, s, 2) || round(d, s, HOME[0], HOME[1], 12) },
 ];
 
 // ---------------------------------------------------------------- the sky: pale at the horizon, soft clouds, the sun's haze; gone at night and from high up
@@ -118,7 +119,7 @@ void main() {
   float n = texture(uMap, q.yz).b * w.x + texture(uMap, q.zx + .3).b * w.y + texture(uMap, q.xy + .6).b * w.z;
   float m = texture(uMap, q.yz * 3.1).a * w.x + texture(uMap, q.zx * 3.1).a * w.y + texture(uMap, q.xy * 3.1).a * w.z;
   c = mix(c, mix(vec3(2.35, 2.25, 1.95), vec3(2.5, 1.3, .8), low), .75 * ss(.42, .72, n + .3 * (m - .5)) * ss(.0, .3, y));
-  float a = uAmount * day * mix(.985, .9, sat(y));
+  float a = uAmount * day;
   fragColor = vec4(c * (a * (.35 + .65 * day)), a);
 }`;
 
@@ -178,21 +179,23 @@ export function createFernwood({ U, F, L, worlds, wd, src, bodies, lite = false 
   // ---- the sky, the smoke
   const uAmount = { value: 0 }, sky = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), worldMaterial({ vert: SKY_VERT, frag: SKY_FRAG, uniforms: { ...U, uAmount }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation }));
-  sky.name = 'fernwood sky'; sky.frustumCulled = false; sky.renderOrder = 3; sky.visible = false; group.add(sky);
+  // (drawn after the comets, glow.js, 6: by day their bright heads and tails looked like more suns. Before the smoke, 7)
+  sky.name = 'fernwood sky'; sky.frustumCulled = false; sky.renderOrder = 6.5; sky.visible = false; group.add(sky);
   const lakeU = site.m.clone().multiplyScalar(V.lake + 1.5).add(c), lakeR = lakeRadius(V);
-  const plume = createPlume(U, F, { footU: lakeU, axisU: site.m.clone(), height: 1500, r0: 0.75 * lakeR, r1: 420, lakeR, embers: lite ? 120 : 260, fade: [330, 800] });
+  const plume = createPlume(U, F, { footU: lakeU, axisU: site.m.clone(), height: 1500, r0: 0.5 * lakeR, r1: 380, lakeR, embers: lite ? 120 : 260, fade: [60, 140] });
   group.add(plume.mesh, plume.embers);
 
   // ---- the long-neck and the creatures
   const home = site.near(HOME[0], HOME[1]), long = createLongneck({ F, wd, src, bodies, home, heading: site.side.clone().multiplyScalar(-1).addScaledVector(site.w, -0.25) });
   group.add(long.group);
   const ground = (dir) => dir.clone().multiplyScalar(radiusAt(dir.x, dir.y, dir.z, r, lat)).add(c);
-  const startU = ground(site.n0), fauna = createFauna(U, F, worlds, L, { cast: FERN_CAST, models: FERN_MODELS, cell: 100, keep: [{ u: startU, r: 12 }, { u: ground(home), r: 14 }] });
+  const startU = ground(site.n0), fauna = createFauna(U, F, worlds, L, { cast: FERN_CAST, models: FERN_MODELS, cell: 100, keep: [{ u: startU, r: 12 }, { u: ground(home), r: 14 }],
+    herds: HERDS.map(([id, count, d, s]) => ({ id, count, n0: site.near(d, s) })) });
   group.add(fauna.group);
 
-  // the rim of the crater, on the side of the clearing
-  const rim = (() => { let best = 0, bR = 0; for (let d = 0; d < 900; d += 4) { n.copy(site.m).multiplyScalar(Math.cos(d / r)).addScaledVector(v.copy(site.n0).addScaledVector(site.m, -site.n0.dot(site.m)).normalize(), Math.sin(d / r)); const R = radiusAt(n.x, n.y, n.z, r, lat); if (R > bR) { bR = R; best = d; } } return best; })();
-  const rimDir = site.m.clone().multiplyScalar(Math.cos((rim + 5) / r)).addScaledVector(v.copy(site.n0).addScaledVector(site.m, -site.n0.dot(site.m)).normalize(), Math.sin((rim + 5) / r)).normalize();
+  // the rim of the crater, on the side of the clearing: the edge itself, with the lake below
+  const rim = (() => { let best = 0, bR = 0; for (let d = 0; d < 400; d += 0.5) { n.copy(site.m).multiplyScalar(Math.cos(d / r)).addScaledVector(v.copy(site.n0).addScaledVector(site.m, -site.n0.dot(site.m)).normalize(), Math.sin(d / r)); const R = radiusAt(n.x, n.y, n.z, r, lat); if (R > bR) { bR = R; best = d; } } return best; })();
+  const rimDir = site.m.clone().multiplyScalar(Math.cos((rim + 0.5) / r)).addScaledVector(v.copy(site.n0).addScaledVector(site.m, -site.n0.dot(site.m)).normalize(), Math.sin((rim + 0.5) / r)).normalize();
   const spots = { start: startU, view: ground(site.near(300, 0)), rim: ground(rimDir), lake: lakeU, home };
 
   const g = new V3(), p0 = new V3(), p1 = new V3(); let warm = true, inFrame = null;
