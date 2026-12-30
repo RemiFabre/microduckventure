@@ -76,7 +76,7 @@ export function createSpace(ctx) {
     return wd;
   });
   let cur = null, frameDt = 0, gearK = 0, earthAlt = 1e9;
-  const flowG = new THREE.Vector3(), homeG = new THREE.Vector3();   // the current that carries the duck (the game's axes, m/s); the game's home
+  const flowG = new THREE.Vector3(), homeG = new THREE.Vector3(), carry = new THREE.Vector3();   // the current that carries the duck (the game's axes, m/s); the game's home; a river's current alone (for the speed shown)
 
   // ---- places worth an arrow: home, then every world and the giant, found or not (the game draws the arrows
   // and saves which are found)
@@ -257,6 +257,7 @@ export function createSpace(ctx) {
     beyond,   // { on, id, name, dist (metres to its ground), pos (the game's coordinates, live) }: see outThere above
     labs: { holeEnd: false, comets: false },
     guideTo: undefined, guide: guide.state,
+    carry,   // a river's current carrying the duck now (the game's axes, m/s; zero out of the rivers): the speed shown counts it
     gravity: 1,   // how strongly a moon or a planet draws a flying duck that is near it (0: not at all)
     setFound(ids) { for (const p of places) if (ids && ids.includes(p.id)) p.found = true; },
     // the game wrapped the duck round its periodic Earth: everything here moves with it
@@ -357,7 +358,7 @@ export function createSpace(ctx) {
     // on a world the room to move is the height above its ground: a volcano rises 1.8 km over the ball, a hollow
     // goes below it
     if (cur) api.clearance = Math.max(0, P.pos.y - cur.ground(P.pos.x, P.pos.z));
-    flowG.set(0, 0, 0);
+    flowG.set(0, 0, 0); carry.set(0, 0, 0);
     if (api.gravity > 0 && dtT > 0 && !hole.busy && (P.mode === 'jet' || P.mode === 'fly') && !P.hover && !P.grounded) {
       const R = Math.min(best.r, 120000), alt = cur === best ? Math.max(0, P.pos.y - best.ground(P.pos.x, P.pos.z)) : bd;
       if (alt < R && alt > 0.5) {
@@ -369,7 +370,7 @@ export function createSpace(ctx) {
     if (warp) { hole.travel(P, pU, dtT, warp, api, homeG); flowG.add(hole.flow); }
     // Lake Wampo's rivers carry whoever is in them, on foot, swimming or in the boat, towards the lake (rivers.js)
     if (cur && cur.flow && dtT > 0 && !hole.busy && (P.mode === 'walk' || P.mode === 'swim' || P.mode === 'boat')
-      && P.pos.y - Math.max(cur.ground(P.pos.x, P.pos.z), cur.sea ? 0 : -1e9) < 2.5 && cur.flow(P.pos.x, P.pos.z, v) > 0) { P.pos.addScaledVector(v, dtT); flowG.add(v); }
+      && P.pos.y - Math.max(cur.ground(P.pos.x, P.pos.z), cur.sea ? 0 : -1e9) < 2.5 && cur.flow(P.pos.x, P.pos.z, v) > 0) { P.pos.addScaledVector(v, dtT); flowG.add(v); carry.copy(v); }
     handOver();
     if (api.scene) { beyondT = 0; beyond.on = false; haveU = false; } else outThere(pU, P, dtT);
     // found: the duck has come within a radius of its ground (a small world: within 3 km)
