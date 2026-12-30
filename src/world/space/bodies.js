@@ -98,7 +98,7 @@ uniform vec4 uGlow;     // rgb, strength: cracks and the floor of hollows shine 
 uniform vec4 uAir;      // rgb, strength: a thin shell of air
 uniform vec4 uLook;     // x = stripes along the latitudes, y = how many, z = gloss, w = painted craters
 uniform vec4 uFloor;    // rgb = what the floor of a hollow does to the ground's colour
-uniform vec4 uMeadow;   // x = flowers in the grass, y = 1: the lake is a pond of water, z = the pond's radius (m)
+uniform vec4 uMeadow;   // x = flowers in the grass, y = 1: the lake is a pond of water, z = the pond's radius (m), w = 1: a bare dark volcano, no streams of lava
 uniform vec4 uCars[4];  // vehicles standing on the ground (vehicles.js): centre in the game's coordinates, radius of the shadow
 uniform vec4 uLamp;     // the nearest vehicle's headlamps: where, how strong
 uniform vec3 uLampDir;
@@ -284,6 +284,8 @@ void main() {
         float th = atan(p2.y, p2.x);
         vec4 s1 = texture(uMap, vec2(th / TAU * 16., ra * .00011));
         float afar = ss(1500., 30000., t), line = ss(.05, 0., abs(s1.g - .5)) * ss(.2, .55, s1.a) * ss(60., 400., ra);
+        line *= 1. - uMeadow.w;
+        if (uMeadow.w > .5 && onV) alb = mix(alb, vec3(.105, .08, .072) * tex, ss(40., 190., length(uPh + (uPl + rdu * t)) - r + 90. * (dt.b - .5)));
         vec4 rv = vec4(1e9, 0., 1., 0.);
         if (uRiv.x > .5) { rv = riverAt(th, ra, 160. + 3. * t * pix / max(dot(nrm, -rdu), .12)); line *= ss(30., 160., rv.x); }   // a river (below) stands alone: no thin stream beside it
         em += uGlow.rgb * (2.4 * line * ss(3.2 * uVol.x, .8 * uVol.x, ra) * (onV ? 1.5 : 1.) * (1. + 2. * afar)
@@ -597,7 +599,7 @@ export function createBodies({ Q }, U, L) {
       uShineK: { value: RE / (RE + Math.max(wd.c.y, 0)) },
       uTint: { value: v4(k.tint, 0) }, uTint2: { value: v4((k.tint2 || [0, 0, 0]).slice(0, 3).concat(k.snow || 0), 0) }, uCap: { value: v4(k.cap || [0, 0, 0, 2], 2) }, uGlow: { value: v4(k.glow, 0) },
       uAir: { value: v4(k.air, 0) }, uLook: { value: v4(k.bands || [0, 0, 0, 1], 1) }, uFloor: { value: v4(k.floor || [0.75, 0.75, 0.75], 0) },
-      uMeadow: { value: new THREE.Vector4(k.meadow ? k.meadow[0] : 0, k.meadow ? k.meadow[1] : 0, Lt.volc ? lakeRadius(Lt.volc) : 1, 0) },
+      uMeadow: { value: new THREE.Vector4(k.meadow ? k.meadow[0] : 0, k.meadow ? k.meadow[1] : 0, Lt.volc ? lakeRadius(Lt.volc) : 1, (k.meadow && k.meadow[2]) || 0) },
       uCrA: { value: new THREE.Vector4(...Lt.A) }, uCrB: { value: new THREE.Vector4(...Lt.B) }, uCrQ: { value: new THREE.Vector4(...Lt.Q) }, uSeed: { value: Lt.seed }, ...volcU(Lt.volc, wd.r, Lt.riv) } }), -21);
     items[items.length - 1].mesh = m;
   };

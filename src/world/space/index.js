@@ -19,6 +19,7 @@ import { createBramble } from './bramble.js';
 import { GIANTS } from '../../game/giants.js';
 import { createGuide } from './guide.js';
 import { createFauna } from './fauna.js';
+import { createFernwood } from './fernwood.js';
 
 const sstep = (a, b, x) => { x = (x - a) / (b - a); x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
 const wrapE = (v) => v - EARTH_W * Math.floor((v + EARTH_W * 0.5) / EARTH_W);   // into one period of the Earth, around 0
@@ -81,7 +82,7 @@ export function createSpace(ctx) {
   // on a world is a surprise: its words say it only once the duck has been there (two hints: before, after).
   { const H = { moon: GIANTS ? ['grey plains, a ring of rocks', 'a rover to drive'] : ['a star waits', 'a rover, a star'], bramble: 'everything is too big', moon2: ['red dust, wide plains', 'a car to drive'], pebble: ['a tiny world', 'a tiny world, a scooter'],
       cheese: ['a moon full of holes', 'a train to ride'], snow: 'ice, and something hums',
-      ember: 'a volcano', bonbon: 'a sweet as big as a planet', nest: 'your ducklings', giant: 'rings of rocks', hole: 'no way back?' };
+      ember: 'a volcano', bonbon: 'a sweet as big as a planet', nest: 'your ducklings', fernwood: ['ferns, and big footprints', 'a long-neck to ride'], giant: 'rings of rocks', hole: 'no way back?' };
     for (const p of places) { const h = H[p.id] || ''; if (typeof h === 'string') p.hint = h; else Object.defineProperty(p, 'hint', { get: () => (p.found ? h[1] : h[0]), enumerable: true, configurable: true }); } }
   // "nothing out here", for the game's HUD: true once the duck has flown 8 s more than 3,000 km from every place and
   // towards none of them (none within 50 degrees of its way), with the nearest place to land on (home or a world).
@@ -191,6 +192,9 @@ export function createSpace(ctx) {
   // the creatures of the worlds, and the star whales (fauna.js): they keep clear of the toys, the rail and the reactor
   const fauna = createFauna(U, F, worlds, L, { vehicles: veh.list, keep: [{ u: reactorU, r: 30 }] });
   group.add(fauna.group);
+  // Fernwood: its plants, sky, smoke, creatures and the long-neck to ride (fernwood.js)
+  const fernwood = brambleSrc ? createFernwood({ U, F, L, worlds, wd: worlds.find((w) => w.id === 'fernwood'), src: brambleSrc, bodies, lite: ctx.Q.tier > 1 }) : null;
+  if (fernwood) group.add(fernwood.group);
 
   const api = {
     group, update, goal, goalWorld: bramble ? 'bramble' : 'moon', bramble, bodies, warped, travel, world: null, earthAlt: 0, clearance: 1e9, places, spots, worlds,
@@ -199,7 +203,7 @@ export function createSpace(ctx) {
     // The creatures of the other worlds (fauna.js), shaped like the game's own creatures so that its list and its
     // album take them: list = [{ id, name, rarity, how, icon }]; near = the ids seen this frame (close, in the
     // picture, nothing in between); inView(camera, W, H) = [{ c, px, py, ph }], those standing well in a picture.
-    fauna: fauna.api,
+    fauna: fernwood ? fernwood.join(fauna.api) : fauna.api, fernwood,
     nestWorld: 'nest', nestPondR: lakeRadius(L.worlds.find((w) => w.id === 'nest').lat.volc),
     // a vehicle brought to the duck (null: it cannot): onto the world the game is in, or, low over the Earth, onto
     // the Earth, once the game has given its ground: space.earthGround = (x, z) => y, in the game's coordinates
@@ -265,6 +269,7 @@ export function createSpace(ctx) {
     F.warped(q, t);
     rocks.warped(q, t);
     veh.warped(q, t);
+    if (fernwood) fernwood.warped(q, t);
     handOver();
     U.uFQ.value.set(F.q.x, F.q.y, F.q.z, F.q.w);
   }
@@ -412,6 +417,7 @@ export function createSpace(ctx) {
     veh.update(dt, camera, cur, vehE, api.driven);
     fauna.update(dt, camera, camU, pU, P, nw, nd, time);
     if (bramble) bramble.update(dt, camera, cur, P);
+    if (fernwood) fernwood.update(dt, camera, camU, pU, P, cur, nw, nd, time);
     if (dbg.frame) dbg.frame(dt);
     if (warming) { rocks.warm(); dust.mesh.visible = true; fauna.warm(); }
   }

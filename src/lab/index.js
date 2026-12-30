@@ -376,6 +376,10 @@ export function createLab(ctx) {
       if (!GIANTS) { setGiants(true, 'bramble'); return; } ctx.goto && ctx.goto('bramble'); } },
     { id: 'amountgem', group: 'More experiments', name: 'Next to the Amount gem', note: 'In its clearing on Bramble: take it and become a giant; then G (or the size button) (turns the giants\' world on)', go() {
       if (!GIANTS) { setGiants(true, 'amountgem'); return; } ctx.goto && ctx.goto('star'); } },
+    // Fernwood, the prehistoric world (src/game/fernwood.js)
+    { id: 'fernwood', group: 'Fernwood', name: 'Go to the prehistoric world', note: 'The clearing of Fernwood, where a new game starts', stay: true, go() { ctx.goto('fernwood'); } },
+    { id: 'longneck', group: 'Fernwood', name: 'Ride the long-neck', note: 'On its back, in the clearing · Space or LOOK: it lifts its head', stay: true, go() { ctx.goto('longneck'); } },
+    { id: 'fernvolcano', group: 'Fernwood', name: 'The rim of the smoking volcano', note: 'On foot, above its lake of lava', stay: true, go() { ctx.goto('fernvolcano'); } },
     { id: 'onefly', group: 'Switches', toggle: true, get name() { return 'One flying vehicle: ' + (P.oneFly ? 'on' : 'off'); },
       note: 'On (the game\'s way): once the jetpack is found, one flying vehicle: wings in a planet\'s air, the jetpack when it rockets or leaves the air (keys 4 and 5 both take it). Off: wings and jetpack apart.',
       go() { setOneFly(!P.oneFly); } },

@@ -3,6 +3,7 @@ import { G } from '../../core/shaderlib.js';
 import { makeNoiseTextures, WORLD } from '../terrain.js';
 import { lattice, volcano, radiusAt, lakeRadius } from './surface.js';
 import { rivers } from './rivers.js';
+import { fernWorld } from './fern_world.js';
 import { GIANTS } from '../../game/giants.js';
 
 export const OUT = /* glsl */`layout(location = 0) out highp vec4 fragColor;`;
@@ -85,6 +86,7 @@ export function layout() {
   if (GIANTS) { const c = at(-38, 62, 26), r = 600;
     worlds.push({ id: 'bramble', name: 'Bramble', c, r, g: 0.3, lat: lattice(r, { seed: 11, dens1: 46, dens2: 0, q0: 0.035, q1: 0.06 }),
       look: { tint: [0.19, 0.48, 0.11, 0.7], tint2: [1.25, 1.3, 0.55], air: [0.55, 0.85, 1, 0.55], bands: [0, 0, 0, 0], floor: [0.85, 1.05, 0.7], stoneTint: [0.6, 0.58, 0.55], rocks: [24, 14], meadow: [1, 1] } }); }
+  worlds.push(fernWorld(at, S));   // Fernwood, the prehistoric world (fern_world.js)
   const hc = at(-6000, 11400, 7800), hh = hc.clone().multiplyScalar(-1).normalize();
   const hole = { c: hc, rs: 300 * KM, n: new THREE.Vector3().crossVectors(hh, p).normalize().addScaledVector(hh, 0.27).normalize(), r0: 1.6, r1: 5 };
   return { sunAz, a, p, at, moon, ring, goal, moon2, giant, worlds, hole };

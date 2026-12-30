@@ -1,0 +1,16 @@
+{
+  "name": "Prehistoric world",
+  "line": "Ferns taller than the duck, ten strange creatures, and a long-neck to ride.",
+  "text": "Fernwood is a new world: a hazy green forest of giant ferns, mossy rocks and nests of eggs, with a volcano smoking on the horizon. Ten kinds of creatures wander there, some as big as a boulder, some tiny, three of them rare. A gentle long-neck browses near the clearing: hop on its back and see over the ferns.",
+  "try": "A new game starts in the clearing. Walk to the long-neck and press Space (or JUMP) to hop on; arrows steer, Space (or LOOK) lifts its head, key 1 steps down. In a game you already have: the Lab, Fernwood.",
+  "changes": [
+    "A new world, Fernwood, where a new game starts",
+    "Giant ferns, tree ferns, old trees, mossy rocks, nests of eggs, a hazy sky",
+    "A smoking volcano to climb, with a lake of lava in it",
+    "Ten new kinds of creatures and the long-neck, for the journal and the album",
+    "One long-neck to ride, slowly, with a view over the ferns",
+    "Three shortcuts in the Lab: the clearing, the ride, the volcano"
+  ],
+  "author": "RemiFabre",
+  "base": "main"
+}
