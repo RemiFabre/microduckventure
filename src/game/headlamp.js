@@ -23,6 +23,7 @@ void main() {
   float t = tc / uBeam.y, R = max(tc * .55, .06);
   float r = length(uCam + d * sc - uHeadP.xyz - u * tc) / R;
   float a = exp(-r * r * 2.2) * pow(max(1. - t, 0.), 1.5) * ss(0., .08, t) * uBeam.x;   // (max: 1 - t a hair under 0 at the beam's end gave NaN, a black disc)
+  a *= ss(.93, .6, abs(b));   // (seen along its axis, from the follow camera behind the duck, the cone filled a pale disc over the head: the beam shows from the side only)
   float wet = uHeadP.y + u.y * tc < 0. ? 1. : .12;
   fragColor = vec4(LAMPC * a * wet * uHeadK, 0.);
 }`;
