@@ -89,6 +89,7 @@ body:not(.m) #dvb{display:none}
     return iso.length > 10 ? `${s} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : s;
   };
   const official = () => (data && (data.official || data.main)) || null;
+  const madeHere = (v) => v.official === true || /^(the game's makers|RemiFabre)$/.test(v.author || '');
   function baseLine(v) {
     const b = v.base;
     if (!b) return '';
@@ -167,7 +168,7 @@ body:not(.m) #dvb{display:none}
     const vt = isOff ? null : votes(v);
     const dates = isOff ? (v.build ? `build of ${when(v.build)}` : v.updated ? `updated ${when(v.updated)}` : '')
       : [v.made ? `made ${when(v.made)}` : '', v.updated && v.updated !== v.made ? `updated ${when(v.updated)}` : ''].filter(Boolean).join(' · ');
-    const tag = mine ? '<span class="tag me">You are playing</span>' : isOff ? '<span class="tag off">Official</span>' : `<span class="tag">${esc(v.tag || 'Player version')}</span>`;
+    const tag = mine ? '<span class="tag me">You are playing</span>' : isOff ? '<span class="tag off">Official</span>' : `<span class="tag${madeHere(v) && !v.tag ? ' off' : ''}">${esc(v.tag || (madeHere(v) ? 'Official version' : 'Player version'))}</span>`;
     const href = carry(url(v.href));
     const play = mine ? '<button type="button" class="play" data-back>Back to the game</button>'
       : href ? `<a class="play" href="${esc(href)}" target="_top">Play</a>` : '<button type="button" class="play" disabled>Soon</button>';
@@ -250,7 +251,7 @@ body:not(.m) #dvb{display:none}
     if (!v) return;
     const off = official();
     const el = document.createElement('div'); el.id = 'dvb';
-    el.innerHTML = `<span>Player version · <b>${esc(v.name)}</b> by ${esc(v.author)} · built on ${baseLine(v) || 'the official game'}</span><button type="button">Versions</button>`
+    el.innerHTML = `<span>${madeHere(v) ? 'Official version' : 'Player version'} · <b>${esc(v.name)}</b> by ${esc(v.author)} · built on ${baseLine(v) || 'the official game'}</span><button type="button">Versions</button>`
       + (off && url(off.href) ? `<a href="${esc(url(off.href))}" target="_top">Official game</a>` : '');
     el.querySelector('button').onclick = open;
     document.body.append(el);
