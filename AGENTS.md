@@ -132,6 +132,11 @@ Test hooks in the URL: `?pilot` (autopilot), `?start=sea|swim|sky|jet|space|gian
 `prefers-reduced-motion: reduce` and `no-preference` (some machines report reduce by default). Frame times swing
 with the machine's load: always compare your build with main's run back to back, never with a number from another day.
 
+A new game, or one come back to after 6 hours, opens with a view from far that comes down to the duck
+(src/game/intro.js; Options, Opening view). Tests never see it (a browser driven by a test robot, or a link with
+`?start`, `?goto`, `?play`, `?pilot` or `?at`); `?intro` forces it, `?intro=fade` its reduced-motion version, `?intro=0`
+turns it off.
+
 The Earth has a day and night clock (src/game/daynight.js). A version with its own time of day holds it with
 `DV.time(hour, true)`; `?time=21.5` in the address opens at that hour for testing.
 
