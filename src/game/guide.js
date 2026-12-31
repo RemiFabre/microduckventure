@@ -118,10 +118,9 @@ export function createGuide({ scene, camera, P, save, store, fresh, touch, keys,
       else ring.scale.setScalar(1 + 0.06 * Math.sin(performance.now() / 200));
     }
     if (wait > 0) { wait -= dt; if (wait <= 0) wait = 0; else return; } // (a pause between two steps: the next line does not tread on the last)
-    // the feet's, the leap's and the room's lines wait for the big words of the moment to go (up to 4 s): two texts at
-    // once are read as neither (the room's line came with the first trick's words every time: the leap that ends step 5
-    // is the Dolphin leap). What the duck does meanwhile still counts (a leap made before its line showed ends the step).
-    const holding = !shown && step >= 4 && toastOn() && held < 4;
+    // the feet's and the leap's lines wait for the big words of the moment to go (up to 4 s): two texts at once are
+    // read as neither. What the duck does meanwhile still counts (a leap made before its line showed ends the step).
+    const holding = !shown && (step === 4 || step === 5) && toastOn() && held < 4;
     if (holding) held += dt;
     else { t += dt; if (!shown) { line.innerHTML = text(step); shown = true; } }
     if (step === 1 && !toastGone) { toastGone = true; hideToast(); } // (the old one-line walking hint: the guide says it now)
