@@ -1319,7 +1319,7 @@ async function boot() {
     { const p = space.wampo.pet;   // stroking the sleeper: the view is the hand's
       if (p && p.busy) { if (p.on) { petWas = true; if (petAir) { P.pos.copy(petHold); P.vel.set(0, 0, 0); } } else if (petWas) { petWas = false; audio.chirp(); if (petAir) P.vel.copy(petVel); } p.cam(camera, dt); } }
     intro.apply(dt);   // the opening view: from the follow camera's pose, the pose of the way down to it
-    space.marks = gems.marks = intro.marks;   // (and the far markers kept out of its far part)
+    space.marks = gems.marks = intro.marks * (1 - quest.hush);   // (and the far markers kept out of its far part; and out of the New Year's countdown and finale, newyear.js)
     if (DV.free) { camera.position.fromArray(DV.free.pos); camera.lookAt(DV.free.look[0], DV.free.look[1], DV.free.look[2]); if (DV.free.fov) { camera.fov = DV.free.fov; } }
     camera.updateMatrixWorld();
     G.uCam.value.copy(camera.position);
