@@ -1753,7 +1753,9 @@ async function boot() {
   await say('Ready', 1);
   setTimeout(() => Q.keep('load', ''), 15e3);
   body.className = 'm' + (body.classList.contains('t') ? ' t' : '');
-  if (warmRest) requestAnimationFrame(() => setTimeout(() => { if (warmRest) warmRest(); }, 100)); // (once the first screen is shown)
+  // once the first screen is shown: a finished game's Lake Wampo made behind it (no longer at load, nor at the first climb:
+  // space.prepareLake), then the warm-up above where it waits (it draws the lake's programs too)
+  requestAnimationFrame(() => setTimeout(() => { if (menu && !inRoom) try { space.prepareLake(); } catch (e) { console.warn('lake', e); } if (warmRest) warmRest(); }, 100));
   if (params.has('start')) { start(params.get('start'));
     // (a "Before the last gem" game, once made, is a game like any other: the address no longer asks for it, so a reload
     // (a change of graphics in Options, a phone's tab come back) resumes it instead of making it over again)
