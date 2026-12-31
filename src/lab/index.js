@@ -261,17 +261,15 @@ export function createLab(ctx) {
       if (w === 'Wings' || w === 'Jetpack') ctx.toast('Rocket wings', 'Flies and rockets to space · from the ground: one jump takes off' + (ctx.touchUI() ? '' : ' · keys 1 to 5 change vehicle'), 2000);
       return;
     }
-    // (a Lab switch, on by default) one flying thing that changes by itself (the game's own rule: the wings rocket on Shift and come back when slow or
-    // low; past the air, 12 km up, or by a world of space, the jetpack): the bar names the form it has now, and a short
-    // card says when it leaves the air or comes back into it (near a planet it is slower: the wings say why)
-    const form = P.mode === 'jet' ? 'Jetpack' : 'Wings';
+    const form = P.mode === 'jet' ? 'Jetpack' : P.mode === 'boat' ? 'Boat' : 'Wings';
     const nm = $('rideName'); if (nm && nm.textContent !== form) nm.textContent = form;
     const flying = P.mode === 'fly' || P.mode === 'jet', zone = (ctx.space && ctx.space.world) || P.pos.y > 12000 ? 'space' : 'air', now = performance.now() / 1000;
     // (each card once a game: they came again at every world, Lake Wampo's arrival too)
     if (flying && zoneWas && zone !== zoneWas && now - zoneT > 4 && !ctx.save[zone === 'space' ? 'toldJetCard' : 'toldAirCard']) {
       zoneT = now; ctx.save[zone === 'space' ? 'toldJetCard' : 'toldAirCard'] = 1;
-      zoneCard = zone === 'space' ? ['Jetpack', 'Out of the air: space speed · more gears: ' + (ctx.touchUI() ? 'press the stick' : 'Shift'), 2400]
-        : ['Back in the air', 'Slower near a planet · the wings take over as you slow · ' + (ctx.touchUI() ? 'press the stick' : 'Shift') + ' rockets', 2600];
+      // (on a phone a gear is a tap on the stick, as every other line says it: "press" read as a push, which shifts nothing)
+      zoneCard = zone === 'space' ? ['Jetpack', 'Out of the air: space speed · more gears: ' + (ctx.touchUI() ? 'tap the stick' : 'Shift'), 2400]
+        : ['Back in the air', 'Slower near a planet · the wings take over as you slow · ' + (ctx.touchUI() ? 'tap the stick: rockets' : 'Shift: rockets'), 2600];
     }
     if (flying) zoneWas = zone;
     // (the game's own cards come at the same moments, Mach 1 and escape speed on the way up: this one waits for the

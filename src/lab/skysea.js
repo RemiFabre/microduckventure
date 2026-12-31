@@ -51,8 +51,12 @@ void main() {
   vW = uC + vec3(cos(a) * r, -d, sin(a) * r); vP = vec2(a, d);
   gl_Position = projectionMatrix * viewMatrix * vec4(bend(vW), 1.);
 }`;
+// (seen from far above, a curtain the same all round read as a white pipe with a flat top standing in the sea: the falls
+// fade where the curtain is seen edge-on (its outline), from outside the ring only its near side shows, the veils
+// between the big falls are thin, and the water turns to mist from half-way down)
 const F_FALL = /* glsl */`
 ${GLSL_COMMON}${NOISE}
+uniform vec3 uC;
 in vec3 vW; in vec2 vP;
 layout(location = 0) out highp vec4 fragColor;
 void main() {
@@ -61,8 +65,10 @@ void main() {
   float thick = ss(.25, .65, vn(vec2(u * 18., 3.1)));
   float s = vn(vec2(u * 520., d * .018 - t * 2.4)) * .6 + vn(vec2(u * 1500., d * .05 - t * 4.)) * .4;
   float spread = ss(0., ${SKY_Y.toFixed(1)}, d);
-  float al = (.35 + .65 * thick) * mix(.55 + .45 * s, .35 + .25 * s, spread) * ss(0., 3., d) * (1. - ss(.8, 1., d / ${SKY_Y.toFixed(1)}));
-  float dc = length(vW - uCam); al *= ss(3., 18., dc);
+  float al = (.12 + .88 * thick * thick) * mix(.55 + .45 * s, .35 + .25 * s, spread) * ss(0., 3., d) * (1. - ss(.5, 1., d / ${SKY_Y.toFixed(1)}));
+  vec3 e = uCam - vW; float f = dot(vec3(cos(a), 0., sin(a)), normalize(vec3(e.x, 0., e.z) + vec3(1e-4, 0., 0.)));
+  al *= length(uCam.xz - uC.xz) > ${(SKY_R + 40).toFixed(1)} ? ss(.04, .4, f) : ss(.04, .4, abs(f));
+  float dc = length(e); al *= ss(3., 18., dc);
   vec3 col = mix(vec3(.55, .72, .82), vec3(1.25, 1.32, 1.38), s * (1. - .4 * spread)) * (.75 + .5 * max(dot(normalize(vec3(cos(a), 0., sin(a))), uSun), 0.)) * 1.5;
   col = applyMedium(col, vW);
   al = clamp(al, 0., .9);
@@ -70,11 +76,11 @@ void main() {
 }`;
 const V_PUFF = /* glsl */`
 ${GLSL_COMMON}
-in vec4 iP; uniform vec3 uC; out vec2 vUv; out float vD; out float vY; out vec3 vW;
-void main() { vec3 w = uC + iP.xyz; vW = w; vec4 mv = viewMatrix * vec4(bend(w), 1.); vD = -mv.z; mv.xy += position.xy * iP.w; gl_Position = projectionMatrix * mv; vUv = position.xy; vY = iP.y; }`;
+in vec4 iP; uniform vec3 uC; out vec2 vUv; out float vD; out float vY; out vec3 vW; out vec3 vF;
+void main() { vec3 w = uC + iP.xyz; vW = w; vF = w + vec3(position.xy * iP.w, 0.) * mat3(viewMatrix); vec4 mv = viewMatrix * vec4(bend(w), 1.); vD = -mv.z; mv.xy += position.xy * iP.w; gl_Position = projectionMatrix * mv; vUv = position.xy; vY = iP.y; }`;
 const F_PUFF = /* glsl */`
 ${GLSL_COMMON}
-in vec2 vUv; in float vD; in float vY; in vec3 vW; uniform float uKind;
+in vec2 vUv; in float vD; in float vY; in vec3 vW; in vec3 vF; uniform float uKind; uniform vec3 uC;
 layout(location = 0) out highp vec4 fragColor;
 void main() {
   float r = length(vUv), a = smoothstep(1., .25, r);
@@ -82,6 +88,9 @@ void main() {
   vec3 col = mix(vec3(.62, .68, .8), vec3(1.5, 1.52, 1.55), top) * (uKind > .5 ? 1.15 : 1.);
   col = applyMedium(col, vW);
   a *= (uKind > .5 ? .55 : .85) * smoothstep(6., 70., vD);
+  // (the bank under the sea: nothing of it above the water inside the rim. Its puffs, up to 160 m wide, rose through the
+  // water and were cut flat by it: white smears with straight edges over the sea, seen from above)
+  if (uKind < .5) a *= 1. - (1. - smoothstep(${(SKY_R - 30).toFixed(1)}, ${(SKY_R + 10).toFixed(1)}, length(vF.xz - uC.xz))) * smoothstep(-14., -2., vF.y - uC.y);
   fragColor = vec4(col * a, a);
 }`;
 const PREMUL = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };

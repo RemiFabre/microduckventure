@@ -16,10 +16,13 @@ const AUTHOR = arg('author', ''), ISSUE = arg('issue', ''), BRANCH = arg('branch
 const PR = arg('pr', '');
 // --shared-keys <file>: a JSON list of the stored names that are settings, shared by the official game and every
 // version (main's src/core/settings.js, SHARED_KEYS); progress stays per version
+const die = (m) => { console.error('publish: ' + m); process.exit(1); };
 let SHARED = [];
 if (arg('shared-keys', '')) { try { SHARED = JSON.parse(readFileSync(arg('shared-keys'), 'utf8')); } catch (e) { die('the shared keys file is not valid JSON'); }
   if (!Array.isArray(SHARED) || SHARED.length > 64 || !SHARED.every((k) => typeof k === 'string' && /^[A-Za-z0-9._-]{1,64}$/.test(k))) die('bad shared keys'); }
-const die = (m) => { console.error('publish: ' + m); process.exit(1); };
+// what Auto learnt about this device stays per version: versions differ in load, so a heavy one must not make every
+// other version start with sparse scenery (the Graphics choice itself, music and sounds stay shared)
+SHARED = SHARED.filter((k) => k !== 'duckventure.auto.v1');
 
 // ---- the card
 let card;
@@ -72,7 +75,13 @@ html = html.replace(/<html([^>]*)>/, (m, a) => `<html${a.replace(/\sdata-version
 html = /<title>[^<]*<\/title>/.test(html)
   ? html.replace(/<title>[^<]*<\/title>/, `<title>${esc(name)} · a MicroDuckventure version</title>`)
   : html.replace(/<head([^>]*)>/, `<head$1><title>${esc(name)} · a MicroDuckventure version</title>`);
-html = html.includes('<meta charset="utf-8">') ? html.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n${keep}`) : html.replace(/<head([^>]*)>/, `<head$1>\n${keep}`);
+// the page policy and the saves script go FIRST in the file, before anything of the version's own (which could hide a
+// later insertion inside a comment): the version's code cannot call out (only its own site and the play-data
+// collectors), post a form, open a frame or change the base address; a link the player clicks still works
+const CSP = "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; "
+  + "connect-src 'self' https://remifabre-microduckventure-ingest.hf.space https://remifabre-microduckventure-ingest-2.hf.space; "
+  + "form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'";
+html = `<!DOCTYPE html>\n<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${CSP}">\n${keep}\n` + html.replace(/^\uFEFF?\s*<!DOCTYPE[^>]*>/i, '');
 const at = html.lastIndexOf('</body>');
 html = html.slice(0, at) + shelf + '\n' + html.slice(at);
 

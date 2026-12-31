@@ -192,7 +192,7 @@ async function saves() {
     const old = await ctx.newPage(); watch(old, S);
     await old.goto(`${ORIGIN}/${ref ? 'ref' : 'check'}.html`); await ready(old); await soft(old, S);
     await old.click('#go', { timeout: SOFTWARE ? 90000 : 30000 }); await old.waitForTimeout(800);
-    await old.evaluate(() => { DV.give('palms'); DV.rings.total = 12; DV.save.rings = 12; });
+    await old.evaluate(() => { DV.give('palms'); DV.rings.total = 12; DV.save.rings = 12; dispatchEvent(new Event('pagehide')); try { localStorage.setItem('duckventure.save.v1', JSON.stringify(DV.save)); } catch (e) {} });
     await old.waitForTimeout(1500);
     S.stored = await old.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('duckventure.')).length);
     await old.close();

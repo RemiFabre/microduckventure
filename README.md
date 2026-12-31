@@ -52,8 +52,9 @@ When you like it, it opens a pull request; we review it and put your version on 
 game, with your name on it. Players vote for the changes that should reach the official game. How it works:
 [VERSIONS.md](VERSIONS.md).
 
-No agent, or no tokens to spare? [Write your idea in an issue](../../issues/new/choose), in any language: an agent may
-build it for you.
+No agent, or no tokens to spare? [Write your idea in an issue](../../issues/new/choose), in any language. You get an
+answer within minutes; once a maintainer adds the label **build**, our builder makes it into a playable version, usually
+within an hour, and the issue gives you the link.
 
 ## Make it your own
 
@@ -95,7 +96,7 @@ commits gather several changes. Since 29 December each change is committed as it
 
 So we know how many people play and which places they enjoy, the official game sends anonymous play data about once a
 minute: which places of the game you visit and for how long, the vehicles you use, your gems and Journal counts, phone,
-tablet or computer, the language's two letters, the frame rate, and a random number made for each visit. No name, no
+tablet or computer, the language's two letters, the frame rate (with the graphics level, the screen's refresh rate rounded to a common value, the share of late frames, whether the browser draws without the graphics card, a coarse class for the graphics chip and its time per frame), and a random number made for each visit. No name, no
 account, no IP address kept, no tracking across sites, nothing kept in your browser to recognise you later. It goes to
 our [collector](https://huggingface.co/spaces/RemiFabre/microduckventure-ingest), which says exactly what it keeps, and
 is deleted after 13 months. Switch it off in Options. Votes on the player versions' shelf go to the same collector.
