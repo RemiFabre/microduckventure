@@ -341,7 +341,7 @@ body:not(.g) #nyBig, body.scene #nyBig { display: none; }
   document.head.appendChild(css);
   const bigEl = document.createElement('div'); bigEl.id = 'nyBig'; document.body.appendChild(bigEl);
   function showBig() {
-    const big = S.phase === 'count' && S.clock > 0 ? String(Math.ceil(S.clock)) : S.phase === 'finale' && S.finT < 3.4 ? 'Happy New Year!' : '';
+    const big = !S.onEarth ? '' : S.phase === 'count' && S.clock > 0 ? String(Math.ceil(S.clock)) : S.phase === 'finale' && S.finT < 3.4 ? 'Happy New Year!' : '';
     if (bigEl.textContent !== big && big) bigEl.textContent = big;
     // (no toast under the big words, nor over the year that follows them: nybig holds through the hush, see update;
     // on <html>: the game sets the body's classes whole)
@@ -384,12 +384,12 @@ body:not(.g) #nyBig, body.scene #nyBig { display: none; }
     if (lanterns.visible) lanternGrid();
     // the bursts whose rockets have arrived
     for (let i = S.pending.length - 1; i >= 0; i--) { const q = S.pending[i]; if (S.t >= q.tb) { S.pending.splice(i, 1); if (!away) burst(q.B, q.kind, q.opt); } }
-    // the clock of the show (it waits while the duck is away from the Earth)
-    if (onEarth) {
-      if (S.phase === 'show') { S.showT += dt; if (S.showT >= SHOW_S) { S.phase = 'count'; S.clock = 10; } }
-      else if (S.phase === 'count') { S.clock -= dt; if (S.clock <= 0) midnight(); }
-      else if (S.phase === 'finale' || S.phase === 'after') S.finT += dt;
-    }
+    // the clock of the show: the show waits while the duck is away from the Earth; once the countdown has begun it runs on
+    // wherever the duck goes (midnight does not wait), and its words and hush stay on the Earth (below)
+    S.onEarth = onEarth;
+    if (S.phase === 'show') { if (onEarth) { S.showT += dt; if (S.showT >= SHOW_S) { S.phase = 'count'; S.clock = 10; } } }
+    else if (S.phase === 'count') { S.clock -= dt; if (S.clock <= 0) midnight(); }
+    else if (S.phase === 'finale' || S.phase === 'after') S.finT += dt;
     if (S.phase === 'after' && S.finT > AFTER_S) S.phase = 'done';
     // the camera looks up a little while the show is on (on foot it shows little sky): only the view, never the duck;
     // it eases away while the duck goes fast, and for good if the player brings the camera back behind (the eye)
@@ -404,11 +404,12 @@ body:not(.g) #nyBig, body.scene #nyBig { display: none; }
         if (Math.abs(S.lift - S.liftOn) > 1e-4) { X.pitch += S.lift - S.liftOn; S.liftOn = S.lift; }
       } }
     const k = rm ? 0.55 : 1;
-    if (onEarth) {
+    {
       if (S.phase === 'finale') {
         const f = S.fin;
         if (S.finT >= f.next) {
           const st = f.step++;
+          if (onEarth) {
           // (the year once "Happy New Year!" has gone: launched at 2.5 s, it bursts at 4.0 s and shines until about 9.4 s,
           // alone in the middle of the picture: only small bursts at its edges meanwhile; the duck and the hearts after it)
           if (st === 7) showBurst({ kind: 'year', near: 520, far: 20, spread: 0, ndc: 0.38, cap: 0.42, capHi: 0.58, half: 0.15, elev: 0.28, elevG: 0.5, T: 1.5, minH: 95, R: 38, o: { light: 1.2 } });
@@ -417,10 +418,11 @@ body:not(.g) #nyBig, body.scene #nyBig { display: none; }
           else if (st >= 30) showBurst({ kind: 'willow', near: 240, far: 260, spread: 1.0, R: 75 });
           else if (st >= 10 && st <= 21) { if (st % 2 === 0) showBurst({ near: 240, far: 320, side: true, R: 50 }); }
           else if (st < 6 || st > 21) showBurst({ near: 240, far: 320, spread: 0.9, R: 62 });
+          }   // (away, the finale's steps go by unseen)
           f.next += (st >= 30 ? 0.42 : 0.36) / k;
           if (st >= 36) S.phase = 'after';
         }
-      } else if (S.t >= S.nextShow && !under) {
+      } else if (onEarth && S.t >= S.nextShow && !under) {
         // busy during the show, none in the countdown, then fewer and fewer as it calms down
         const rate = S.phase === 'show' ? 0.8 : S.phase === 'after' ? 0.55 * Math.max(0, 1 - S.finT / (AFTER_S - 15)) : 0;
         if (rate > 0.05) { showBurst({ ducks: rnd() < 0.3, hearts: rnd() < 0.4 }); S.nextShow = S.t + (0.4 + rnd() * 1.2) / (rate * k); }
@@ -441,8 +443,9 @@ body:not(.g) #nyBig, body.scene #nyBig { display: none; }
     if (dHi >= dLo) { sbuf.clearUpdateRanges(); sbuf.addUpdateRange(dLo * 12, (dHi - dLo + 1) * 12); sbuf.needsUpdate = true; dLo = NS; dHi = -1; }
     if (S.phase === 'done' && !S.pending.length && !S.bursts.length && S.k < 0.01) { stars.visible = lanterns.visible = false; }
     // the goal (its ring, beam, arrow and distance) steps out of the sky while the countdown and the finale run
-    const hush = S.phase === 'count' || S.phase === 'finale' || (S.phase === 'after' && S.finT < 6);
-    if (quest) quest.hush += ((hush ? 1 : 0) - quest.hush) * Math.min(1, dt * 2);
+    // (on the Earth only: away, the arrow, the markers and the words that wait come back at once)
+    const hush = onEarth && (S.phase === 'count' || S.phase === 'finale' || (S.phase === 'after' && S.finT < 6));
+    if (quest) quest.hush = onEarth ? quest.hush + ((hush ? 1 : 0) - quest.hush) * Math.min(1, dt * 2) : 0;
     document.documentElement.classList.toggle('nyhush', hush); S.hush = hush;
     showBig();
   }
