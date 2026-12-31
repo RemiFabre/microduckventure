@@ -1107,7 +1107,6 @@ async function boot() {
 
   // ---- frame
   const camVel = new THREE.Vector3(), lastCam = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
-  let spinS = -1; const spinQ = new THREE.Quaternion(), spinT = new THREE.Vector3();   // the clock (save.secs) when the Earth last turned under the duck (below)
   const auto = { on: false, x: 0, y: 0, go: 0, boost: 0, cruise: 1 };
   const perf = { n: 0, sum: 0, max: 0, list: new Float32Array(4096) };
   let last = 0, time = 0, hudT = 0, expo = 0.62, stepPhase = 0, igpuTold = false, hzN = 0; const hzGaps = new Float32Array(90);
@@ -1264,8 +1263,6 @@ async function boot() {
     player.update(dt, I);
     if (P.brk && I === input.state && !(P.mode === 'jet' && P.pos.y > 12000)) input.dropGear();   // (held in space, the gear stays: player.js) // a brake brings the phone's stick back to the cruise
     guide.update(dt, I);
-    { const s = save.secs || 0, dx = away || inRoom || !space.turn || spinS < 0 ? 0 : -daynight.spin(space.earthAlt) * Math.min(Math.max(s - spinS, 0), 0.25); spinS = s;
-      if (dx) { player.shift(dx, 0); space.turn(dx); rings.shift(dx, 0); gems.warped(spinQ, spinT.set(dx, 0, 0)); lastCam.x += dx; } }
     if (!away && (Math.abs(P.pos.x) >= HALFW || Math.abs(P.pos.z) >= HALFW) && (space.shift || P.pos.y < 9000)) {
       const dx = wrapW(P.pos.x) - P.pos.x, dz = wrapW(P.pos.z) - P.pos.z;
       player.shift(dx, dz); if (space.shift) { space.shift(dx, dz); rings.shift(dx, dz); } wraps++;
