@@ -19,11 +19,10 @@
 // second drove ahead).
 // ============================================================================
 import { hypot, min, max, abs, clamp } from './math.js';
-const META = /^(Meta|OS)(Left|Right)$/;
-const coarse = () => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } };
+const META = /^(Meta|OS)(Left|Right)$/; // Cmd on a Mac, the Windows key elsewhere
 
 export function createInput(el, opts = {}) {
-  const S = { x: 0, y: 0, go: 0, boost: 0, back: 0, jump: 0, brake: 0, touch: coarse(), any: false, lvl: 0, sg: 0, stick: { on: false, thumb: false, wait: false, x0: 0, y0: 0, x: 0, y: 0, lx: 0, ly: 0, r: 60, lvl: 1 } };
+  const S = { x: 0, y: 0, go: 0, boost: 0, back: 0, jump: 0, brake: 0, touch: false, any: false, lvl: 0, sg: 0, stick: { on: false, thumb: false, wait: false, x0: 0, y0: 0, x: 0, y: 0, lx: 0, ly: 0, r: 60, lvl: 1 } };
   const keys = new Set();
   let ptr = -1, padBoost = 0, jumpAt = 0, padJump = 0, btnBrake = 0, btnBoost = 0;
   // the stick's level (1 to top), kept while the thumb is up; when the thumb came down and how far it went (a tap)

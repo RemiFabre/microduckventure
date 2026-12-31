@@ -909,9 +909,8 @@ async function boot() {
   let dropTop = 0; // the highest point of the boat's current fall
   let menu = true, hudStats = params.has('stats'), played = false; // played: the first Dive in is behind us (the menu is then a pause)
   const ui = (m) => { if (inRoom) return; if (m && !menu) { snapSoon(); remember(); saves.touch(); slots.render(); showTricks(); } menu = m; if (!m) played = true; body.className = (m ? 'm' : 'g') + (body.classList.contains('t') ? ' t' : ''); };
-  let firstMove = false, warmRest = null; // (warmRest: the first screen's warm-up, while it waits: 'Letting the light in')
+  let firstMove = false;
   $('go').onclick = () => {
-    if (warmRest) warmRest(); // (Dive in before the first screen's warm-up ran: it runs now)
     if (soundOn) audio.start(); ui(false); $('go').textContent = 'Resume'; if (!save.seen) { save.seen = 1; store(save); }
     // until the first step: say how to move (one line, then it never comes back)
     const tip = () => { if (!firstMove && !save.got.palms && !DV.pilot) toast(touchUI() ? 'Thumb in the circle, bottom left, to walk' : `Arrows or ${wasd()} to walk`, touchUI() ? 'Slide it left or right to turn · follow the arrow' : 'Left and right turn · Shift runs · Space jumps', 9000); };
@@ -1732,9 +1731,7 @@ async function boot() {
   frame(performance.now());
   // and draw once everything that is not shown yet (flippers, wings, rings, spray, the sky from under the sea...),
   // through the real pipeline, so that no shader is first built in mid-game (50 to 130 ms each in Safari's engine)
-  const warmAll = () => warmDraw(() => { gl.frame(scene, camera); gl.warmSamples(scene, camera, false); });
-  if (renderer.extensions.has('KHR_parallel_shader_compile') || ['start', 'goto', 'play', 'pilot', 'at'].some((k) => params.has(k)) || (switched && switched.ok)) warmAll();
-  else warmRest = () => { warmRest = null; warmAll(); gl.frame(scene, camera); last = performance.now(); }; // (then the picture as it was, drawn again: the canvas shows what was drawn last; the next frame's interval leaves the draw out)
+  warmDraw(() => { gl.frame(scene, camera); gl.warmSamples(scene, camera, false); });
   frame(performance.now()); requestAnimationFrame(loop);
   await new Promise((done) => {
     const g = renderer.getContext(); let f = null;
@@ -1753,9 +1750,6 @@ async function boot() {
   await say('Ready', 1);
   setTimeout(() => Q.keep('load', ''), 15e3);
   body.className = 'm' + (body.classList.contains('t') ? ' t' : '');
-  // once the first screen is shown: a finished game's Lake Wampo made behind it (no longer at load, nor at the first climb:
-  // space.prepareLake), then the warm-up above where it waits (it draws the lake's programs too)
-  requestAnimationFrame(() => setTimeout(() => { if (menu && !inRoom) try { space.prepareLake(); } catch (e) { console.warn('lake', e); } if (warmRest) warmRest(); }, 100));
   if (params.has('start')) { start(params.get('start'));
     // (a "Before the last gem" game, once made, is a game like any other: the address no longer asks for it, so a reload
     // (a change of graphics in Options, a phone's tab come back) resumes it instead of making it over again)
