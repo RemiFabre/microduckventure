@@ -66,7 +66,8 @@ export function createRoute({ space, camera }) {
   const fade = (p, uPt) => { const d = uPt.distanceTo(camU), r = p.r || 3000; return Math.min(1, Math.max(0, (d - 0.1 * r) / (0.3 * r))); };
   const dAB = new THREE.Vector3();
   api.update = () => {
-    const on = st.on && (!space.dbg || space.dbg.route !== false) && space.group?.visible !== false;
+    // (mk: the opening view keeps the markers out of its far part, src/game/intro.js)
+    const mk = space.marks ?? 1, on = st.on && (!space.dbg || space.dbg.route !== false) && space.group?.visible !== false && mk > 0;
     mesh.visible = on; if (!on) return;
     space.toUniverse(camU.copy(camera.position));
     // the next world: the guide's when it has one, else the first in the order not visited
@@ -77,8 +78,8 @@ export function createRoute({ space, camera }) {
       uOf(A, eU[0]); uOf(B, eU[1]);
       dAB.copy(eU[1]).sub(eU[0]); const L = dAB.length();
       if (L > (A.r || 3000) + (B.r || 3000)) { dAB.multiplyScalar(1 / L); eU[0].addScaledVector(dAB, A.r || 3000); eU[1].addScaledVector(dAB, -(B.r || 3000)); }
-      F.dirToGame(rel.copy(eU[0]).sub(camU)); a[o] = rel.x; a[o + 1] = rel.y; a[o + 2] = rel.z; a[o + 3] = fade(A, eU[0]);
-      F.dirToGame(rel.copy(eU[1]).sub(camU)); a[o + 4] = rel.x; a[o + 5] = rel.y; a[o + 6] = rel.z; a[o + 7] = fade(B, eU[1]);
+      F.dirToGame(rel.copy(eU[0]).sub(camU)); a[o] = rel.x; a[o + 1] = rel.y; a[o + 2] = rel.z; a[o + 3] = fade(A, eU[0]) * mk;
+      F.dirToGame(rel.copy(eU[1]).sub(camU)); a[o + 4] = rel.x; a[o + 5] = rel.y; a[o + 6] = rel.z; a[o + 7] = fade(B, eU[1]) * mk;
       const kind = ni >= 0 && i + 1 === ni ? 1 : ni >= 0 && i + 1 > ni ? 2 : 0;
       const c = kind === 0 ? [0.95, 0.8, 0.45, 0.9] : kind === 1 ? [1.0, 0.6, 0.16, 1.7] : [0.6, 0.65, 0.8, 0.35];
       a[o + 8] = c[0] * c[3]; a[o + 9] = c[1] * c[3]; a[o + 10] = c[2] * c[3]; a[o + 11] = kind;

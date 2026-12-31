@@ -1148,7 +1148,8 @@ async function boot() {
     // the menu's veil (blur, darker, 6 % larger) eased in and out over 0.8 s with CSS's "ease" curve, as the canvas's
     // CSS filter did, now drawn by the game's last pass: the filter's transition made the compositor re-blur the whole
     // picture at each frame (Firefox drew half its frames for 0.8 s after Dive in and at each pause)
-    veilT = clamp(veilT + (menu && !inRoom ? 1 : -1) * min(dtr, 100) / 800, 0, 1); gl.fx.veil = ease(veilT);
+    // (it leaves in a third of the time under the opening view, whose first half second holds the far view still)
+    veilT = clamp(veilT + (menu && !inRoom ? 1 : intro.on ? -3 : -1) * min(dtr, 100) / 800, 0, 1); gl.fx.veil = ease(veilT);
     let dt = dtr / 1000; if (dt > 0.1) dt = 0.1; if (!(dt > 0)) dt = 1 / 60;
     time += dt; G.uTime.value = time;
     if (perf.n < 4096) perf.list[perf.n] = dtr; perf.n++; perf.sum += dtr; if (dtr > perf.max) perf.max = dtr;

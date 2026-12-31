@@ -15,7 +15,17 @@ export function createIntro({ camera, P, space, ground, ready }) {
   const D = new THREE.Vector3(), Fp = new THREE.Vector3(), uF = new THREE.Vector3(), u0 = new THREE.Vector3(), u = new THREE.Vector3();
   const qF = new THREE.Quaternion(), qR = new THREE.Quaternion(), v = new THREE.Vector3(), c = new THREE.Vector3();
   const eC = new THREE.Vector3(), p = new THREE.Vector3(), w1 = new THREE.Vector3(), w2 = new THREE.Vector3();
-  let fovF = 56, sweep = 0.4, sweepEnd = 1, maxTurn = Math.PI * 0.75;
+  let fovF = 56, sweep = 0.4, sweepEnd = 1, maxTurn = Math.PI * 0.75, band = null;
+  // band (over the Earth): where the planet seen from space hands over to the game's own sea, about 25 to 300 km up,
+  // its islands repeat like a wallpaper; the way down crosses it about three times faster (ln of metres, smooth edges)
+  const BAND = [Math.log(25e3), Math.log(50e3), Math.log(180e3), Math.log(320e3)], TB = new Float32Array(65);
+  const wgt = (x) => 1 - 0.65 * ss(band[0], band[1], x) * ss(band[3], band[2], x);
+  function logDist(e, a, b) {   // e 0..1 along the way, from ln d0 (a) to ln dF (b)
+    if (!band) return a + (b - a) * e;
+    let tot = 0; for (let i = 0; i < 64; i++) { TB[i] = tot; tot += wgt(a + (b - a) * (i + 0.5) / 64); } TB[64] = tot;
+    const g = e * tot; let i = 0; while (i < 63 && TB[i + 1] < g) i++;
+    return a + (b - a) * (i + (g - TB[i]) / Math.max(TB[i + 1] - TB[i], 1e-9)) / 64;
+  }
 
   // the dark veil of the reduced-motion version (the far view fades out, the duck's view fades in)
   const veil = document.createElement('div');
@@ -58,13 +68,13 @@ export function createIntro({ camera, P, space, ground, ready }) {
     const w = space.world, a = fit();
     if (w) {   // on a world: straight above the duck's spot, far enough to see all of it
       c.copy(w.cg); v.copy(D).sub(c); const rc = v.length() || 1; u0.copy(v).divideScalar(rc);
-      st.d0 = Math.max(1.06 * w.r / Math.sin(a) - rc, 2500); st.kind = 'world ' + w.id; sweep = 0.3; sweepEnd = 0.9; maxTurn = Math.PI * 0.75;   // (turned sooner: low down, a look straight down at a meadow was a pale flat frame)
+      st.d0 = Math.max(1.06 * w.r / Math.sin(a) - rc, 2500); st.kind = 'world ' + w.id; band = null; sweep = 0.3; sweepEnd = 0.9; maxTurn = Math.PI * 0.75;   // (turned sooner: low down, a look straight down at a meadow was a pale flat frame)
       cover(w, rc);
       return;
     }
     const alt = Number.isFinite(space.earthAlt) ? space.earthAlt : D.y;
     if (alt < 1.2e6) {   // over the Earth (on it, under its sea, in its sky, or near it in space): straight above, the whole planet in view
-      u0.set(0, 1, 0); st.d0 = Math.max(EARTH_R / Math.sin(a) - EARTH_R - Math.max(alt, 0), 3e5); st.kind = 'earth'; sweep = 0.4; sweepEnd = 1; maxTurn = Math.PI * 0.75;
+      u0.set(0, 1, 0); st.d0 = Math.max(EARTH_R / Math.sin(a) - EARTH_R - Math.max(alt, 0), 3e5); st.kind = 'earth'; band = BAND; sweep = 0.4; sweepEnd = 1; maxTurn = Math.PI * 0.75;
       return;
     }
     // out in space: from beyond the duck, away from what looks biggest from there (the black hole's disc, a world, the
@@ -78,7 +88,7 @@ export function createIntro({ camera, P, space, ground, ready }) {
       c.set(best[0], best[1], best[2]); u0.copy(D).sub(c); const l = u0.length() || 1; u0.divideScalar(l);
       st.d0 = Math.min(Math.max(0.7 * l, br / Math.sin(a) - l, 3000), 6e6);
     } else { u0.set(0, 1, 0); st.d0 = 20000; }
-    st.kind = 'space'; sweep = 0.05; sweepEnd = 1; maxTurn = Math.PI * 0.55;   // (no horizon out there: the turn is spread over the whole move, and kept small)
+    st.kind = 'space'; band = null; sweep = 0.05; sweepEnd = 1; maxTurn = Math.PI * 0.55;   // (no horizon out there: the turn is spread over the whole move, and kept small)
   }
 
   function arm(style) { st.style = style || 'zoom'; st.armed = true; st.on = false; st.t = 0; plan(); }
@@ -129,7 +139,7 @@ export function createIntro({ camera, P, space, ground, ready }) {
     if (st.on && s >= 1) end();
   }
   function pose(s, dF) {
-    const e = ease(s), d = Math.exp(Math.log(st.d0) + (Math.log(dF) - Math.log(st.d0)) * e);
+    const d = Math.exp(logDist(ease(s), Math.log(st.d0), Math.log(dF)));
     // the side it looks from: from u0 round to uF (about the axis across both), never more than maxTurn in all
     v.copy(u0); let a = Math.acos(Math.max(-1, Math.min(1, v.dot(uF))));
     if (a > maxTurn) { slerp(uF, v, maxTurn / a, v); a = maxTurn; }
