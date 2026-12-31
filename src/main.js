@@ -1418,12 +1418,15 @@ async function boot() {
             if (!ok) { hide(e); continue; } // (the star dust still shows the way)
           }
         }
-        const box = labelBox(px, py, n, left), h = hit(box);
+        const tw = txt.length * 6.6 * hu * big, gap = (call ? 17 : 13) * hu, over = left ? max(0, 6 - (px - gap - tw)) : max(0, px + gap + tw - (innerWidth - 6));
+        const sx = over ? (left ? over : -over) : 0, sy = over > 8 * hu ? 14 * hu * big : 0;
+        const box = labelBox(px + sx, py + sy, n, left), h = hit(box);
         if (h) { if (h.e) h.n++; hide(e); continue; }
         lab.push({ b: box, e, txt, n: 0 }); if (p === gemPl) gemSaid = true;
         if (e.nw !== nw) { e.nw = nw; e.classList.toggle('nw', nw); }
         if (!!e.call !== call) { e.call = call; e.classList.toggle('call', call); }
         e.style.transform = `translate(${px.toFixed(1)}px,${py.toFixed(1)}px)`; e.firstChild.style.transform = `rotate(${(on ? PI : atan2(nx, ny)).toFixed(3)}rad)`;
+        if (e.sx !== sx || e.sy !== sy) { e.sx = sx; e.sy = sy; e.lastChild.style.transform = sx || sy ? `translate(${sx.toFixed(0)}px,${sy.toFixed(0)}px)` : ''; }
         if (e.left !== left) { e.left = left; e.classList.toggle('l', left); }
         if (!e.on) { e.style.opacity = 1; e.on = true; }
       }
