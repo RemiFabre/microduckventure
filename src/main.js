@@ -303,7 +303,7 @@ async function boot() {
       if (d.id === 'amount' && !save.got.giant) setTimeout(() => give('giant'), 1400);
     },
     seen(d) { if (time > 25) gemSeen = { name: d.name, until: time + 6 }; },
-    refused(d, need) { toast(`The ${d.name} gem`, need === 'slow' ? (touchUI() ? 'Faster! Full speed (tap the stick 3 times) from far, and take the ramp flat out' : 'Faster! Boost in gear 3 (Shift, then tap it twice more) from far, and take the ramp flat out') : need === 'boat' ? 'Only a boat is free enough: take the ramp flat out' : 'Not this way', 2800); },
+    refused(d, need) { toast(`The ${d.name} gem`, need === 'slow' ? (touchUI() ? 'Faster! Full speed (tap the stick 3 times) from further back, and take the ramp flat out' : 'Faster! Boost in gear 3 (Shift, then tap it twice more) from further back, and take the ramp flat out') : need === 'boat' ? 'Only the boat can make this jump: take the ramp flat out' : 'Not this way', 2800); },
   } });
   gems.load(save.gems); gemPow(); showGems();
   space.driven = new Set(save.drove || []); // (the vehicles already driven: no column of light on them)
@@ -703,7 +703,7 @@ async function boot() {
     if (saidCar !== nearCar) { saidCar = nearCar; toast(nearCar.name || 'A vehicle', touchUI() ? 'JUMP to drive it' : 'Space to drive it', 2600); }
     if (I.jump) {
       I.jump = 0; const c = nearCar; player.drive(c); showRide(); audio.pickup(-2); buzz([15, 40, 15]);
-      toast(c.name || 'Vehicle', c.rail ? (touchUI() ? 'Thumb goes · tap it, then hold: faster and faster · STOP stops' : 'Up goes · hold Shift: faster and faster · Space stops · keys 1 to 5 step out') : (touchUI() ? 'Thumb steers · tap it to drive fast · HOP hops · the arrows top left step out' : 'Arrows steer · Shift drives fast · Space hops · keys 1 to 5 step out'), 5200);
+      toast(c.name || 'Vehicle', c.rail ? (touchUI() ? 'Push the stick to go · tap it, then hold: faster and faster · STOP stops' : 'Up to go · hold Shift: faster and faster · Space stops · keys 1 to 5 step out') : (touchUI() ? 'Thumb steers · tap it to drive fast · HOP hops · the arrows top left step out' : 'Arrows steer · Shift drives fast · Space hops · keys 1 to 5 step out'), 5200);
       if (!c.rail && save.car !== c.id) { save.car = c.id; store(save); }
       if (!(save.drove || []).includes(c.id)) { save.drove = [...(save.drove || []), c.id]; store(save); space.driven = new Set(save.drove); setTimeout(() => { toast('A feather', 'First drive: ' + (c.name || c.id), 2400); feathers(true); }, 5400); }
     }
@@ -728,7 +728,7 @@ async function boot() {
     while (r > 0 && r <= m && (!save.got[RIDES[r].part] || (P.dry && r < 3))) r += d;
     if (r > m && d > 0 && carOk()) { summonCar(); return; } // past the last one: the vehicle it drove last
     if (r < 0 || r > m) return;
-    if (r === 3 && (P.mode === 'fly' || P.mode === 'jet') && P.pos.y - terrain(P.pos.x, P.pos.z) > 12000) { toast(RIDES[r].name + '?', 'Too high: the jetpack only, up here', 1800); return; }
+    if (r === 3 && (P.mode === 'fly' || P.mode === 'jet') && P.pos.y - terrain(P.pos.x, P.pos.z) > 12000) { toast(RIDES[r].name + '?', 'Too high: up here, only the jetpack flies', 1800); return; }
     const drops = r < 3 && (P.mode === 'fly' || P.mode === 'jet') && P.pos.y - Math.max(terrain(P.pos.x, P.pos.z), P.dry ? -1e9 : 0) > 12 * P.size;
     save.ride = r; save.sky = 0; store(save); applyParts(); audio.chirp(); buzz(10);
     if (r >= 3 && ((P.mode === 'walk' && !P.grounded) || (P.mode === 'swim' && P.pos.y > 3 * P.size))) { player.setMode('fly'); P.pitch = 0; P.grounded = false; }
@@ -740,7 +740,7 @@ async function boot() {
   function flyTip() {
     const t = touchUI(), up = P.mode === 'fly' || P.mode === 'jet' || P.mode === 'boat';
     // (next to the dog on Lake Wampo the jump key pets it, so the words say to step away first)
-    const off = up ? '' : P.mode === 'swim' ? (t ? 'Stick up at the surface to take off · ' : 'Up at the surface to take off · ') : petNear() ? (t ? 'Step away from the dog, then JUMP to take off · ' : 'Step away from the dog, then Space to take off · ') : t ? 'JUMP to take off · ' : 'Space to take off · ';
+    const off = up ? '' : P.mode === 'swim' ? (t ? 'At the surface, push the stick up to take off · ' : 'At the surface, press Up to take off · ') : petNear() ? (t ? 'Step away from the dog, then JUMP to take off · ' : 'Step away from the dog, then Space to take off · ') : t ? 'JUMP to take off · ' : 'Space to take off · ';
     return off + (t ? 'To land: pull the stick back, down to the ground' : 'To land: key 1, back on foot');
   }
   function invTip() {
@@ -1277,7 +1277,7 @@ async function boot() {
       hudT = 0;
       // the built-in graphics of a Windows laptop, and Auto had to go well down: say once how to use the gaming card
       if (Q.igpu && Q.auto && !menu && !igpuTold && gl.st.rung >= 6 && time > 20 && /Windows/.test(navigator.userAgent)) {
-        igpuTold = true; if (!sget('duckventure.igpu')) { sset('duckventure.igpu', 1); toastLater('Running on the built-in graphics', 'Has this computer a gaming graphics card? Windows Settings, Display, Graphics: set this browser to High performance', 9000); }
+        igpuTold = true; if (!sget('duckventure.igpu')) { sset('duckventure.igpu', 1); toastLater('Running on the built-in graphics', 'Does this computer have a gaming graphics card? Windows Settings, Display, Graphics: set this browser to High performance', 9000); }
       }
       const g = qs.goal;
       // lost far out among the stars (space.beyond: flying away from every world for a while): the line and the arrow
