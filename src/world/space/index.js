@@ -271,7 +271,10 @@ export function createSpace(ctx) {
     gravity: 1,   // how strongly a moon or a planet draws a flying duck that is near it (0: not at all)
     setFound(ids) { for (const p of places) if (ids && ids.includes(p.id)) p.found = true; },
     // the game wrapped the duck round its periodic Earth: everything here moves with it
-    shift: (dx, dz) => warped(wq.identity(), wt.set(dx, 0, dz)),
+    shift: (dx, dz) => { F.ex = wrapE(F.ex + dx); F.ez = wrapE(F.ez + dz); warped(wq.identity(), wt.set(dx, 0, dz)); },
+    // the Earth turns under a duck high up (daynight.js spin): the duck (moved by the game) and everything in space go
+    // dx metres along x over the Earth's ground; what stands on that ground stays (the vehicles parked there)
+    turn(dx) { api.shift(dx, 0); veh.stay(dx); },
     // the game gives the lane in its own coordinates
     clearLane: (ax, ay, az, bx, by, bz, rad) => { F.toUniverse(v.set(ax, ay, az)); F.toUniverse(v2.set(bx, by, bz)); return rocks.clearLane(v.x, v.y, v.z, v2.x, v2.y, v2.z, rad); },
     toLocal: (p) => F.toGame(p),          // a universe point into the game's coordinates, in place
@@ -352,7 +355,7 @@ export function createSpace(ctx) {
       else if (cur && cur.alt > cur.hOut) {
         // back to the Earth's frame: the universe's axes, x and z inside one period of the Earth
         wq.copy(F.qi); wt.copy(F.t).applyQuaternion(wq).multiplyScalar(-1);
-        wt.x += wrapE(pU.x) - pU.x; wt.z += wrapE(pU.z) - pU.z;
+        wt.x += wrapE(pU.x + F.ex) - pU.x; wt.z += wrapE(pU.z + F.ez) - pU.z;   // (over the ground it is over: F.ex, the Earth's turn)
         cur.sea = false; cur = null; api.world = null; warp(wq, wt);
       } else if (cur) {
         const y0 = seaY0(cur, pU), lim = y0 !== Y0 ? 120 : Math.max(0.006 * (cur.r + cur.alt), 1.5);
@@ -455,7 +458,7 @@ export function createSpace(ctx) {
     // seen from the camera, worked out here in double precision
     F.dirToGame(v.copy(L.moon.c).sub(camU)); U.uMoon.value.set(v.x, v.y, v.z, L.moon.r);
     U.uUcam.value.copy(camU);
-    U.uEcam.value.set(wrapE(camU.x), 0, wrapE(camU.z));
+    U.uEcam.value.set(wrapE(camU.x + F.ex), 0, wrapE(camU.z + F.ez));
     U.uFine.value.set(camU.x - 512 * Math.round(camU.x / 512), camU.y - 512 * Math.round(camU.y / 512), camU.z - 512 * Math.round(camU.z / 512));
     // the Earth's ball, as the game bends its own sea and islands (uCurve, set from the camera's height); by a
     // moon the game's coordinates are the moon's, and the Earth is its full self
