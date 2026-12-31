@@ -16,7 +16,9 @@ export const G = {
   uTime: { value: 0 },
   uCam: { value: new THREE.Vector3() },
   uSun: { value: SUN0.clone() },
-  uSun0: { value: SUN0 },
+  // space's sun as drawn (its disc, the light of space's things): SUN0 on the worlds and far out; over the Earth the
+  // Earth's own sun where the duck is (src/game/daynight.js), so that the sun seen from space is the ground's
+  uSun0: { value: SUN0.clone() },
   uSunT: { value: SUN0.clone() },                     // the true sun (it may be under the horizon): the sky's glow and disc
   uLc: { value: new THREE.Vector3(1.7, 1.6, 1.45) }, // the light's colour (SUNC): the sun's, gold at dusk, the moon's at night
   uAmbK: { value: new THREE.Vector3(1, 1, 1) },       // the sky's light, against a clear day's
