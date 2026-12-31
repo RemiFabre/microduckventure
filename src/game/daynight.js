@@ -54,10 +54,10 @@ export function createDayNight() {
     // the light's direction: the sun or the moon, never under 3 degrees (the water's formulas divide by its height)
     if (y > -0.02) lightE.copy(sunT); else lightE.copy(sunT).multiplyScalar(-1);
     if (lightE.y < 0.05) { const h = Math.hypot(lightE.x, lightE.z) || 1, k = Math.sqrt(1 - 0.05 * 0.05) / h; lightE.set(lightE.x * k, 0.05, lightE.z * k); }
-    const lr = sk * (1 - 0.06 * warm) + mk * 0.055, lg = sk * (1 - 0.42 * warm) + mk * 0.07, lb = sk * (1 - 0.72 * warm) + mk * 0.115;
+    const lr = sk * (1 - 0.06 * warm) + mk * 0.085, lg = sk * (1 - 0.42 * warm) + mk * 0.105, lb = sk * (1 - 0.72 * warm) + mk * 0.16;   // (a blue-silver moon: the ground and the paths read on a phone at night)
     // the sky's light: blue all day, rosy at dusk, deep blue at night
     const day = ss(-0.17, 0.2, y), dusk = Math.exp(-(((y + 0.03) / 0.13) ** 2)), night = ss(-0.03, -0.22, y);
-    const ar = 0.055 + (1 - 0.055) * day + 0.10 * dusk, ag = 0.075 + (1 - 0.075) * day + 0.03 * dusk, ab = 0.13 + (1 - 0.13) * day + 0.02 * dusk;
+    const ar = 0.075 + (1 - 0.075) * day + 0.10 * dusk, ag = 0.10 + (1 - 0.10) * day + 0.03 * dusk, ab = 0.165 + (1 - 0.165) * day + 0.02 * dusk;
     const lamps = ss(0.07, -0.04, y);
     // the handover to space's sun, high up (and on the worlds: always day)
     const e = away ? 0 : 1 - ss(30000, 60000, alt);

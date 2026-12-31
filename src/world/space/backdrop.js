@@ -69,6 +69,7 @@ void main() {
   vec3 nl = normalize(vec3(-rd.y * rd.x, s2, -rd.y * rd.z) * down + vec3(0., 1. - down, 0.) + vec3(0., 1e-4, 0.));
   float lit = ss(-.3, .5, dot(nl, sunP));
   vec3 rim = (vec3(.10, .46, 1.55) * g1 + vec3(.85, 1.55, 2.1) * g2) * lit * uSp.z;
+  { float tl = dot(nl, sunP); rim += vec3(1.2, .45, .16) * (g1 * .4 + g2) * exp(-tl * tl * 30.) * .5 * uSp.z; }   // (sunset colours in the air along the night's edge)
   // ---- outside the disc: sky things, and sky where the game painted flat sea
   // the game's sky has its bright horizon where a flat world ends; from up here the edge of the world lies lower,
   // so the sky is drawn again with its heights counted from the true edge (the sun's place hardly moves)
@@ -135,13 +136,21 @@ void main() {
     vec3 cc = (E * (.50 + .24 * thick) * (1.12 - .5 * shade) + A * .55) * mix(vec3(1.), vec3(.93, .96, 1.), thick);
     c = mix(c, cc, cl * (.55 + .45 * thick));
     // the night side: the towns' lights, warm, in clusters along the land, dimmed under the clouds
-    float nite = ss(.05, -.12, ndl);
+    float nite = ss(.08, -.10, ndl);
     if (nite > 0.) {
-      vec2 tq = q * 31.;
-      float t1 = texture(uMap, tq + .21).r, t2 = texture(uMap, M1 * tq * 5.3 + .6).g, t3 = texture(uMap, M2 * tq * 29. + .1).b;
-      float town = ss(.56, .80, t1) * ss(.62, .86, t3) * (.4 + ss(.5, .8, t2)) + ss(.90, .985, t3) * ss(.3, .6, t1) * .55;
-      c += mix(vec3(1.9, 1.15, .5), vec3(1.8, 1.6, 1.2), ss(.7, .95, t3)) * town * ss(.1, .9, isLand) * ss(-.5, 1.5, h) * nite * (1. - cl * .75) * 1.3;
+      // regions where people live (tens of km), towns in them (a few km), their bright centres; most along the coasts
+      float t1 = texture(uMap, q * 6. + .21).r, t2 = texture(uMap, M1 * q * 23. + .6).g, t3 = texture(uMap, M2 * q * 71. + .1).b;
+      float coast = ss(-.4, 2., h) * (.4 + .6 * ss(420., 25., h));
+      float town = ss(.38, .70, t1) * ss(.42, .74, t2), core = town * ss(.52, .80, t3);
+      // the game's own islands under the duck and round home are lived on too: a few villages on them
+      float near = max(uSp2.x * (1. - ss(ri * .3, ri * .8, dC)), uHome.w * (1. - ss(6000., 20000., dH)));
+      town = max(town, near * ss(.6, .82, t3) * .7);
+      // close by, single lights a few hundred metres apart; far away they melt into one glow
+      float dots = ss(.56, .78, texture(uMap, M1 * q * 330. + .4).a), fine = mix(dots * 2.2, .5, ss(70., 240., t));
+      c += vec3(1.9, 1.1, .42) * (town * 1.1 + core * 2.6) * fine * coast * nite * (1. - cl * .7);
     }
+    // the line between day and night: a warm band where the sun is just setting
+    c += vec3(1.3, .5, .2) * exp(-ndl * ndl * 160.) * (.10 + .25 * cl) * uSp.x;
     // home: rings of light running out from it
     float bt = dH * .001;
     float ringW = pow(.5 + .5 * sin(bt * 1.3 - uTime * 2.4), 8.) * exp(-bt * .045) * ss(.5, 4., bt);
