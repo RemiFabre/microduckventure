@@ -574,12 +574,16 @@ async function boot() {
   };
   const overSpot = (spot, worldId, h) => { // h metres above a spot on a world's ground
     const wd = (space.worlds || []).find((w) => w.id === worldId); if (!wd || !spot) return false;
-    unlock(4); space.toLocal(tw.copy(wd.c)); tv.copy(spot).sub(tw).normalize(); // the way up there
+    unlock(4); space.toLocal(tw.copy(wd.c)); const cx = tw.x, cy = tw.y, cz = tw.z; tv.copy(spot).sub(tw).normalize(); // the way up there
     tw.set(1, 0, 0).addScaledVector(tv, -tv.x).normalize(); // a way along the ground
     tv.multiplyScalar(h).addScaledVector(tw, h * 2.2).add(spot);
     // (level, facing it, h up and 2.2 h to the side: the spot shows about a quarter of the way down the picture. Nose
     // down, 0.8 h to the side, the duck flew ahead into the ground at its cruising pace, which looked like sinking)
-    player.place(tv.x, tv.z, tv.y); hold('jet'); P.yaw = P.cam.yaw = face(spot.x, spot.z); return true;
+    // Level with the ground under the duck, not under the spot: on a world as small as Bramble the two differ by 0.3 rad,
+    // and the duck, nose up for its own ground, cruised up and away from the Amount gem
+    const ux = tv.x - cx, uy = tv.y - cy, uz = tv.z - cz, uu = ux * ux + uy * uy + uz * uz || 1;
+    let dx = spot.x - tv.x, dy = spot.y - tv.y, dz = spot.z - tv.z; const k = (dx * ux + dy * uy + dz * uz) / uu; dx -= k * ux; dy -= k * uy; dz -= k * uz;
+    player.place(tv.x, tv.z, tv.y); hold('jet', atan2(dx, -dz), Math.asin(clamp(dy / (Math.hypot(dx, dy, dz) || 1), -1, 1))); return true;
   };
   const GO = {
     spout() { const s = storm.home; unlock(2); save.ride = 2; save.sky = 0; store(save); applyParts(); onEarth(s.x, 2, s.z, () => labRides.toSpout()); return 'The waterspout'; }, // FROM LAB
