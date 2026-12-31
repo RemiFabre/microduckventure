@@ -98,7 +98,7 @@ async function boot() {
   await say('Growing kelp', 0.6);
   await loadDuckAsset();
   const duck = createDuck(); scene.add(duck.root);
-  const headLamp = createHeadLamp(wctx, duck);   // in the dark, a lamp on the duck's head turns on by itself
+  const headLamp = createHeadLamp(wctx, duck), lookV = new THREE.Vector3();   // in the dark, a lamp on the duck's head turns on by itself
   duck.setGait(realWalk);
 
   // ---- sound (built on the first gesture)
@@ -1289,7 +1289,9 @@ async function boot() {
     }
     if (boatItem && !boatItem.got && boat.chainTop.y > -100) { boatItem.pos.x = boat.chainTop.x; boatItem.pos.z = boat.chainTop.z; }
     const upright = sail || P.mode === 'drive';
-    duck.animate({ onStep, mode: upright ? 'walk' : P.mode === 'climb' ? 'swim' : P.mode, size: P.size, grounded: P.mode === 'drive' ? true : P.grounded, gait: upright ? 0 : clamp(hypot(P.vel.x, P.vel.z) / P.top, 0, 1), dist: hypot(P.vel.x, P.vel.z) * dt / (5 * P.size), speed: P.speed / 4 / Math.pow(P.size, 0.36), moving: P.moving, boost: P.boost, turn: P.turn, climb: P.climb, dt });
+    duck.animate({ onStep, mode: upright ? 'walk' : P.mode === 'climb' ? 'swim' : P.mode, size: P.size, grounded: P.mode === 'drive' ? true : P.grounded, gait: upright ? 0 : clamp(hypot(P.vel.x, P.vel.z) / P.top, 0, 1), dist: hypot(P.vel.x, P.vel.z) * dt / (5 * P.size), speed: P.speed / 4 / Math.pow(P.size, 0.36), moving: P.moving, boost: P.boost, turn: P.turn, climb: P.climb, dt,
+      // with the head lamp on, the head looks where the camera looks, as the lamp does (src/game/headlamp.js)
+      look: headLamp.on > 0.02 ? (camera.getWorldDirection(lookV), atan2(sin(atan2(lookV.x, -lookV.z) - P.yaw), cos(atan2(lookV.x, -lookV.z) - P.yaw))) : undefined });
 
     // the world's light on the duck (the same formulas as the shaders)
     const y = away ? 1 : P.pos.y, sunV = G.uSun.value; // (on another world: no sea, daylight)
@@ -1301,7 +1303,7 @@ async function boot() {
       hemi.groundColor.copy(hemi.color).multiplyScalar(0.35);
     } else { sun.color.setRGB(1.7 * 2.4, 1.6 * 2.4, 1.45 * 2.4); hemi.color.setRGB(0.8, 1.1, 1.5); hemi.groundColor.setRGB(0.45, 0.42, 0.36); }
     { const L = daynight.st.light, A = daynight.st.amb; sun.color.r *= L[0]; sun.color.g *= L[1]; sun.color.b *= L[2]; hemi.color.r *= A[0]; hemi.color.g *= A[1]; hemi.color.b *= A[2]; hemi.groundColor.r *= A[0]; hemi.groundColor.g *= A[1]; hemi.groundColor.b *= A[2]; }   // (day and night)
-    headLamp.update(dt, P, daynight.st.lamps, away || inRoom || !duck.root.visible);   // (src/game/headlamp.js)
+    headLamp.update(dt, P, daynight.st.lamps, away || inRoom || !duck.root.visible, camera);   // (src/game/headlamp.js)
     { const k = headLamp.on; hemi.color.r += 0.05 * k; hemi.color.g += 0.045 * k; hemi.color.b += 0.035 * k; }   // (the lamp's spill on the duck itself)
     sun.position.copy(P.pos).addScaledVector(sunV, 50); sun.target.position.copy(P.pos);
     lightUniforms.uSunCol.value.copy(sun.color); lightUniforms.uSkyCol.value.copy(hemi.color); lightUniforms.uGroundCol.value.copy(hemi.groundColor);

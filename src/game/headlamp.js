@@ -42,7 +42,7 @@ export function createHeadLamp({ scene, G }, duck) {
   let k = 0;
   // once a frame. dark: how dark it is where the duck is (daynight's lamps: the evening and the night); off: in space
   // or on another world, in the petting room, or hidden for a picture
-  function update(dt, P, dark, off) {
+  function update(dt, P, dark, off, cam) {
     // the deep water is dark too, by day as well: on from about 30 m down, fully by 75 m
     const deep = P.pos.y < 0 ? Math.min(1, Math.max(0, (-P.pos.y - 30) / 45)) : 0;
     const want = off ? 0 : Math.max(dark, deep * deep * (3 - 2 * deep));
@@ -52,8 +52,11 @@ export function createHeadLamp({ scene, G }, duck) {
     group.visible = k > 0;
     if (!k) return;
     const s = P.size || 1;
-    // where it points: ahead; on foot, at the wheel and in the boat a little down, at the ground ahead
-    dir.copy(P.fwd); if (P.mode === 'walk' || P.mode === 'drive' || P.mode === 'boat') dir.y = dir.y * 0.3 - 0.25;
+    // where it points: where the camera looks, and the duck's head turns that way too (main.js, duck.js); on foot, at the
+    // wheel and in the boat a little down, at the ground ahead. (It read P.fwd before, which only the wheel and the boat
+    // keep: under water it pointed wherever the last ride had, often to the duck's side)
+    if (cam) cam.getWorldDirection(dir); else dir.set(Math.sin(P.yaw) * Math.cos(P.pitch), Math.sin(P.pitch), -Math.cos(P.yaw) * Math.cos(P.pitch));
+    if (P.mode === 'walk' || P.mode === 'drive' || P.mode === 'boat') dir.y = dir.y * 0.3 - 0.25;
     dir.normalize();
     G.uHeadD.value.set(dir.x, dir.y, dir.z, 0.86);
     G.uHeadP.value.w = 42 * Math.sqrt(s);
