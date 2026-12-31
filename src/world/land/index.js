@@ -260,6 +260,43 @@ void main() {
   vec3 c = vCol * (sunE(vWp.y) * ndl * (1. - sh) * .62 + amb(vWp, n, 1.) * (1. - sh * .5)) + vCol * vEm;
   fragColor = fin(applyMedium(c, vWp));
 }`;
+// the lighthouses' beams at night: two cones of light from the lamp, turning slowly (one instance per lighthouse,
+// read from the lighthouses' own list). Added light, seen from both sides: the thicker the light the camera looks
+// through, the brighter, so the beam reads as a shaft in the air.
+const BEAM_L = 560, BEAM_R0 = 1.1, BEAM_R1 = 24;
+const V_BEAM = /* glsl */`
+${GLSL_COMMON}
+in vec4 iA; in vec4 iB;
+out float vU; out vec3 vN; out vec3 vWp;
+void main() {
+  float seed = fract(iB.y + .001), u = abs(position.x), a = uTime * .5 + seed * 6.2832 + (position.x < 0. ? 3.14159 : 0.);
+  vec3 d = normalize(vec3(cos(a), -.012, sin(a))), e1 = normalize(vec3(0., 1., 0.) - d * d.y), e2 = cross(d, e1);
+  float r = mix(${BEAM_R0.toFixed(1)}, ${BEAM_R1.toFixed(1)}, u) * iA.w;
+  vec3 lamp = iA.xyz + vec3(0., 32.7 * iA.w, 0.);
+  vWp = lamp + d * (u * ${BEAM_L.toFixed(1)} * iA.w) + (e1 * position.y + e2 * position.z) * r;
+  vN = normalize(e1 * position.y + e2 * position.z - d * ${((BEAM_R1 - BEAM_R0) / BEAM_L).toFixed(4)});
+  vU = u;
+  gl_Position = projectionMatrix * viewMatrix * vec4(bend(vWp), 1.);
+}`;
+const F_BEAM = /* glsl */`
+${GLSL_COMMON}${OUT}
+in float vU; in vec3 vN; in vec3 vWp;
+void main() {
+  vec3 v = uCam - vWp; float dist = length(v), f = abs(dot(normalize(vN), v / dist));
+  float I = pow(1. - vU, 1.6) * ss(0., .03, vU) * pow(f, 1.3) * uNk.w * .85 * exp(-dist / 5000.) * ss(.5, 4., dist);
+  fragColor = vec4(vec3(1., .9, .66) * I, 0.);
+}`;
+function beamGeometry() {
+  const P = [], I = [], SIDES = 10;
+  for (const sg of [1, -1]) {
+    const b = P.length / 3;
+    for (let j = 0; j < 2; j++) for (let i = 0; i < SIDES; i++) { const t = i / SIDES * TAU; P.push(sg * (j ? 1 : 0.0001), cos(t), sin(t)); }
+    for (let i = 0; i < SIDES; i++) { const i1 = (i + 1) % SIDES; I.push(b + i, b + i1, b + SIDES + i, b + i1, b + SIDES + i1, b + SIDES + i); }
+  }
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(I);
+  return g;
+}
+
 // dust, flying bits and the ground ring of a stomp: everything moves from its birth data
 const V_FX = /* glsl */`
 ${GLSL_COMMON}
@@ -341,6 +378,13 @@ export function createLand({ Q, scene }) {
   for (const k of [K_HOUSE, K_CHURCH, K_MILL, K_LIGHT, K_JETTY, K_ADOBE, K_ICE]) L[k] = list(k, CAPS[k], matV);
   const TREE_L = [K_LEAF, K_PINE, K_PALM, K_FAR, K_CACTUS, K_ROCK], VILL_L = [K_HOUSE, K_CHURCH, K_MILL, K_LIGHT, K_JETTY, K_BOAT, K_ADOBE, K_ICE];
   L[K_BOAT] = list(K_BOAT, CAPS[K_BOAT], matB);
+  // the lighthouses' beams: the same instance data as the lighthouses, drawn only at night
+  const beamG = beamGeometry(), lightL = L[K_LIGHT];
+  beamG.setAttribute('iA', new THREE.InterleavedBufferAttribute(lightL.ib, 4, 0)); beamG.setAttribute('iB', new THREE.InterleavedBufferAttribute(lightL.ib, 4, 4));
+  beamG.instanceCount = 0; beamG.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
+  const beams = new THREE.Mesh(beamG, worldMaterial({ vert: V_BEAM, frag: F_BEAM, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation }));
+  beams.frustumCulled = false; beams.renderOrder = 23; beams.visible = false; group.add(beams);
   const push = (l, src, o) => { if (l.n >= l.cap) return false; const a = l.arr, k = l.n++ * 8; for (let j = 0; j < 8; j++) a[k + j] = src[o + j]; return true; };
   const flush = (l) => { l.g.instanceCount = l.n; l.mesh.visible = l.n > 0; l.ib.clearUpdateRanges(); l.ib.addUpdateRange(0, max(l.n, 1) * 8); l.ib.needsUpdate = true; };
 
@@ -567,6 +611,7 @@ export function createLand({ Q, scene }) {
   function update(dt, camera, P, env) {
     const now = G.uTime.value;
     group.visible = !(env.under && env.alt < -12) && env.alt < 9000;
+    beamG.instanceCount = lightL.n; beams.visible = lightL.n > 0 && G.uNk.value.w > 0.01 && !env.under;   // (the beams: at night, out of the water)
     if (fxDirty) { fxB.needsUpdate = true; fxDirty = false; }
     fx.visible = now < fxUntil;
     if (!group.visible) return;
@@ -606,5 +651,10 @@ export function createLand({ Q, scene }) {
     let b = -1, bd = 1e18; for (let i = 0; i < NCELL; i++) { if (!vPos[i * 3 + 2]) continue; const d = hypot(vPos[i * 3] - x, vPos[i * 3 + 1] - z); if (d < bd) { bd = d; b = i; } }
     return b < 0 ? null : { x: vPos[b * 3], z: vPos[b * 3 + 1], d: bd };
   }
-  return { group, update, stomp, stats, nearestVillage };
+  // for tests and captures: where the nearest lighthouse in the lists is
+  function nearestLighthouse(x, z) {
+    let b = -1, bd = 1e18; const A = lightL.arr; for (let i = 0; i < lightL.n; i++) { const d = hypot(A[i * 8] - x, A[i * 8 + 2] - z); if (d < bd) { bd = d; b = i; } }
+    return b < 0 ? null : { x: A[b * 8], y: A[b * 8 + 1], z: A[b * 8 + 2], d: bd };
+  }
+  return { group, update, stomp, stats, nearestVillage, nearestLighthouse, beams };
 }
