@@ -108,24 +108,6 @@ vec3 nightSky(vec3 rd) {
     float lane = ss(.1, .0, abs(g + .03 * sin(u.x * 9.))) * .65;
     col += (vec3(.30, .36, .62) * (.25 + 1.1 * n * n) + vec3(.35, .28, .22) * band * n) * band * .45 * (1. - lane);
   }
-  // shooting stars: now and then one streaks down across the sky in about a second (a 5 s slot holds one at most,
-  // about half of them do: six or so a minute). Each is an arc of a great circle; its bright head leaves a short tail.
-  {
-    float slot = floor(uTime / 5.), tt = uTime - slot * 5.;
-    float a1 = h21(vec2(slot, 7.13)), a2 = h21(vec2(slot * 1.37, 2.71)), a3 = h21(vec2(slot * .71, 5.3));
-    if (a3 < .5 && tt < 1.1) {
-      float az = a1 * 6.2832, el = .45 + .6 * a2;                       // where it starts: 26 to 60 degrees up
-      vec3 p0 = vec3(cos(az) * cos(el), sin(el), sin(az) * cos(el));
-      vec3 up = normalize(vec3(0., 1., 0.) - p0 * p0.y), t0 = cross(up, p0);
-      float dn = .35 + .5 * fract(a2 * 13.7), sd = fract(a1 * 31.7) < .5 ? -1. : 1.;
-      vec3 dv = t0 * cos(dn) * sd - up * sin(dn), nn = cross(p0, dv);  // its way, slanting down; the arc's plane
-      float head = tt / 1.1 * .38, along = atan(dot(rd, dv), dot(rd, p0)), off = dot(rd, nn);
-      float px = length(fwidth(rd)), sl = (head - along) / .13;
-      float line = ss(px * 1.4, px * .2, abs(off)) * step(0., sl) * step(sl, 1.);
-      float life = ss(0., .12, tt) * ss(1.1, .75, tt);
-      col += vec3(1., .94, .82) * line * (1. - sl) * (1. - sl) * 5. * life + vec3(1., .9, .7) * ss(px * 3., 0., length(rd - (p0 * cos(head) + dv * sin(head)))) * 6. * life;
-    }
-  }
   return col * k;
 }
 `;

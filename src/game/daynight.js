@@ -7,16 +7,6 @@ import { WORLD } from '../world/terrain.js';
 // minutes for a day (a night of 4.5 to 9); ours is played in shorter visits, and the first evening should come
 // within the first visit.
 export const DAY_S = 720;
-// How much travel changes the hour and the latitude: the clock's Earth is SPREAD periods of the world round (20: about
-// 1,311 km). An hour of local time is 55 km east or west, a degree of latitude 3.6 km north or south. A long flight
-// shifts the hour by an hour or two; travel never runs the clock backwards at the game's speeds (flying west would
-// need about 6,500 km/h).
-export const SPREAD = 20;
-// The latitude swings between LAT_MAX south and LAT_MAX north (sin(lat) = sin(LAT_MAX) sin(phase), the phase turning
-// once per SPREAD periods): no polar day and no polar night anywhere. At 55 degrees in January the night is 7 hours
-// and its sun 12 degrees under the horizon at midnight (full night); the day is 7 hours and its sun 12 degrees up.
-// From the start (50 south) the far south (55) is about 75 km away, the far north about 580 km.
-const LAT_MAX = 55;
 const START_H = 18.5;
 const LAT0 = -50;                // degrees: the start's latitude (z = 0)
 const DECL = -23 * Math.PI / 180;  // the sun's declination in early January
@@ -25,9 +15,7 @@ const sat = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const ss = (a, b, x) => { const t = sat((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const SUNC0 = [1.7, 1.6, 1.45];
 
-// laps: [x, z], the whole periods the duck went round in x and in z (the game keeps it in the save and counts the
-// world's wraps into it); its place on the clock's Earth is x + laps[0] * WORLD, z + laps[1] * WORLD
-export function createDayNight(laps = [0, 0]) {
+export function createDayNight() {
   const sunT = new THREE.Vector3(), lightE = new THREE.Vector3(), v = new THREE.Vector3();
   const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), e3 = new THREE.Vector3();
   const U = {
@@ -38,11 +26,8 @@ export function createDayNight(laps = [0, 0]) {
   try { const t = new URLSearchParams(location.search).get('time'); if (t !== null && isFinite(+t)) st.offset = ((+t - START_H) % 24 + 24) % 24; } catch (e) { /* no page */ }
 
   let uw = 0;   // under water, eased
-  const R = WORLD * SPREAD;
-  const SM = Math.sin(LAT_MAX * D2R), PH0 = Math.asin(Math.sin(LAT0 * D2R) / SM);
-  const latAt = (z) => Math.asin(SM * Math.sin(PH0 - TAU * z / R));
-  const lonAt = (x) => TAU * x / R;
-  const ux = (x) => x + (laps[0] || 0) * WORLD, uz = (z) => z + (laps[1] || 0) * WORLD;   // (the place on the clock's Earth)
+  const latAt = (z) => Math.asin(Math.sin(LAT0 * D2R - TAU * z / WORLD));
+  const lonAt = (x) => TAU * x / WORLD;
   // the local time (hours) at x, for a clock of `secs`
   const hourAt = (secs, x) => { const h = START_H + st.offset + secs * 24 / DAY_S + lonAt(x) / TAU * 24; return ((h % 24) + 24) % 24; };
   // the sun's direction at (x, z) for a clock of `secs`, in the game's axes (x east, y up, -z north)
@@ -57,9 +42,9 @@ export function createDayNight(laps = [0, 0]) {
   const nightHours = (latDeg) => { const c = -Math.tan(latDeg * D2R) * Math.tan(DECL); return c <= -1 ? 0 : c >= 1 ? 24 : 24 - 2 * Math.acos(c) / D2R / 15; };
 
   // once a frame. secs: the game's clock; x, z: where the duck is on the Earth; away: on another world; alt: metres
-  // above the Earth (the light hands over to space's sun from 30 to 60 km); under: the camera is under water
+  // above the Earth (the light hands over to space's sun from 30 to 60 km); under: how deep the camera is under water
+  // (metres; 0 out of it)
   function update(secs, x, z, away, alt, under) {
-    x = ux(x); z = uz(z);
     if (st.hold !== null) st.offset += ((st.hold - hourAt(secs, x)) % 24 + 36) % 24 - 12;   // (a held time: the clock stands still there)
     st.hour = hourAt(secs, x); st.lat = latAt(z) / D2R;
     sunAt(secs, x, z, sunT);
@@ -71,9 +56,10 @@ export function createDayNight(laps = [0, 0]) {
     // the light's direction: the sun or the moon, never under 3 degrees (the water's formulas divide by its height)
     if (y > -0.02) lightE.copy(sunT); else lightE.copy(sunT).multiplyScalar(-1);
     if (lightE.y < 0.05) { const h = Math.hypot(lightE.x, lightE.z) || 1, k = Math.sqrt(1 - 0.05 * 0.05) / h; lightE.set(lightE.x * k, 0.05, lightE.z * k); }
-    // (under water the night is lifted: a new game starts on the sea floor and its first minutes must stay readable;
-    // the moonlit sea is blue and dim, the glowing plankton and plants still stand out)
-    uw += ((under ? 1 : 0) - uw) * 0.08; const m2 = 1 + 1.6 * uw;
+    // (deep under water the night is lifted: a new game starts on the sea floor, about 55 m down, and its first minutes
+    // must stay readable; the moonlit sea is blue and dim, the glowing plankton and plants still stand out. Near the
+    // surface the night stays as dark as above it)
+    uw += (ss(8, 45, under || 0) - uw) * 0.08; const m2 = 1 + 1.6 * uw;
     const lr = sk * (1 - 0.06 * warm) + mk * 0.085 * m2, lg = sk * (1 - 0.42 * warm) + mk * 0.105 * m2, lb = sk * (1 - 0.72 * warm) + mk * 0.16 * m2;   // (a blue-silver moon: the ground and the paths read on a phone at night)
     // the sky's light: blue all day, rosy at dusk, deep blue at night
     const day = ss(-0.17, 0.2, y), dusk = Math.exp(-(((y + 0.03) / 0.13) ** 2)), night = ss(-0.03, -0.22, y);
@@ -106,10 +92,10 @@ export function createDayNight(laps = [0, 0]) {
     G.uStarM.value.set(e1.x, e2.x, e3.x, e1.y, e2.y, e3.y, e1.z, e2.z, e3.z);
   }
   return {
-    update, sunAt, hourAt, nightHours, st, DAY_S, SPREAD, laps,
+    update, sunAt, hourAt, nightHours, st, DAY_S,
     get hour() { return st.hour; },
     // set the local time where the duck is now (hours); hold(h) keeps it there, hold(null) lets the clock run again
-    set(h, secs, x) { st.offset += ((h - hourAt(secs, ux(x))) % 24 + 36) % 24 - 12; },
+    set(h, secs, x) { st.offset += ((h - hourAt(secs, x)) % 24 + 36) % 24 - 12; },
     hold(h) { st.hold = h === undefined ? null : h; },
   };
 }
