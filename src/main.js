@@ -170,6 +170,7 @@ async function boot() {
   const placeEls = new Map(), NEST_PL = { id: '_kids' }, LAKE_PL = { id: '_lake' }, faceV = new THREE.Vector3();
   const HUD_IDS = ['toast', 'verHud', 'goal', 'gems', 'snd', 'menuBtn', 'shot', 'jrn', 'nest', 'sizeBtn', 'ride', 'rideOff', 'look', 'jump', 'stickRest', 'gearTip', 'spd', 'gearM', 'stick', 'labSmoke', 'labPill'];
   const hudBox = { t: -1, r: [] }, RING_HUD = ['ride', 'rideOff', 'gems', 'goal', 'nest', 'sizeBtn', 'gearTip']; let hudSent = -1;
+  let lakeBox = null;
   const hudRects = () => {
     if (Math.abs(time - hudBox.t) < 0.5) return hudBox.r;
     hudBox.t = time; hudBox.r.length = 0;
@@ -229,6 +230,9 @@ async function boot() {
   const applyParts = (now) => { const r = rideNow(); P.gearMax = (save.got.reactor ? 5 : 3) + (save.allGems ? 1 : 0); P.can.swim = !!save.got.palms && r >= 1; P.can.boat = !!save.got.boat && r === 2; P.can.fly = !!save.got.wings && r >= 3; P.can.jet = !!save.got.jet && r >= 4; P.skyBoat = !!save.sky && !!save.got.boat && r >= 3; showSize(); showRide(); player.setSize(save.got.giant && !save.small ? GIANT : 1, now); duck.setParts({ palms: +!!save.got.palms, wings: +!!save.got.wings, jet: +!!save.got.jet }); showDucklings(); };
   if ((save.got.wings || save.got.jet) && !save.got.boat) { save.got.boat = 1; store(save); } // a game from before the boat existed
   applyParts(true);
+  // (the ?start=lastgem link opened over a real game: that game only hands over to the test game, and its duck was never
+  // put back where it was; saving its place now wrote the first sea floor over the place it had)
+  const keepAt = !!resumeAt && params.get('start') === 'lastgem' && save.test !== 'lastgem' && saves.hasProgress(save);
   if (resumeAt && !params.has('start')) { // come back where the duck was (a flying duck comes back gliding)
     const [x, y, z, yaw, m] = resumeAt, mode = m === 'jet' ? 'fly' : m;
     if (mode === 'walk') player.place(x, z); else player.place(x, z, Math.max(y, terrain(x, z) + 2 * P.size));
@@ -753,8 +757,7 @@ async function boot() {
   function showOff() {
     const t = touchUI(), air = P.mode === 'fly' || P.mode === 'jet', riding = !menu && !inRoom && (P.mode === 'drive' || P.mode === 'boat' || air), k = (c, w) => `<span><kbd>${c}</kbd>${w}</span>`;
     let h = '';
-    const lowAir = air && P.pos.y < 12000 && !P.sky && !P.drop;
-    if (riding && !(t && air && !lowAir)) h += t ? `<span>${air ? 'To land: pull the stick back' : 'Tap <b>\u2039</b> to get off'}</span>` : k('1', air ? 'back on foot' : 'get off');
+    if (riding) h += t ? `<span>${air ? 'To land: pull the stick back' : 'Tap <b>\u2039</b> to get off'}</span>` : k('1', air ? 'back on foot' : 'get off');
     if (!t && save.got.giant && !menu && !inRoom) h += k('G', save.small ? 'giant' : 'tiny');
     if (h !== offHtml) { offHtml = h; const e = $('rideOff'); e.innerHTML = h; e.classList.toggle('on', !!h); }
   }
@@ -1371,6 +1374,7 @@ async function boot() {
       const lakeCall = !menu && !space.scene && space.wampo.open && !save.dog && !lakeNear; // (the lake just opened: its name and arrow stand at any height, down at home too; near it, the pointer below)
       const gid = space.guide && space.guide.id, lab = [];
       if (goalAim.has && arrow.style.opacity !== '0') lab.push({ b: [goalAim.x - 90 * hu, goalAim.y - 48 * hu, goalAim.x + 90 * hu, goalAim.y + 48 * hu], e: null, txt: '', n: 0 });
+      if (lakeBox) lab.push({ b: lakeBox, e: null, txt: '', n: 0 }); // (the lake's pointer is the way on: other names give way to it)
       const hit = (b) => lab.find((q) => b[2] > q.b[0] - 6 && b[0] < q.b[2] + 6 && b[3] > q.b[1] - 4 && b[1] < q.b[3] + 4);
       const hide = (e) => { if (e.on) { e.style.opacity = 0; e.on = false; } };
       // the world the duck is heading straight for (within about 16 degrees) is named first, with the guide's: its
@@ -1438,13 +1442,14 @@ async function boot() {
     }
     {
       const e = placeEl(LAKE_PL), c = lakeAim && lakeNear && !menu && !space.scene ? lakeAim : null, d = c ? P.pos.distanceTo(save.lake ? c : space.spots.wampo) : 0;
-      if (!c) { if (e.on) { e.style.opacity = 0; e.on = false; } }
+      if (!c) { lakeBox = null; if (e.on) { e.style.opacity = 0; e.on = false; } }
       else {
         const behind = aim(c, e), nx = aimX, ny = aimY, on = !behind && Math.abs(nx) < 0.86 && Math.abs(ny) < 0.8, m = max(Math.abs(nx) / 0.86, Math.abs(ny) / 0.7, 1e-3), ex = on ? nx : nx / m, ey = on ? ny : ny / m;
         const px = (ex * 0.5 + 0.5) * innerWidth, left = px > innerWidth * 0.6; let py = (-ey * 0.5 + 0.5) * innerHeight;
         const txt = `${save.lake ? 'The big dog' : 'The lake'} · ${kmTxt(d)}`, n = Math.ceil(txt.length * 1.32);
         // (off a HUD box: a few steps towards the middle of the screen)
         for (let k = 0; k < 6 && onHud(px, py, n, left); k++) py += (py < innerHeight / 2 ? 26 : -26) * hu;
+        lakeBox = labelBox(px, py, n, left);
         e.style.transform = `translate(${px.toFixed(1)}px,${py.toFixed(1)}px)`; e.firstChild.style.transform = `rotate(${(on ? PI : atan2(nx, ny)).toFixed(3)}rad)`;
         if (!e.nw) { e.nw = true; e.classList.add('nw', 'call'); }
         if (e.txt !== txt) { e.txt = txt; e.lastChild.textContent = txt; }
@@ -1565,7 +1570,7 @@ async function boot() {
     }
   }
   // remember where the duck is (every few seconds, and when the page is hidden)
-  const remember = () => { if (inRoom || space.world) return; save.at = [round(P.pos.x), round(P.pos.y), round(P.pos.z), +P.yaw.toFixed(2), P.mode]; store(save); };
+  const remember = () => { if (inRoom || space.world || keepAt) return; save.at = [round(P.pos.x), round(P.pos.y), round(P.pos.z), +P.yaw.toFixed(2), P.mode]; store(save); };
   setInterval(() => { if (!menu) { remember(); saves.touch(); } }, 4000);
   addEventListener('pagehide', remember); document.addEventListener('visibilitychange', () => { if (document.hidden) remember(); });
   // New game, Games: the game in play is kept in the list, the page reloads, and saves.js puts the other one in place
