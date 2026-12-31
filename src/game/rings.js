@@ -318,5 +318,5 @@ export function createRings({ scene, Q, on = {} }) {
   }
   // boxes: [left, top, right, bottom] in CSS pixels, W x H the window (the first 6 are used)
   function setHud(boxes, W, H) { uHud.value.forEach((v, i) => { const b = boxes[i]; if (b) v.set(b[0] / W, 1 - b[3] / H, b[2] / W, 1 - b[1] / H); else v.set(2, 2, 2, 2); }); }
-  return { mesh, data: a, layRow, updateRow, update, shift, warped, trails, nearestAhead, setHud, note: (i) => 523.25 * Math.pow(2, (PENTA[(i - 1) % 5] + 12 * floor((i - 1) / 5)) / 12), get total() { return total; }, set total(v) { total = v; } };
+  return { mesh, data: a, layRow, updateRow, update, view: (c) => pack(c, G.uTime.value), shift, warped, trails, nearestAhead, setHud, note: (i) => 523.25 * Math.pow(2, (PENTA[(i - 1) % 5] + 12 * floor((i - 1) / 5)) / 12), get total() { return total; }, set total(v) { total = v; } };
 }

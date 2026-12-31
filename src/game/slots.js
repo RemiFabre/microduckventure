@@ -10,7 +10,7 @@ const PIC = 96, PIC_CHARS = 5000;   // the picture: 96 x 96, at most 5000 charac
  * canvas, then the player's own view again. All in one task, so the browser never shows the other view. It costs two
  * frames: only at moments when nobody steers (the menu opens, the way out of the room).
  */
-export function createPortrait({ gl, scene, camera, camU, duck, P, G, floor }) {
+export function createPortrait({ gl, scene, camera, camU, duck, P, G, floor, views }) {   // (views(c): what is drawn only where the player looks, made ready for camera c)
   const cam = new THREE.PerspectiveCamera(40, 1, 0.05, 6000), at = new THREE.Vector3(), dir = new THREE.Vector3(), uCam = new THREE.Vector3(), low = new THREE.Vector3();
   const cv = document.createElement('canvas'); cv.width = cv.height = PIC;
   const c2 = cv.getContext('2d');
@@ -31,11 +31,13 @@ export function createPortrait({ gl, scene, camera, camU, duck, P, G, floor }) {
       cam.fov = 2 * Math.atan(Math.tan(17 * PI / 180) * ch / side) * 180 / PI; cam.aspect = cw / ch; cam.near = 0.1 * S; cam.far = camera.far;
       cam.lookAt(at); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
       G.uCam.value.copy(cam.position); see(cam); fx.blur = 0; fx.flash = 0; fx.vignette = 0; fx.veil = 0; // (the menu's veil is drawn by the game: not on the picture)
+      if (views) views(cam);
       gl.frame(scene, cam);
       c2.imageSmoothingQuality = 'high';
       c2.drawImage(gl.renderer.domElement, (cw - side) / 2, (ch - side) / 2, side, side, 0, 0, PIC, PIC);
     } finally {
       G.uCam.value.copy(uCam); see(camera); [fx.blur, fx.flash, fx.vignette, fx.veil] = was;
+      if (views) views(camera);
       gl.frame(scene, camera);
     }
     for (const q of [0.7, 0.55, 0.4, 0.25]) { const url = cv.toDataURL('image/jpeg', q); if (url.length <= PIC_CHARS) return url; }

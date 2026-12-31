@@ -1626,7 +1626,9 @@ async function boot() {
   addEventListener('pagehide', remember); document.addEventListener('visibilitychange', () => { if (document.hidden) remember(); });
   // New game, Games: the game in play is kept in the list, the page reloads, and saves.js puts the other one in place
   // (the cards, the Save button and the little picture of the duck: src/game/slots.js)
-  const portrait = createPortrait({ gl, scene, camera, camU: sea.camU, duck, P, G, floor: (x, z) => (space.world ? -1e9 : terrain(x, z)) });
+  // (the picture looks back at the duck: the ring trails, plants and fish drawn only where the player looks are made
+  // ready for its camera, then for the player's again)
+  const portrait = createPortrait({ gl, scene, camera, camU: sea.camU, duck, P, G, floor: (x, z) => (space.world ? -1e9 : terrain(x, z)), views: (c) => { for (const o of [rings, flora, life]) if (o.view) o.view(c); } });
   const snap = () => { if (inRoom || !saves.mine()) return; try { saves.setPic(portrait()); } catch (e) { console.warn('no picture', e); } };
   // at a pause, the save's picture is taken once the menu stands still (its veil in, the game frozen behind it: the
   // same picture). Taken at the instant of the pause, its two draws and its read back of the picture made one 60 to
