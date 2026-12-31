@@ -514,7 +514,7 @@ async function boot() {
   $('tricksBtn').onclick = () => { $('tricks').classList.add('on'); $('tricks').scrollTop = 0; }; $('tricksClose').onclick = () => $('tricks').classList.remove('on');
   addEventListener('keydown', (e) => { if (e.code === 'Escape') $('tricks').classList.remove('on'); });
   const showCreatures = () => { const n = `${creatures.count} of ${creatures.total}`; $('creaturesBtn').textContent = 'Creatures · ' + n; $('creaturesBtn').style.display = creatures.count ? '' : 'none'; $('creaturesN').textContent = n + (creatures.photos ? ' · ' + creatures.photos + ' in your album' : ''); $('creaturesList').innerHTML = creatures.html();
-    const intro = $('creaturesIntro'); if (intro) intro.textContent = (creatures.extra.length ? "They live on the Earth's lands and on the other worlds." : "They live on the Earth's lands.") + ' Come close to one to add it to the list; take a postcard of it (the camera button) for your album.'; };
+    const intro = $('creaturesIntro'); if (intro) intro.textContent = (creatures.extra.length > SEA.length ? "They live on the Earth's lands, in its sea and on the other worlds." : "They live on the Earth's lands and in its sea.") + ' Come close to one to add it to the list; take a postcard of it (the camera button) for your album.'; };
   const creatures = createCreatures({ scene, P, save, store, on: { change: () => showCreatures(), first(c, n, total) { tel.ev('creature', c.id); toastLater('New creature: ' + c.name, n + ' of ' + total + ' · ' + c.rarity + ' · it is in your journal', 3000); } } });
   creatures.extend(SEA); // (the sea's, noted by the sonar: src/game/sonar.js)
   if (params.get('creatures') === 'all') for (const c of creatures.list) creatures.hit(c.id, true); // (tests: all of them seen, without the words)
@@ -570,8 +570,10 @@ async function boot() {
     const wd = (space.worlds || []).find((w) => w.id === worldId); if (!wd || !spot) return false;
     unlock(4); space.toLocal(tw.copy(wd.c)); tv.copy(spot).sub(tw).normalize(); // the way up there
     tw.set(1, 0, 0).addScaledVector(tv, -tv.x).normalize(); // a way along the ground
-    tv.multiplyScalar(h).addScaledVector(tw, h * 0.8).add(spot);
-    player.place(tv.x, tv.z, tv.y); hold('jet'); P.yaw = P.cam.yaw = face(spot.x, spot.z); P.pitch = -0.9; return true; // (looking down at it: 0.8 h to the side, h up)
+    tv.multiplyScalar(h).addScaledVector(tw, h * 2.2).add(spot);
+    // (level, facing it, h up and 2.2 h to the side: the spot shows about a quarter of the way down the picture. Nose
+    // down, 0.8 h to the side, the duck flew ahead into the ground at its cruising pace, which looked like sinking)
+    player.place(tv.x, tv.z, tv.y); hold('jet'); P.yaw = P.cam.yaw = face(spot.x, spot.z); return true;
   };
   const GO = {
     spout() { const s = storm.home; unlock(2); save.ride = 2; save.sky = 0; store(save); applyParts(); onEarth(s.x, 2, s.z, () => labRides.toSpout()); return 'The waterspout'; }, // FROM LAB
@@ -993,9 +995,12 @@ async function boot() {
   addEventListener('keydown', (e) => { if (e.code === 'Escape') { const p = ['about', 'opts', 'games'].find((id) => $(id).classList.contains('on')); if (p) panel(p, false); } });
 
   let inRoom = false, room = null;
-  // ---- the sonar (src/game/sonar.js, after "Sonar Trails", a player's version): key P or its button, in the sea only
+  // ---- the sonar (src/game/sonar.js, after "Sonar Trails", a player's version): key P or its button, in the sea only.
+  // can(): 2 in the sea (under water, swimming, or in the boat: its height over the water under it, swells and all), 1
+  // out of it for a moment (a leap, a beach: a ring already out runs on), 0 gone from the sea (flying, space, a room, a menu)
   const sonar = createSonar({ scene, P, life, audio, btn: $('sonar'), sound: () => soundOn, saw: (id) => creatures.hit(id),
-    can: () => !menu && !inRoom && !intro.on && !space.world && !space.scene && !journal.isOpen() && !postcard.isOpen() && !P.dry && P.pos.y < (P.mode === 'boat' ? 2 : 0.6) && P.mode !== 'fly' && P.mode !== 'jet' && terrain(P.pos.x, P.pos.z) < -1.5 });
+    can: () => menu || inRoom || intro.on || space.world || space.scene || P.dry || P.sky || P.mode === 'fly' || P.mode === 'jet' ? 0
+      : !journal.isOpen() && !postcard.isOpen() && P.pos.y < (P.mode === 'boat' ? P.water + 4 : 0.6) && terrain(P.pos.x, P.pos.z) < -1.5 ? 2 : 1 });
   const lookStore = { get() { try { return JSON.parse(sget('duckventure.look.v1') || 'null'); } catch { return null; } } };
   const roomCtx = { THREE, renderer, canvas, createDuck, lookStore, lightUniforms, audio: { context: () => audio.context(), get out() { return audio.out; } }, quality: { tier: Q.roomTier }, ui: $('ui'), requestExit: () => exitRoom() };
   const roomSize = () => { const s = gl.st, k = Math.min(1, Math.sqrt((Q.soft ? Math.max(s.W * s.H, 3e5) : Q.cls >= 5 ? 1280 * 720 : Q.mob ? 1600 * 900 : 2560 * 1440) / (s.DW * s.DH))); const w = Math.max(2, Math.round(s.DW * k)), h = Math.max(2, Math.round(s.DH * k)); renderer.setSize(w, h, false); return [w, h]; };

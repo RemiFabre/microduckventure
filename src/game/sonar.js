@@ -39,9 +39,9 @@ export function createSonar({ scene, P, life, audio, btn, can, sound, saw }) {
   const uWall = { value: 0 }, found = [];
   const wall = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20), worldMaterial({ vert: V_WALL, frag: F_WALL, uniforms: { uWall }, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
   wall.visible = wall.frustumCulled = false; wall.renderOrder = 17; scene.add(wall);
-  let age = LIFE, wait = 0, shown = false;
+  let age = LIFE, wait = 0, shown = false, off = 1;
   function ping() {
-    if (wait > 0 || !can()) return false;
+    if (wait > 0 || !shown) return false;
     age = 0; wait = WAIT; if (sound()) audio.sonar();
     life.wake(P.pos, Math.random() < GOLD, Math.atan2(P.fwd.z, P.fwd.x));
     return true;
@@ -49,8 +49,10 @@ export function createSonar({ scene, P, life, audio, btn, can, sound, saw }) {
   btn.onclick = () => { ping(); btn.blur(); };
   addEventListener('keydown', (e) => { if (e.code === 'KeyP' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.closest?.('input, textarea, select') && ping()) e.preventDefault(); });
   return { ping, update(dt) {
-    const ok = can(); wait = Math.max(0, wait - dt);
-    if (ok !== shown) { shown = ok; btn.style.display = ok ? '' : 'none'; }
+    const lv = can(); wait = Math.max(0, wait - dt);
+    off = lv > 1 ? 0 : off + dt; // (out of the sea for half a second before the button hides: a swell, a leap)
+    const show = lv > 0 && off < 0.5, ok = lv > 0; // (ok: a ring already out runs on, unless the duck has left the sea for real)
+    if (show !== shown) { shown = show; btn.style.display = show ? '' : 'none'; }
     btn.style.setProperty('--w', wait / WAIT); // (the button fills again as it gets ready)
     if (age >= LIFE) return;
     const was = age; age = Math.min(LIFE, age + dt);
