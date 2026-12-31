@@ -263,8 +263,10 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
       // under water the duck is in a hop most of the time, and a jump that waited for the ground was mostly lost
       if (P.hopLeft > 0) P.hopLeft -= dt;
       if (P.mode === 'walk' && !swimOff && P.grounded && I.boost && mag > 0.3 && deep && !big) { vel.y = 3.4; P.grounded = false; P.hopLeft = 1.2; events.onHop?.(); }
+      if (P.grounded || !backIn) P.dropOk = !backIn;
+      const drop = !P.grounded && backIn && P.dropOk && !deep && P.grav < 0.6 ? 45 * pow(S, 0.5) : 0;
       if (P.mode !== 'walk') { /* pushed off this frame: the swim or the flight takes over */ }
-      else if (!P.grounded) { vel.y -= g * dt; pos.y += vel.y * dt; if (pos.y <= h) { pos.y = h; const hard = min(1, -vel.y / (12 * Sw)); vel.y = 0; P.grounded = true; P.hopLeft = 0; events.onStep?.(0.5 + 0.5 * hard, true); if (big) C.shake = P.pow.stomp ? 2 : 1; } }
+      else if (!P.grounded) { vel.y -= (g + drop) * dt; pos.y += vel.y * dt; if (pos.y <= h) { pos.y = h; const hard = min(1, -vel.y / (12 * Sw)); vel.y = 0; P.grounded = true; P.hopLeft = 0; events.onStep?.(0.5 + 0.5 * hard, true); if (big) C.shake = P.pow.stomp ? 2 : 1; } }
       // (the ground falls away sheer, more than 4 m at once: off a cliff, the duck falls; it slid down 55 m in a tenth of a
       // second over Lake Wampo's waterfalls, the camera left on the cliff top and then through the rock)
       else if (pos.y - h > 4 * S) { P.grounded = false; vel.y = min(vel.y, 0); }
