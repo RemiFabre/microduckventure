@@ -259,6 +259,7 @@ export function createNewYear(ctx) {
       const x = c.x + sx * d, z = c.z + sz * d;
       a = Math.max(a, Math.atan2(Math.max(terrain(x, z), 0) + 4 - c.y, d));
     }
+    if (land && land.skyline) a = Math.max(a, land.skyline(c.x, c.y, c.z, yaw, 0.3, 700));
     return a;
   }
   // a show burst somewhere in front of the camera, launched from the ground or the sea below it
@@ -273,8 +274,10 @@ export function createNewYear(ctx) {
     // in the view's upper part, and always over what hides the sky ahead (opt.half: a picture's half height, as an angle)
     let pitch = opt.ndc !== undefined ? c0 + Math.atan(opt.ndc * Math.tan(vf)) : c0 + vf * ((opt.lo ?? 0.05) + rnd() * (opt.hi ?? 0.7));
     const ground = P.pos.y - Math.max(terrain(P.pos.x, P.pos.z), 0) < 30;   // (on foot, swimming, in the boat: houses and trees round about)
-    pitch = Math.max(pitch, S.block + (opt.half || 0) + 0.05, ground ? (opt.elevG || 0.24) : (opt.elev || 0.12));
-    pitch = Math.min(pitch, c0 + Math.atan((opt.cap ?? 0.85) * Math.tan(vf)));   // (but in the picture: the year under the bar at the top of the screen)
+    const need = S.block + (opt.half || 0) + 0.05, cap = opt.cap ?? 0.85, nNeed = Math.tan(need - c0) / Math.tan(vf);
+    pitch = Math.max(pitch, need, ground ? (opt.elevG || 0.24) : (opt.elev || 0.12));
+    // but in the picture: the year under the bar at the top of the screen (higher in it, to capHi, only to clear a roof)
+    pitch = Math.min(pitch, c0 + Math.atan(Math.min(opt.capHi ?? cap, Math.max(cap, nNeed)) * Math.tan(vf)));
     const d = (opt.near || 260) + rnd() * (opt.far || 380);
     const x = camera.position.x + Math.sin(yaw) * d, z = camera.position.z - Math.cos(yaw) * d;
     const gy = Math.max(terrain(x, z), 0);
@@ -394,7 +397,7 @@ body:not(.g) #nyBig, body.scene #nyBig { display: none; }
         const on = !S.noLift && onEarth && !under && P.speed < 4 && (S.phase === 'show' || S.phase === 'count' || S.phase === 'finale' || (S.phase === 'after' && S.finT < 20));
         if ((S.blockT -= dt) <= 0) { S.blockT = 0.5; camF.set(0, 0, -1).applyQuaternion(camera.quaternion); S.block = blockAt(Math.atan2(camF.x, -camF.z)); }
         const air = P.mode === 'fly' || P.mode === 'jet', fin = S.phase === 'count' || S.phase === 'finale' || S.phase === 'after';
-        const tgt = on ? (air ? 0.14 : fin ? 0.44 : 0.3) + Math.min(0.2, Math.max(0, S.block - 0.12)) : 0;
+        const tgt = on ? (air ? 0.14 : fin ? 0.44 : 0.3) + Math.min(0.26, Math.max(0, S.block - 0.12)) : 0;
         S.lift += (tgt - S.lift) * Math.min(1, dt * 0.8);
         if (Math.abs(S.lift - S.liftOn) > 1e-4) { X.pitch += S.lift - S.liftOn; S.liftOn = S.lift; }
       } }
@@ -406,7 +409,7 @@ body:not(.g) #nyBig, body.scene #nyBig { display: none; }
           const st = f.step++;
           // (the year once "Happy New Year!" has gone: launched at 2.5 s, it bursts at 4.0 s and shines until about 9.4 s,
           // alone in the middle of the picture: only small bursts at its edges meanwhile; the duck and the hearts after it)
-          if (st === 7) showBurst({ kind: 'year', near: 520, far: 20, spread: 0, ndc: 0.38, cap: 0.42, half: 0.15, elev: 0.28, elevG: 0.5, T: 1.5, minH: 95, R: 38, o: { light: 1.2 } });
+          if (st === 7) showBurst({ kind: 'year', near: 520, far: 20, spread: 0, ndc: 0.38, cap: 0.42, capHi: 0.58, half: 0.15, elev: 0.28, elevG: 0.5, T: 1.5, minH: 95, R: 38, o: { light: 1.2 } });
           else if (st === 23) showBurst({ kind: 'duck', near: 300, far: 60, spread: 0.3, lo: 0.25, hi: 0.25, R: 60 });
           else if (st === 25 || st === 26) showBurst({ kind: 'heart', near: 280, far: 120, spread: 0.6, R: 55, o: { c1: st === 25 ? 'pink' : 'red' } });
           else if (st >= 30) showBurst({ kind: 'willow', near: 240, far: 260, spread: 1.0, R: 75 });

@@ -659,10 +659,26 @@ export function createLand({ Q, scene }) {
     let b = -1, bd = 1e18; for (let i = 0; i < NCELL; i++) { if (!vPos[i * 3 + 2]) continue; const d = hypot(vPos[i * 3] - x, vPos[i * 3 + 1] - z); if (d < bd) { bd = d; b = i; } }
     return b < 0 ? null : { x: vPos[b * 3], z: vPos[b * 3 + 1], d: bd };
   }
+  // how high the buildings ahead rise, seen from (cx, cy, cz) looking along yaw (sin, -cos), within hw radians either
+  // side and dmax metres: an angle above the level (-1 when none). For what must show over the roofs (the New Year's show)
+  const TALL = { [K_HOUSE]: [11.5, 7], [K_CHURCH]: [32, 14], [K_MILL]: [29, 13], [K_LIGHT]: [22, 6], [K_ADOBE]: [10, 7] };
+  function skyline(cx, cy, cz, yaw, hw, dmax) {
+    let a = -1; const sx = sin(yaw), sz = -cos(yaw);
+    for (let i = 0; i < NCELL; i++) {
+      const n = vN[i]; if (!n || hypot(vPos[i * 3] - cx, vPos[i * 3 + 1] - cz) > dmax + 400) continue;
+      for (let k = 0; k < n; k++) {
+        const o = (i * PERV + k) * 8, t = TALL[floor(vData[o + 5] + 0.001) & 15]; if (!t) continue;
+        const dx = vData[o] - cx, dz = vData[o + 2] - cz, along = dx * sx + dz * sz, d = hypot(dx, dz), w = t[1] * vData[o + 3];
+        if (along <= 0 || d > dmax || abs(atan2(dx * sz - dz * sx, along)) - atan2(w, d) > hw) continue;
+        a = max(a, atan2(vData[o + 1] + t[0] * vData[o + 3] - cy, max(1, d - w)));
+      }
+    }
+    return a;
+  }
   // for tests and captures: where the nearest lighthouse in the lists is
   function nearestLighthouse(x, z) {
     let b = -1, bd = 1e18; const A = lightL.arr; for (let i = 0; i < lightL.n; i++) { const d = hypot(A[i * 8] - x, A[i * 8 + 2] - z); if (d < bd) { bd = d; b = i; } }
     return b < 0 ? null : { x: A[b * 8], y: A[b * 8 + 1], z: A[b * 8 + 2], d: bd };
   }
-  return { group, update, stomp, stats, nearestVillage, nearestLighthouse, beams };
+  return { group, update, stomp, stats, nearestVillage, nearestLighthouse, skyline, beams };
 }
