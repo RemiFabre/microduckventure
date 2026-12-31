@@ -1331,8 +1331,7 @@ async function boot() {
       if (t !== goalText) { goalText = t; goal.innerHTML = t; if (time - nestFit.t > 0.5 || time < nestFit.t || !nestFit.left) { nestFit.t = time; fitNest(); } }
       if (space.scene === 'pet' && !(space.world && space.world.id === 'wampo')) space.scene = null;
       body.classList.toggle('scene', !!space.scene && !menu);
-      // and the words held during it wait 5 s more, so that the gem's card comes alone (a trick met in the tunnel came out
-      // with it)
+      if (space.scene && !sceneWas && laterNow && $('toast').classList.contains('on') && $('toast').dataset.low === '1') { laterQ.unshift(laterNow.q); laterNow = null; clearTimeout(toast.t); $('toast').classList.remove('on'); toast.box = null; }
       if (space.scene) sceneWas = true; else if (sceneWas) { sceneWas = false; sceneQuiet = performance.now() + 5000; }
       { const was = sceneHold; sceneHold = !!space.scene || performance.now() < sceneQuiet;
         if (was && !sceneHold) for (let i = laterQ.length - 1; i >= 0; i--) if (laterQ[i][4]) laterQ.splice(i, 1); }
