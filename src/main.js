@@ -1155,13 +1155,13 @@ async function boot() {
     if (perf.n < 4096) perf.list[perf.n] = dtr; perf.n++; perf.sum += dtr; if (dtr > perf.max) perf.max = dtr;
     const tDt = window.__fixedDt || 0; if (tDt) dt = tDt;
 
-    if (inRoom) { aState.mode = 'room'; room.update(dt, time); room.render(); tel.tick(dt, document.visibilityState === 'visible', 'room', null); return; } // (the game's sound steps back in the room, and its tune stops)
+    if (inRoom) { aState.mode = 'room'; room.update(dt, time); room.render(); return; } // (the game's sound steps back in the room, and its tune stops)
     if (!menu && !lowRate && dtr > 0 && dtr < 250) { hzGaps[hzN++ % 90] = dtr; if (hzN % 90 === 0) hz = recheckRefresh(hzGaps, hz); }
     gl.st.hz = hz; if (!lowRate) gl.adapt(dtr, menu, CAP && FPS > 0 ? Math.max(1, Math.floor(1000 / FPS / hz + 0.2)) * hz : hz); // (20 frames a second behind the menu are a choice, not a slow GPU. A frame is judged by the interval it was meant for: the cap's step on the screen's refresh measured at boot, at 60 Hz too, where a missed refresh is the judder the eye sees; never by the gaps between callbacks, which grow with the load)
     if (!menu) gl.place(worldId() + (!space.world && storm.pos.distanceTo(P.pos) < 700 ? ' storm' : '')); // (each place keeps its own quality rung: the storm's never dims the fair sky)
     if (gl.st.W !== lastW || gl.st.H !== lastH) { lastW = gl.st.W; lastH = gl.st.H; camera.aspect = lastW / lastH; camera.updateProjectionMatrix(); }
 
-    if ((menu && played || postcard.isOpen() || postcard.isBusy()) && !auto.on && !tDt && !goWait) { time -= dt; G.uTime.value = time; aState.speed = 0; aState.boost = 0; gl.frame(scene, camera); tel.tick(dt, false, 'menu'); return; }   // (the play data's clock runs on in a pause: a paused player still counts as playing now. Only the HUD's tick sent the heartbeat, so a pause over 2 minutes dropped out of the count)
+    if ((menu && played || postcard.isOpen() || postcard.isBusy()) && !auto.on && !tDt && !goWait) { time -= dt; G.uTime.value = time; aState.speed = 0; aState.boost = 0; gl.frame(scene, camera); return; }
     if (DV.pilot && !menu && !inRoom) pilot(dt);
     P.vmax = space.clearance < 1e8 ? 0.5 * space.clearance : Infinity;   // gears: no faster than half the distance to the nearest ground per second
     // once a game, out among the stars: why most stars have no name
@@ -1735,7 +1735,10 @@ async function boot() {
   await say('Ready', 1);
   setTimeout(() => Q.keep('load', ''), 15e3);
   body.className = 'm' + (body.classList.contains('t') ? ' t' : '');
-  if (params.has('start')) start(params.get('start'));
+  if (params.has('start')) { start(params.get('start'));
+    // (a "Before the last gem" game, once made, is a game like any other: the address no longer asks for it, so a reload
+    // (a change of graphics in Options, a phone's tab come back) resumes it instead of making it over again)
+    if (params.get('start') === 'lastgem' && save.test === 'lastgem') try { const q = new URLSearchParams(location.search); q.delete('start'); const s = q.toString().replace(/=(&|$)/g, '$1'); history.replaceState(history.state, '', location.pathname + (s ? '?' + s : '') + location.hash); } catch (e) { /* the address stays */ } }
   if (params.has('goto') && lab.go(params.get('goto'))) { params.delete('goto'); params.set('play', ''); } // LAB: the lab's own ids first (spout, comet, ...; the Lab panel), and straight into the game as the game's own ?goto does
   if (params.has('goto')) setTimeout(() => go(params.get('goto')), 600); // ?goto=pit, ramp, storm, summit, far, home, space, a world's or a vehicle's id, star, reactor, volcano, hole
   if (params.has('at')) { // ?at=x,z[,height above the ground]: put the duck there (looks and tests far from home)
