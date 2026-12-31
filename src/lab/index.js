@@ -8,6 +8,8 @@
 // The jump menu (straight to places, to test faster) is here too:
 // a "Lab" panel on the first screen, the L key or the LAB pill while playing, and ?goto=<id> in the address.
 // ============================================================================
+import { createSpout } from './spout.js';
+import { createCometSurf } from './comet.js';
 import { createMantaRide } from './manta.js';
 import { createStunts } from './stunts.js';
 import { createSkySea, SKY_Y, SKY_R } from './skysea.js';
@@ -21,6 +23,7 @@ import { createSlingshot } from './slingshot.js';
 import { createHoleLap } from './holelap.js';
 import { createRoute } from './route.js';
 import { createVersionsPill } from './versions.js';
+import { createStormFx } from './stormfx.js';
 import { setGround } from '../world/terrain.js';
 import { createStorm } from '../game/storm.js';
 import * as THREE from 'three';
@@ -38,7 +41,37 @@ export function createLab(ctx) {
 
   // Ideas 4 and 5 and the storm's mood went into the main game. Built on a
   // game that has them (ctx.rides = its labRides), the lab uses the game's own and adds only the rest.
-  const { spout, sfx, surf } = ctx.rides;   // (the main game always hands its own: src/game/rides.js. The lab's old copies are gone)
+  const rides = ctx.rides || null;
+  let spout, sfx, surf;
+  if (rides) { ({ spout, sfx, surf } = rides); }
+  else {
+    // ---- idea 4: the waterspout
+    spout = createSpout({ scene, P, home: storm.home });
+    P.ride = spout.wrapRide(P.ride);
+    spout.sound(audio);
+    spout.on = {
+      near(inBoat) { toast('A waterspout!', inBoat ? 'Sail the boat into it' : 'Come back in the boat: it lifts you up', 3000); },
+      lift() { audio.boostKick(); audio.splash(1); buzz([20, 40, 20, 40, 20]); flash.v = max(flash.v, 0.3); toast('Waterspout!', 'Steer to spin · push up to climb faster · ' + (touchUI() ? 'HOP' : 'Space') + ' throws you where the bow points', 3000); },
+      top() { buzz([15, 30, 15]); toast('The top', 'Aim the bow, then ' + (touchUI() ? 'HOP' : 'Space') + ' · push up + ' + (touchUI() ? 'HOP' : 'Space') + ': into the storm cloud', 3400); },
+      cloud() { audio.boostKick(); buzz([20, 30, 20, 30, 40]); flash.v = max(flash.v, 0.5); }, // (up through the storm cloud's middle, where the Current gem hangs: the game says the rest)
+      fling() { audio.trail(); buzz([10, 30, 10]); },
+      land(turns) { toast('Waterspout ride', turns ? turns * 360 + '!' : 'Splash!', 2400); },
+      gust() { audio.boostKick(); toast('Updraft', 'The waterspout spins you up', 1500); },
+    };
+    // the storm's mood round the cloud: grey, rain, gusts on the sea, lightning that lights the scene, thunder
+    sfx = createStormFx({ scene, P, storm, spout, audio, flash, G: ctx.G });
+
+    // ---- idea 5: comet surfing (the boat rides a comet's tail up to its head)
+    surf = createCometSurf({ scene, P, space: ctx.space, player, boat: ctx.boat, duck: ctx.duck, hasBoat: () => !!ctx.save.got.boat,
+      can(on) { if (on) P.can.boat = true; else ctx.applyParts(); } });
+    P.ride = surf.wrapRide(P.ride);
+    surf.on = {
+      offer() { toast('A comet!', 'Fly into its tail: your boat surfs it', 3200); },
+      noBoat() { toast('A comet\'s tail', 'With the boat you could surf it', 2600); },
+      start() { audio.boostKick(); audio.chirp(); buzz([15, 30, 15, 30]); flash.v = max(flash.v, 0.6); toast('Comet surfing!', 'Steer to carve and spin · ' + (touchUI() ? 'HOP' : 'Space') + ' jumps off', 2800); },
+      end(turns, km) { audio.trail(); buzz([10, 30, 10, 30, 40]); flash.v = max(flash.v, 0.7); setTimeout(() => toast('Comet surfed · ' + km.toLocaleString('en-US') + ' km', turns ? turns * 360 + '! · speed surge' : 'Speed surge', 2800), 1700); }, // (after the game's own speed toasts: the throw crosses escape speed)
+    };
+  }
 
   // ---- idea 10: ride a manta
   const manta = createMantaRide({ scene, P, life: ctx.life, can(on) { if (on) { P.can.fly = false; P.can.boat = false; } else ctx.applyParts(); } });
@@ -421,14 +454,16 @@ export function createLab(ctx) {
 
   const api = {
     spout, surf, manta, stunts, sky, ghost, storm, sfx, lava, fall, splash, writer, sling, holeLap, route, versions, go, GOTO, spaceToLocal: (p) => ctx.space.toLocal(p), holeHole: () => (ctx.space.hole ? ctx.space.hole.state : null), // (tests)
-    frame(I) { if (ctx.isMenu()) return; /* (the menu's input is the game's shared idle one: never write in it) */ P.jumpEdge = !!(I && I.jump); oneFly(); lava.frame(I); holeLap.frame(I); writer.frame(smokeKey || smokeBtn); manta.frame(I); stunts.frame(I); },
+    frame(I) { if (ctx.isMenu()) return; /* (the menu's input is the game's shared idle one: never write in it) */ P.jumpEdge = !!(I && I.jump); oneFly(); if (!rides) { spout.frame(I); surf.frame(I); } lava.frame(I); holeLap.frame(I); writer.frame(smokeKey || smokeBtn); manta.frame(I); stunts.frame(I); },
     update(dt, camera, away) {
       if (pendingRace && !ctx.isMenu()) { const r = pendingRace; pendingRace = null; ghost.race(r); }
       ghost.update(dt, ctx.isMenu());
-      if (ownStorm) storm.update(dt, camera, P, away); lava.update(dt, camera, away); fall.update(dt, camera, away); splash.update(dt); writer.update(dt, camera, away, ctx.isMenu()); sling.update(dt, camera, away); holeLap.update(dt); route.update(dt); if (ctx.isMenu()) lapEl.style.display = 'none'; if (ctx.isMenu()) heatEl.style.display = 'none'; manta.update(dt, away); mantaCardStep(dt); stunts.update(dt, away, ctx.duck); sky.update(dt, camera, away);
+      if (ownStorm) storm.update(dt, camera, P, away); if (!rides) { spout.update(dt, camera, away); sfx.update(dt, camera, away); surf.update(dt, camera, away); } lava.update(dt, camera, away); fall.update(dt, camera, away); splash.update(dt); writer.update(dt, camera, away, ctx.isMenu()); sling.update(dt, camera, away); holeLap.update(dt); route.update(dt); if (ctx.isMenu()) lapEl.style.display = 'none'; if (ctx.isMenu()) heatEl.style.display = 'none'; manta.update(dt, away); mantaCardStep(dt); stunts.update(dt, away, ctx.duck); sky.update(dt, camera, away);
+      if (!rides) surf.lean();
+      if (!rides && surf.st.ended) { surf.st.ended = false; if (!P.skyBoat) ctx.moorBoat(); } // (the game moored the boat where the surf ended: put it away; unless the boat sails on in the sky, the game's own)
     },
-    post() {},
-    trick(turns) { if (sky.st.mode === 'drop' || sky.st.mode === 'fall') { sky.landed(turns); return true; } return false; },
+    post(glfx) { if (!rides) sfx.post(glfx); },
+    trick(turns) { if (!rides && spout.st.mode === 'flung') { spout.landed(turns); return true; } if (sky.st.mode === 'drop' || sky.st.mode === 'fall') { sky.landed(turns); return true; } return false; },
   };
   return api;
 }

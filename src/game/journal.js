@@ -182,7 +182,7 @@ export function createJournal({ root = document.body, save, tricks, creatures, g
         const p = pic(b);
         return `<button class="cell glass${b.rarity === 'rare' ? ' gold' : ''}" data-i="${i}" aria-label="${esc(b.name)}"><span class="pic"${p ? ` style="background-image:url(${esc(p)})"` : ''}>${p ? '' : svg(b.icon || I.paw)}</span><strong>${esc(b.name)}</strong>${b.rarity ? `<em class="${esc(b.rarity)}">${esc(b.rarity)}</em>` : ''}</button>`;
       }).join('')}</div><p class="note"></p>`;
-      pick(body.querySelector('.grid'), (i) => { const b = list[i]; note(seen(b) ? `${esc(b.name)}<small>${esc(b.how || '')}${pic(b) ? '' : ' · Its photo: the camera button while it is in sight'}</small>` : 'Not seen yet<small>Its name shows once you have come close to it.</small>'); });
+      pick(body.querySelector('.grid'), (i) => { const b = list[i]; note(seen(b) ? `${esc(b.name)}<small>${esc(b.how || '')}${pic(b) ? '' : ' · Its photo: the camera button while it is in sight'}</small>` : `Not seen yet<small>${esc(b.hint || 'Its name shows once you have come close to it')}.</small>`); });
     },
     places() {
       const list = spots(), got = (p) => !!p.found || (Array.isArray(save.places) && save.places.includes(p.id));

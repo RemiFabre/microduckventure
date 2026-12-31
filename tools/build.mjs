@@ -52,3 +52,9 @@ writeFileSync(out, html);
 const gz = gzipSync(Buffer.from(html), { level: 9 }).length;
 if (glsl) { const g = glsl.stats; console.log(`shaders: ${g.done} shrunk (${(g.before / 1024).toFixed(0)} -> ${(g.after / 1024).toFixed(0)} kB), ${g.skipped} left as written`); }
 console.log(`${path.relative(root, out)}: ${(html.length / 1024).toFixed(0)} kB, ${(gz / 1024).toFixed(0)} kB gzipped${dev ? ' (dev)' : ''}`);
+// the page's weight: the main game's page stays under 1,990,000 bytes. Over that, a warning; with --max-bytes N (the main
+// game's release build: --max-bytes 1990000) the build fails instead (exit 1), the page written but not to be pushed.
+// Player versions may weigh up to 3 MB: their builder passes its own cap, or none and only reads the warning.
+{ const bytes = Buffer.byteLength(html), mi = process.argv.indexOf('--max-bytes'), cap = mi > 0 ? Number(process.argv[mi + 1]) : 1990000;
+  if (!dev && Number.isFinite(cap) && bytes > cap) { console.error(`SIZE: ${bytes} bytes, ${bytes - cap} over the cap of ${cap}`); if (mi > 0) process.exit(1); }
+  else if (!dev && mi > 0) console.log(`size: ${bytes} bytes, ${cap - bytes} under the cap of ${cap}`); }
