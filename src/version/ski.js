@@ -293,7 +293,7 @@ body.skiing #goal,body.skiing #gems,body.skiing #arrow,body.skiing #arrowD,body.
   }
   // the ski area (the hut, the piste, the run-out): the game's own goal line, arrow and gear meter step aside, and its
   // first-minute guide waits (main.js asks holdsGuide)
-  let inArea = false;
+  let inArea = false, warmed = false;
   const camMine = { p: 0, d: 1, u: 0 };   // what the skis add to the camera (P.cam.fx), taken back off the piste
   const holdsGuide = () => inArea;
   // the picture on the piste: a screen full of sunlit snow made the game's bloom a white veil over everything (pure red
@@ -303,6 +303,8 @@ body.skiing #goal,body.skiing #gems,body.skiing #arrow,body.skiing #arrowD,body.
   function look(fx) { lookT += ((inArea ? 1 : 0) - lookT) * 0.05; if (lookT < 0.001) return; fx.bloom *= 1 - (1 - lookK.bloom) * lookT; fx.exposure *= 1 - (1 - lookK.exposure) * lookT; }
   // ---- each frame, before player.update
   function pre(dt, I) {
+    // a head start on the course's shaders, once (they were built on first sight: frames up to 27 ms on a phone profile)
+    if (!warmed && window.DV && window.DV.renderer) { warmed = true; try { const D = window.DV; if (D.renderer.compileAsync) D.renderer.compileAsync(group, D.camera, D.scene).catch(() => {}); } catch {} }
     toCourse(P.pos.x, P.pos.z, cs);
     const area = !!K || (cs[0] > -COURSE.before - 25 && cs[0] < COURSE.L + COURSE.after + 30 && Math.abs(cs[1]) < COURSE.W + COURSE.WB + 15 && P.pos.y < pisteH(cs[0]) + 60);
     if (area !== inArea) {
