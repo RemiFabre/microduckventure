@@ -81,20 +81,26 @@ export function createSki(ctx) {
   domePts.push(new THREE.Vector2(1, -0.3));
   instanced(new THREE.LatheGeometry(domePts.reverse(), 16), mat(0xdfe7f5, { roughness: 1 }), LAYOUT.moguls, (o, p, q, s) => { fromCourse(o.s, o.t, xz); p.set(xz[0], terrain(xz[0], xz[1]) - 0.02, xz[1]); q.setFromAxisAngle(new V3(-COURSE.uz, 0, COURSE.ux), -Math.atan(pisteSlopeAt(o.s))); s.set(o.R, o.H, o.R); });
   // kickers: a curved ramp of packed snow with a blue lip
+  // (shaded so it reads against the snow: pale bands across its face, blue-grey sides)
   const kickGeo = (() => {
-    const g = new THREE.BoxGeometry(1, 1, 1, 1, 1, 10), pa = g.attributes.position;
-    for (let i = 0; i < pa.count; i++) { const u = pa.getZ(i) + 0.5, top = pa.getY(i) > 0; pa.setY(i, top ? Math.pow(u, LAYOUT.kickers[0].exp) : -0.6); }
-    g.computeVertexNormals(); return g;
+    const g = new THREE.BoxGeometry(1, 1, 1, 1, 1, 12), pa = g.attributes.position, nr = g.attributes.normal, col = [];
+    for (let i = 0; i < pa.count; i++) {
+      const u = pa.getZ(i) + 0.5, top = pa.getY(i) > 0, face = nr.getY(i) > 0.5;
+      pa.setY(i, top ? Math.pow(u, LAYOUT.kickers[0].exp) : -0.6);
+      if (face) { if (Math.round(u * 12) % 2) col.push(0.42, 0.56, 0.82); else col.push(0.24, 0.36, 0.66); } else col.push(0.12, 0.16, 0.26);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
   })();
+  const kickMat = mat(0xffffff, { vertexColors: true }), lipMat = mat(0xff6a10, { emissive: 0x401400 });
   for (const k of LAYOUT.kickers) {
-    const m = new THREE.Mesh(kickGeo, mat(0xb9cbe6, { roughness: 0.9 }));
+    const m = new THREE.Mesh(kickGeo, kickMat);
     const p0 = at(k.s - k.len / 2, k.t); m.position.copy(p0);
     m.quaternion.setFromAxisAngle(new V3(0, 1, 0), Math.atan2(COURSE.ux, COURSE.uz));
     // the ramp's scale: its length along the run, its width, its lip; tilted with the piste
     const sl = (pisteH(k.s - k.len) - pisteH(k.s)) / k.len; m.rotateX(Math.atan(sl));
     m.scale.set(k.wid, k.lip, k.len); group.add(m);
-    const lip = new THREE.Mesh(new THREE.BoxGeometry(k.wid, 0.12, 0.35), mat(0x2a6ff0, { emissive: 0x0a2a80 }));
-    lip.position.copy(at(k.s - 0.15, k.t, k.lip)); lip.quaternion.copy(m.quaternion); group.add(lip);
+    // the lip: an orange edge on the ramp's own top (a child of the ramp, in its unit box)
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.1 / k.lip, 0.3 / k.len), lipMat); lip.position.set(0, 1 - 0.04 / k.lip, 0.5 - 0.15 / k.len); m.add(lip);
   }
   // the gates: two poles with a panel each, red and blue in turn; the next one to pass glows a little
   const poleGeo = new THREE.CylinderGeometry(0.06, 0.06, 3, 6).translate(0, 1.5, 0), panelGeo = new THREE.BoxGeometry(1.25, 1.05, 0.04).translate(0, 2.3, 0);
