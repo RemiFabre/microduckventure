@@ -36,7 +36,7 @@ try {
       const A = DV.creatures.uniforms.uA.value, B = DV.creatures.uniforms.uB.value, l = DV.creatures.pool.filter((o) => o.on && o.c.id === id), o = l[0]; if (!o) return null;
       const gaps = l.filter((q) => !(q.c.hop && q.amp > 0.02)).map((q) => +(A[q.slot * 4 + 1] - DV.terrain(q.x, q.z)).toFixed(3));
       // a close look: from the front, a little to its side, on the sunny side
-      const s = o.c.size, r = { hedgehog: 2.2, rabbit: 2.2, crab: 2.4, lizard: 3.4, fennec: 3, penguin: 3.4, sheep: 4, walrus: 5.5, camel: 7.5, stag: 7.5, yeti: 8 }[id], a = o.yaw + 0.75, x = o.x + Math.sin(a) * r, z = o.z - Math.cos(a) * r, tall = { yeti: 3.4, camel: 2.6, stag: 3, walrus: 1.6, sheep: 1.2, penguin: 1.4, rabbit: 1, fennec: 1.2, lizard: 0.4, crab: 0.6 }[id] * s;
+      const s = o.c.size, r = { hedgehog: 2.2, rabbit: 2.2, crab: 2.4, lizard: 3.4, fennec: 3, penguin: 3.4, sheep: 4, walrus: 5.5, camel: 7.5, stag: 7.5, yeti: 8 }[id], a = o.yaw + 0.75, x = o.x + Math.sin(a) * r, z = o.z - Math.cos(a) * r, tall = { yeti: 3.4, camel: 2.6, stag: 3, walrus: 1.6, sheep: 1.2, penguin: 1.4, rabbit: 1, fennec: 1.2, lizard: 0.4, crab: 0.6, hedgehog: 0.5 }[id] * s;
       DV.free = { pos: [x, Math.max(o.y + tall * 0.75, DV.terrain(x, z) + 0.5), z], look: [o.x, o.y + tall * 0.48, o.z], fov: 42 };
       return { live: l.length, gaps, amp: +o.amp.toFixed(2) };
     }, id);
