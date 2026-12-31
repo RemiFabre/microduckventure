@@ -40,7 +40,7 @@ void main() {
   float d = clamp(length(vUv), 0., 1.), a = clamp((1. - d * d) * (1.25 - d) * vA * .9, 0., 1.);
   // lit like the game's clouds and spray (a fixed white looked grey against the sky)
   vec3 V = normalize(vW - uCam);
-  vec3 col = applyMedium(vec3(.95, .97, 1.) * (1.1 + .55 * SUNC * (.5 + .5 * max(uSun.y, 0.))) + SUNC * .5 * pow(max(dot(V, uSun), 0.), 6.), vW);
+  vec3 col = applyMedium(vec3(.95, .97, 1.) * (1.1 * SKL + .55 * SUNC * (.5 + .5 * max(uSun.y, 0.))) + SUNC * .5 * pow(max(dot(V, uSun), 0.), 6.), vW);
   fragColor = vec4(col * a, a);
 }`;
 const V_MARK = /* glsl */`

@@ -410,7 +410,7 @@ export function createWampo({ Q }, U, L, F, big, wd) {
   function update(dt, camera, camU, time, st, pU) {
     const dW = camU.distanceTo(wd.c), alt = dW - wd.r;
     uSea.value.w = dW - V.lake;
-    sunG.copy(G.uSun.value);
+    sunG.copy(G.uSun0.value);
     const fovK = 2 / (camera.projectionMatrix.elements[5] * Math.max(G.uRes.value.y, 1));
     const awake = reachy.update(F, camU, dt, time, st.open, sunG, fovK, 0.34 * Math.max(0, Math.min(1, (RS - dW) / 1800)));
     // the cloud opens as the giant wakes; it is open at once for whoever is already under it

@@ -135,7 +135,7 @@ void main() {
   vec3 c = E * (.1 + ca * 1.15) * vCol * (max(ndl, 0.) + tr) * ao + vCol * am;
   // a faint glow, brightest at the tips (the carpets, the feathers)
   c += vCol * vK.y * (.012 + 1.6 * dot(am + E * .25, vec3(.1, .5, .5))) * (.25 + .75 * vUv.y * vUv.y);
-  c += vCol * vK.y * (.02 + ss(.78, 1., vUv.y) * .1); // a faint glow of their own, brightest at the tips
+  c += vCol * vK.y * (.02 + ss(.78, 1., vUv.y) * .1) * (1. + 5. * uNk.z); // a faint glow of their own, brightest at the tips (much more at night)
   fragColor = fin(applyMedium(c, vWp));
 }`;
 

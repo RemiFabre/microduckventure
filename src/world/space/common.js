@@ -15,7 +15,7 @@ export const EARTH_W = WORLD;   // the game's Earth repeats every EARTH_W metres
 // the trip goes away from the sun's side of the sky (the moon and its rocks are lit from above and behind the
 // duck, never seen against the glare), and the ring around the moon shows its sunlit face to home.
 export function layout() {
-  const S = G.uSun.value, up = new THREE.Vector3(0, 1, 0);
+  const S = G.uSun0.value, up = new THREE.Vector3(0, 1, 0);
   const sunAz = new THREE.Vector3(S.x, 0, S.z).normalize();          // towards the sun, along the ground
   const a = sunAz.clone().multiplyScalar(-1);                        // away from it
   const p = new THREE.Vector3(-a.z, 0, a.x);                         // across
@@ -201,7 +201,12 @@ export function makeUniforms(L) {
   };
 }
 
+// (space's materials keep space's own sun, full and fixed: the Earth's day and night, src/game/daynight.js, is the
+// Earth's. GLSL_COMMON's uSun and SUNC are the Earth's light; from here on they name space's sun.)
 export const SPACE_GLSL = /* glsl */`
+#undef SUNC
+#define SUNC vec3(1.7, 1.6, 1.45)
+#define uSun uSun0
 uniform sampler2D uMap;
 uniform vec4 uSp;
 uniform vec4 uSp2;

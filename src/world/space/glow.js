@@ -80,7 +80,7 @@ export function createGlow(ctx, U, L) {
     a[o + 8] = 0.10; a[o + 9] = 0.16; a[o + 10] = 0.30; a[o + 11] = 2.5;
   }
   // comets: slow ellipses high above; centre, two half axes, turns per second, phase, head radius, tail length, colour
-  const S = G.uSun.value;
+  const S = G.uSun0.value;
   const comets = [
     { c: L.at(60, 300, -120), e1: L.at(260, 30, 60), e2: L.at(-40, 20, 200), w: 0.0045, ph: 0.6, hw: 3 * KM, len: 190 * KM, col: [0.9, 0.95, 1] },
     { c: L.at(-500, 520, 300), e1: L.at(300, -60, 500), e2: L.at(380, 120, -260), w: 0.0030, ph: 2.1, hw: 8 * KM, len: 520 * KM, col: [1, 0.9, 0.75] },

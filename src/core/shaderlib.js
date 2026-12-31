@@ -6,11 +6,24 @@
 import * as THREE from 'three';
 import { ATMO_GLSL } from '../world/sky/atmo.js';
 
+// Space's sun: fixed in the universe (space is laid out from it, src/world/space/common.js), in the game's current
+// axes (main.js turns it with the game's coordinates). Space's materials light with it; the Earth's light is uSun,
+// which src/game/daynight.js moves with the time of day (the sun, or the moon at night) and hands back to this one
+// high above the Earth and on the other worlds.
+export const SUN0 = new THREE.Vector3(0.27, 1, -0.24).normalize();
 // One object per uniform, shared by reference: main.js updates the values once per frame.
 export const G = {
   uTime: { value: 0 },
   uCam: { value: new THREE.Vector3() },
-  uSun: { value: new THREE.Vector3(0.27, 1, -0.24).normalize() },
+  uSun: { value: SUN0.clone() },
+  uSun0: { value: SUN0 },
+  uSunT: { value: SUN0.clone() },                     // the true sun (it may be under the horizon): the sky's glow and disc
+  uLc: { value: new THREE.Vector3(1.7, 1.6, 1.45) }, // the light's colour (SUNC): the sun's, gold at dusk, the moon's at night
+  uAmbK: { value: new THREE.Vector3(1, 1, 1) },       // the sky's light, against a clear day's
+  uNk: { value: new THREE.Vector4(1, 0, 0, 0) },      // day sky, dusk, night (stars), lamps lit
+  uSunC: { value: new THREE.Vector3(1, 1, 1) },       // the sun's disc: its colour and how much of it shows
+  uMoonC: { value: new THREE.Vector3(0, 0, 0) },      // the moon's disc (along uSun at night)
+  uStarM: { value: new THREE.Matrix3() },             // the stars' frame (daynight.js)
   uWaterTex: { value: null },   // r = caustic, ba = sea surface slope (animated, tiling)
   uDetailTex: { value: null },  // rg = slope, b = height, a = mottling (rock detail, tiling)
   uNoiseF: { value: null },
@@ -42,6 +55,7 @@ precision highp int;
 uniform float uTime;
 uniform vec3 uCam;
 uniform vec3 uSun;
+uniform vec3 uSun0, uSunT, uLc, uAmbK, uSunC, uMoonC; uniform vec4 uNk; uniform mat3 uStarM; // day and night (src/game/daynight.js)
 uniform sampler2D uWaterTex;
 uniform sampler2D uDetailTex;
 uniform vec4 uDuck;
@@ -67,14 +81,16 @@ const vec3 SIG = vec3(.058, .0235, .0195);   // extinction per metre
 const vec3 KD = vec3(.056, .0245, .0170);    // downwelling attenuation per metre
 const vec3 KDL = KD * vec3(.72, .8, .85);       // the same for what lights things: a little more light and colour reaches the deep floor // sea pass
 const vec3 WCOL = vec3(.16, .58, .90);
-const vec3 SUNC = vec3(1.7, 1.6, 1.45);
+#define SUNC uLc
+#define LK (uLc * vec3(.5882, .625, .6897))   // the light against a clear day's sun (1 at noon, a little at night)
+#define SKL (uAmbK * .6 + LK * .4)              // what lights white things in the open: the sun and the sky together
 // light scattered into an underwater ray of length d that starts at ro (ro.y <= 0)
 vec3 fogIn(vec3 ro, vec3 rd, float d) {
   vec3 a = SIG - KD * rd.y;
   a = mix(a, vec3(1e-4), step(abs(a), vec3(1e-4)));
   vec3 I = (1. - exp(-a * d)) / a;
   float mu = max(dot(rd, uSun), 0.), m2 = mu * mu;
-  return WCOL * SIG * exp(KD * min(ro.y, 0.)) * I * (1.22 + .3 * m2 * m2);
+  return WCOL * SIG * exp(KD * min(ro.y, 0.)) * I * (1.22 + .3 * m2 * m2) * (uAmbK * .35 + LK * .65);
 }
 ${ATMO_GLSL}
 // the planet's curve: a world point as the camera sees it from high up (use it for gl_Position only)
@@ -126,8 +142,8 @@ vec3 sunE(float y) {
 // ambient light on a normal n: the blue-green glow of the water, or the sky
 vec3 amb(vec3 p, vec3 n, float sky) {
   float up = n.y * .5 + .5;
-  if (p.y > 0.) return mix(vec3(.30, .28, .24), vec3(.55, .75, 1.), up) * 1.5 * (.3 + .7 * sky);
-  return vec3(.22, .60, .80) * exp(KDL * p.y * 1.2) /* sea pass */ * (.3 + .7 * sky) * (.24 + .76 * up * up) * 1.3 * (.55 + .45 * sat(-p.y / 30.)) + vec3(.003, .010, .016);
+  if (p.y > 0.) return mix(vec3(.30, .28, .24), vec3(.55, .75, 1.), up) * 1.5 * (.3 + .7 * sky) * uAmbK;
+  return (vec3(.22, .60, .80) * exp(KDL * p.y * 1.2) /* sea pass */ * (.3 + .7 * sky) * (.24 + .76 * up * up) * 1.3 * (.55 + .45 * sat(-p.y / 30.)) + vec3(.003, .010, .016)) * uAmbK;
 }
 // sea pass: how much kelp stands between a point under water and the sun (0..1): dark lanes in the light shafts and
 // dappled shade on the floor, as Abyssal Garden's shadow map gives (this world has none: a map of the columns stands in)
@@ -140,7 +156,7 @@ float kelpShade(vec3 p) {
 }
 vec3 sideLight(vec3 p, vec3 n, float open) {
   if (p.y > 0.) return vec3(0.);
-  return WCOL * exp(KD * p.y) * open * (1. - abs(n.y)) * .7;
+  return WCOL * exp(KD * p.y) * open * (1. - abs(n.y)) * .7 * uAmbK;
 }
 vec4 fin(vec3 c) { return vec4(min(max(c, vec3(0.)), vec3(40.)), 1.); }
 `;

@@ -499,7 +499,7 @@ export function createUnder(air, { floorAt, S, V, pond, tier }) {
   let places = null, PC = null, box = null, finds = null;      // (found at the first frame: wampo.js's floor is not ready before)
   const list = [], note = (name, mesh, more = {}) => { const g = mesh.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3; mesh.frustumCulled = false; mesh.name = name; mesh.visible = false; group.add(mesh); const o = { name, mesh, triangles: n * (g.isInstancedBufferGeometry ? g.instanceCount : 1), draws: 1, ...more }; list.push(o); return o; };
   const mat = (vert, frag, uniforms, more = {}) => worldMaterial({ vert, frag, uniforms: { ...air, ...uniforms }, ...more });
-  const sunL = (P) => { const s = G.uSun.value, l = [air.uX, air.uY, air.uZ].map((u) => s.dot(u.value)), v = new V3(...l); return [v.dot(P.x), v.dot(P.up), v.dot(P.z)]; };
+  const sunL = (P) => { const s = G.uSun0.value, l = [air.uX, air.uY, air.uZ].map((u) => s.dot(u.value)), v = new V3(...l); return [v.dot(P.x), v.dot(P.up), v.dot(P.z)]; };
 
   // ---- the box round the camera, the swimmers, the bubbles: small, made when first shown
   const uBar = { value: new THREE.Vector4((DOG.lo[0] + DOG.hi[0]) / 2 * S, (DOG.lo[2] + DOG.hi[2]) / 2 * S, 1 / ((DOG.hi[0] - DOG.lo[0]) / 2 * S + 100), 1 / ((DOG.hi[2] - DOG.lo[2]) / 2 * S + 120)) };

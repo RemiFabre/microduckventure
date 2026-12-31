@@ -9,7 +9,7 @@ in vec4 iP; uniform vec3 uC; uniform vec3 uSun; out vec2 vUv; out vec3 vOff; out
 void main() { vec4 mv = viewMatrix * vec4(uC + iP.xyz, 1.); vD = -mv.z; mv.xy += position.xy * iP.w; gl_Position = projectionMatrix * mv; vUv = position.xy; vOff = iP.xyz;
   vSun = normalize((viewMatrix * vec4(uSun, 0.)).xyz); }`;
 const F_PUFF = /* glsl */`
-precision highp float; in vec2 vUv; in vec3 vOff; in float vD; in vec3 vSun; uniform float uFlash; uniform vec3 uFp; uniform float uOn; uniform float uTime; uniform float uGloom;
+precision highp float; in vec2 vUv; in vec3 vOff; in float vD; in vec3 vSun; uniform float uFlash; uniform vec3 uFp; uniform float uOn; uniform float uTime; uniform float uGloom; uniform vec3 uAmbK, uLc;
 layout(location = 0) out highp vec4 fragColor;
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
@@ -31,6 +31,7 @@ void main() {
   vec3 col = mix(mix(vec3(.06, .07, .1), vec3(.36, .39, .48), top * top), mix(vec3(.3, .32, .4), vec3(1.7, 1.78, 2.), top * top), near)
            * (.5 + .8 * sun) * (.8 + .4 * b);
   col += mix(vec3(.08, .09, .11), vec3(.75, .78, .88), near) * smoothstep(.35, .9, r) * (.3 + .7 * top);
+  col *= uAmbK * .6 + uLc * vec3(.235, .25, .276);   // (the light of the hour: shaderlib.js SKL)
   col += vec3(1., .9, .5) * uFlash * 2.4 * exp(-length(vOff - uFp) / 80.);
   // close to the lens a puff thins out, so that flying through it is flying in a dark mist
   fragColor = vec4(col, a * .86 * uOn * smoothstep(4., 60., vD) * (1. - smoothstep(6000., 8000., vD)));
@@ -51,7 +52,7 @@ export function createStorm({ scene, x, z, y = 420, on = {} }) {
     iP[i * 4] = cos(a) * r; iP[i * 4 + 2] = sin(a) * r * 0.75; iP[i * 4 + 1] = -40 + up * up * 200 * (1 - r / 270); iP[i * 4 + 3] = 75 + rnd() * 60;
   }
   g.setAttribute('iP', new THREE.InstancedBufferAttribute(iP, 4)); g.instanceCount = NP;
-  const u = { uC: { value: new THREE.Vector3(x, y, z) }, uFlash: { value: 0 }, uFp: { value: new THREE.Vector3() }, uOn: { value: 1 }, uBolt: { value: 0 }, uSun: G.uSun, uTime: G.uTime, uGloom: G.uGloom };
+  const u = { uC: { value: new THREE.Vector3(x, y, z) }, uFlash: { value: 0 }, uFp: { value: new THREE.Vector3() }, uOn: { value: 1 }, uBolt: { value: 0 }, uSun: G.uSun, uTime: G.uTime, uGloom: G.uGloom, uAmbK: G.uAmbK, uLc: G.uLc };
   const puffs = new THREE.Mesh(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: V_PUFF, fragmentShader: F_PUFF, uniforms: u, transparent: true, depthWrite: false }));
   puffs.frustumCulled = false; puffs.renderOrder = 21; group.add(puffs);
   const bp = new Float32Array((NSEG + 1) * 6), bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(bp, 3));

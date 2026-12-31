@@ -11,7 +11,7 @@ const vec3 SUN_WARM = vec3(1., .78, .50);
 // sky, the desert a tan horizon under a deep zenith.
 vec3 skyAirB(vec3 rd, vec4 bw) {
   float y = max(rd.y, 0.);
-  float mu = max(dot(rd, uSun), 0.);
+  float mu = max(dot(rd, uSunT), 0.);
   // out of the air (uSpace -> 1) the gradient squeezes down onto the horizon and the zenith goes black
   float k = mix(1., 9., uSpace);
   float t = 1. - exp(-y * 3.2 * k);                       // 0 on the horizon, 1 overhead
@@ -26,6 +26,15 @@ vec3 skyAirB(vec3 rd, vec4 bw) {
   // a warm wash around the sun and along the horizon under it
   c += SUN_WARM * (pow(mu, 5.) * .16 + pow(mu, 40.) * .30) * (1. - .5 * t);
   c = mix(c, c * vec3(1.06, 1.0, .90) + vec3(.05, .03, 0.), (1. - t) * pow(mu, 3.) * .6);
+  // day and night (src/game/daynight.js): the day's sky fades; at dusk a violet sky with an orange glow over the
+  // place where the sun goes down; at night a deep blue, darker overhead
+  if (uNk.x < .999) {
+    vec2 sh = uSunT.xz + vec2(1e-4, 0.);
+    float side = pow(sat(dot(normalize(rd.xz + vec2(1e-4, 0.)), normalize(sh)) * .5 + .5), 2.5);
+    vec3 dk = vec3(.17, .14, .30) * (1. - t * .55) + vec3(2.3, .78, .20) * side * exp(-y * 4.2) + vec3(1.7, .62, .22) * pow(max(dot(rd, uSunT), 0.), 6.) * 1.2;
+    vec3 nk = mix(vec3(.020, .034, .080), vec3(.006, .011, .032), t);
+    c = c * uNk.x + dk * uNk.y + nk * uNk.z;
+  }
   float fade = (1. - uSpace) * mix(1., exp(-y * 14.), uSpace);
   return c * 2.2 * fade;
 }
@@ -43,10 +52,15 @@ float cirrus(vec3 rd) {
 // the colour of the sky along a direction (HDR, linear; the sun disc is in it)
 vec3 skyCol(vec3 rd) {
   vec3 c = skyAir(rd);
-  float mu = max(dot(rd, uSun), 0.);
+  float mu = max(dot(rd, uSunT), 0.);
   float ci = cirrus(rd);
-  c = mix(c, (vec3(.95, .97, 1.) * 2.5 + SUN_WARM * pow(mu, 8.) * 2.) * (1. - uSpace), ci);
-  c += SUN_WARM * (pow(mu, 400.) * .9 + pow(mu, 3000.) * 36.) * (1. - uSpace) * (1. - ci * .6);
+  c = mix(c, (vec3(.95, .97, 1.) * 2.5 * (uAmbK * .7 + LK * .3) + SUN_WARM * uSunC * pow(mu, 8.) * 2. + vec3(1.5, .62, .42) * uNk.y * 1.3) * (1. - uSpace), ci);
+  c += SUN_WARM * uSunC * (pow(mu, 400.) * .9 + pow(mu, 3000.) * 36.) * (1. - uSpace) * (1. - ci * .6);
+  if (uMoonC.x > 0.) {   // the moon (at night uSun is the moon: daynight.js), with grey seas on it
+    float mm = dot(rd, uSun), md = ss(.99984, .99991, mm);
+    float sea = md > 0. ? texture(uDetailTex, (rd.xz - uSun.xz) * 9. + .37).a : 0.;
+    c += uMoonC * (md * (.72 + .5 * ss(.35, .7, sea)) + pow(max(mm, 0.), 900.) * .35 + pow(max(mm, 0.), 40.) * .03) * (1. - uSpace) * (1. - ci * .5);
+  }
   c = mix(c, vec3(dot(c, vec3(.3, .5, .2))) * vec3(.30, .33, .38), uGloom * (1. - uSpace)); // FROM LAB: the storm's grey sky
   return c;
 }
@@ -67,5 +81,33 @@ vec3 airHaze(vec3 c, vec3 wp, vec3 rd, float da) {
   air = mix(air, vec3(dot(air, vec3(.3, .5, .2))) * vec3(.36, .39, .44), uGloom); // FROM LAB: grey distance in the storm
   float keep = 1. - uSpace;
   return mix(c, c * T + air * hz, keep);
+}
+`;
+
+// (fragment shaders only: it measures its pixels with fwidth)
+export const NIGHT_SKY_GLSL = /* glsl */`
+// the stars and the Milky Way, for the sky dome only (not in reflections: on the waves they would only flicker).
+// They are fixed to the sky's own frame (uStarM), which turns with the night.
+vec3 nightSky(vec3 rd) {
+  float k = uNk.z * (1. - uSpace) * ss(0., .12, rd.y);
+  if (k < .004) return vec3(0.);
+  vec3 q = rd * uStarM;
+  vec3 p = q * 150., id = floor(p), f = p - id - .5;
+  float h = h21(id.xy + id.z * 37.31 + 11.3), h2 = h21(id.zx * 1.71 + id.y * 9.17 + 3.1);
+  float w = max(length(fwidth(p)), 1e-3);
+  vec3 o = vec3(h, h2, fract(h * 7.31 + h2 * 3.17)) * .5 - .25;
+  float r = max(w * .75, .05), st = ss(r, r * .25, length(f - o)) * step(.952, h2);   // (about a pixel and a half, whatever the screen)
+  float b = pow(fract(h * 13.7), 6.) * 7. + .55;
+  vec3 col = mix(vec3(.75, .85, 1.2), vec3(1.2, .95, .7), fract(h * 3.3)) * b * st * (.8 + .2 * sin(uTime * 3. + h * 40.));
+  // the Milky Way: a band across the sky, cloudy, with a dark lane
+  float g = dot(q, vec3(.3511, .6081, .7120));
+  float band = exp(-g * g * 16.);
+  if (band > .01) {
+    vec2 u = vec2(dot(q, vec3(.9363, -.2280, -.2670)), g);
+    float n = texture(uDetailTex, u * vec2(.7, 2.6) + .31).a * .6 + texture(uDetailTex, u * vec2(2.3, 7.) + .7).a * .4;
+    float lane = ss(.1, .0, abs(g + .03 * sin(u.x * 9.))) * .65;
+    col += (vec3(.30, .36, .62) * (.25 + 1.1 * n * n) + vec3(.35, .28, .22) * band * n) * band * .45 * (1. - lane);
+  }
+  return col * k;
 }
 `;

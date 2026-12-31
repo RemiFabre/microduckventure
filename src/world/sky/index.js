@@ -41,7 +41,7 @@ void main() {
   vec2 q = vUv * .37 + vS.x * vec2(13.7, 7.3);
   float n = texture(uDetailTex, q).a, n2 = texture(uDetailTex, q * 2.9 + .41).a;
   float body = ss(1., .28, r + (n - .5) * .75 + (n2 - .5) * .28);
-  float a = body * vS.y * .9;
+  float a = body * vS.y * .9 * (1. - .6 * uNk.z);   // (thinner at night: the stars show between them)
   if (a < .004) discard;
   // the puff's own roundness plus where it sits in the cloud
   vec3 V = normalize(uCam - vWp);
@@ -50,12 +50,12 @@ void main() {
   float sun = sat(dot(N, uSun) * .62 + .46);
   sun = sun * sun * (.85 + .3 * n);
   float belly = ss(-.75, .35, vLump.y);                              // flat grey base, bright crown
-  vec3 shade = mix(vec3(.36, .44, .62), vec3(.62, .72, .90), belly) * 1.25;
-  vec3 lit = vec3(1., .965, .90) * 3.1;
+  vec3 shade = mix(vec3(.36, .44, .62), vec3(.62, .72, .90), belly) * 1.25 * uAmbK;
+  vec3 lit = vec3(1., .965, .90) * 3.1 * (LK * .8 + uAmbK * .2) + vec3(1.3, .55, .5) * uNk.y * 1.1;   // (gold, then rosy at dusk)
   vec3 c = mix(shade, lit, sun * (.35 + .65 * belly)) * mix(.86, 1., vS.z);
   // light coming through the thin edge when the sun is behind the cloud
   float mu = max(dot(-V, uSun), 0.);
-  c += vec3(1., .86, .62) * pow(mu, 9.) * (1. - body) * 3.5 + vec3(1., .9, .75) * pow(mu, 3.) * .25;
+  c += (vec3(1., .86, .62) * pow(mu, 9.) * (1. - body) * 3.5 + vec3(1., .9, .75) * pow(mu, 3.) * .25) * LK;
   c = mix(c, vec3(dot(c, vec3(.3, .5, .2))) * vec3(.2, .22, .26), uGloom); // FROM LAB: storm-dark clouds
   c = applyMedium(c, vWp);
   fragColor = vec4(min(c, vec3(40.)) * a, a);
@@ -87,7 +87,7 @@ ${GLSL_COMMON}${OUT}
 in vec2 vUv; in float vA;
 void main() {
   vec2 w = clamp(vUv, -1., 1.); float a = max((1. - w.x * w.x) * (1. - w.y * w.y) * vA * .30, 0.);
-  fragColor = vec4(vec3(2.4, 2.5, 2.6) * a, a);
+  fragColor = vec4(vec3(2.4, 2.5, 2.6) * SKL * a, a);
 }`;
 
 // weather near the camera: snow falling over the snow country (and high in the mountains), sand blowing low over

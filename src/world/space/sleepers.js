@@ -372,7 +372,7 @@ const BUILD = 80e3, SHOW = 150e3, V3 = THREE.Vector3;
 // direction along the ground at the lake
 export function createGiants(U, F, wd, m, f0) {
   const group = new THREE.Group(); group.name = 'lake giants';
-  const s0 = new V3().crossVectors(m, f0), sunU = F.dirToUniverse(G.uSun.value.clone()).normalize();   // (the sun never moves in the universe)
+  const s0 = new V3().crossVectors(m, f0), sunU = F.dirToUniverse(G.uSun0.value.clone()).normalize();   // (the sun never moves in the universe)
   const sky = { value: new THREE.Vector4(...(wd.look.sky || [0.5, 0.6, 0.8, 0.4])) }, air = { value: 1 };
   const list = MAKERS.map(([name, make]) => {
     const [far, way, nose] = PLACES[name], a = far / wd.r;
