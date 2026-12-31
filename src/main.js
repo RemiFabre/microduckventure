@@ -486,6 +486,7 @@ async function boot() {
   const takeCard = () => { if (menu || inRoom) return; audio.chirp(); postcard.take(); };
   $('shot').onclick = () => { $('shot').blur(); takeCard(); };
   addEventListener('keydown', (e) => { if (e.code === 'KeyC' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) takeCard(); });
+  addEventListener('click', (e) => { const b = e.detail > 0 && e.target.closest && e.target.closest('#hud button'); if (b) b.blur(); }, true);
   const showTricks = () => { const n = `${tricks.count} of ${tricks.total}`; $('tricksBtn').textContent = 'Tricks · ' + n; $('tricksBtn').style.display = save.got.palms || tricks.count ? '' : 'none'; $('tricksN').textContent = n; $('tricksList').innerHTML = tricks.html(); };
   let mach1Card = -1e9;   // (when the Mach 1 trick's card was shown: the speed milestone's own card then stays quiet)
   const tricks = createTricks({ P, save, store, on: { change: () => showTricks(), first(t, n, total) { tel.ev('trick', t.id); if (t.id === 'mach1') mach1Card = performance.now(); toastLater('New trick: ' + t.name, (t.id === 'mach1' ? 'The speed of sound, 343 m/s · ' : '') + n + ' of ' + total + ' · it is in your journal', 3000); } } });

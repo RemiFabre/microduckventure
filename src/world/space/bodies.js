@@ -259,7 +259,6 @@ void main() {
       }
       rim = max(rim, wv * ss(.28, 0., w0));
     }
-    if (!(inW && onV)) {
     vec3 w = triW(n);
     float sea = ss(.50, .64, tri(uMap, n * .33 + .17, w).r) * uTint.w;
     vec4 cr = (craters(n * 3.1 + 7.3) + craters(n * 8.9 + 2.1) * vec4(vec3(.8), .7)) * uLook.w;
@@ -578,7 +577,6 @@ void main() {
     if (uLamp.w > 0.) {   // a pool of light on the ground ahead of a vehicle
       vec3 lp = uCam + rd * t - uLamp.xyz; float al = dot(lp, uLampDir);
       if (al > 0. && al < 120.) { float sd = length(lp - uLampDir * al) / (1.1 + .38 * al); col += alb * vec3(1., .92, .72) * (uLamp.w * 1.7 * exp(-sd * sd * 2.2) * ss(0., 2.5, al) * ss(120., 50., al) / (1. + al * al * .0011)); }
-    }
     }
     if (inW && onV) {
       // seen from in the lake's water: its floor, or its surface from below
