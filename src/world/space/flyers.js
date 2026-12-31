@@ -221,8 +221,9 @@ function castWide() {
   return L;
 }
 
+let KINDS = null;
 export function flyersGeometry(wide) {
-  const kinds = [whale(), manta(), jelly(), turtle(), paper(), puffer(), tree(), bush(), butterfly()], L = wide ? castWide() : cast();
+  const kinds = KINDS || (KINDS = [whale(), manta(), jelly(), turtle(), paper(), puffer(), tree(), bush(), butterfly()]), L = wide ? castWide() : cast();
   let nv = 0, ni = 0; for (const o of L) { nv += kinds[o.kind].P.length / 3; ni += kinds[o.kind].I.length; }
   const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), pt = new Float32Array(nv), A = new Float32Array(nv * 4), Bw = new Float32Array(nv * 4), C = new Float32Array(nv * 4);
   const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
@@ -230,8 +231,11 @@ export function flyersGeometry(wide) {
   for (const o of L) {
     const K = kinds[o.kind], n = K.P.length / 3;
     pos.set(K.P, o0 * 3); nrm.set(K.N, o0 * 3);
-    const a = [o.c[0], o.c[1], o.R, o.th], b = [o.w, o.h, o.bob, o.yaw], c = [o.size, o.hue, o.ph, o.side];
-    for (let i = 0; i < n; i++) { pt[o0 + i] = o.kind * 8 + K.T[i]; A.set(a, (o0 + i) * 4); Bw.set(b, (o0 + i) * 4); C.set(c, (o0 + i) * 4); }
+    for (let i = 0; i < n; i++) {
+      const q = (o0 + i) * 4; pt[o0 + i] = o.kind * 8 + K.T[i];
+      A[q] = o.c[0]; A[q + 1] = o.c[1]; A[q + 2] = o.R; A[q + 3] = o.th; Bw[q] = o.w; Bw[q + 1] = o.h; Bw[q + 2] = o.bob; Bw[q + 3] = o.yaw;
+      C[q] = o.size; C[q + 1] = o.hue; C[q + 2] = o.ph; C[q + 3] = o.side;
+    }
     for (let i = 0; i < K.I.length; i++) idx[i0 + i] = K.I[i] + o0;
     o0 += n; i0 += K.I.length;
   }

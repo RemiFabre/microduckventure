@@ -18,11 +18,25 @@ export function pondSD(u, v) {
 // the same as a picture for the shader: N by N texels over a square HALF metres either side of the bar's middle; a
 // byte holds 127.5 + metres / 6 (from 765 m inside to 765 m outside). uPondB = (1 / its side, 1530, 0, 1)
 export const POND_HALF = 5800;
+function sdOf(u, v, R, n) {   // pondSD with only the pieces R[0..n) of SEG
+  let d2 = 1e18, inside = false;
+  for (let k = 0; k < n; k++) {
+    const i = R[k], ax = SEG[i], ay = SEG[i + 1], ex = SEG[i + 2] - ax, ey = SEG[i + 3] - ay, px = u - ax, py = v - ay;
+    const h = Math.max(0, Math.min(1, (px * ex + py * ey) / (ex * ex + ey * ey))), qx = px - ex * h, qy = py - ey * h;
+    d2 = Math.min(d2, qx * qx + qy * qy);
+    if ((ay > v) !== (ay + ey > v) && u < ax + (v - ay) * ex / ey) inside = !inside;
+  }
+  return inside ? -Math.sqrt(d2) : Math.sqrt(d2);
+}
 export function pondTexture(THREE, N = 192) {
-  const data = new Uint8Array(N * N);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const u = ((i + 0.5) / N - 0.5) * 2 * POND_HALF, v = ((j + 0.5) / N - 0.5) * 2 * POND_HALF;
-    data[j * N + i] = Math.max(0, Math.min(255, Math.round(127.5 + pondSD(u, v) / 6)));
+  const data = new Uint8Array(N * N), R = new Int32Array(SEG.length / 4);
+  for (let j = 0; j < N; j++) {
+    const v = ((j + 0.5) / N - 0.5) * 2 * POND_HALF; let n = 0;
+    for (let i = 0; i < SEG.length; i += 4) if (Math.min(SEG[i + 1], SEG[i + 3]) - 766 < v && Math.max(SEG[i + 1], SEG[i + 3]) + 766 > v) R[n++] = i;
+    for (let i = 0; i < N; i++) {
+      const u = ((i + 0.5) / N - 0.5) * 2 * POND_HALF;
+      data[j * N + i] = Math.max(0, Math.min(255, Math.round(127.5 + sdOf(u, v, R, n) / 6)));
+    }
   }
   const t = new THREE.DataTexture(data, N, N, THREE.RedFormat, THREE.UnsignedByteType);
   t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.needsUpdate = true;

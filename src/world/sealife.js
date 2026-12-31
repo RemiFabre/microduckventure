@@ -420,36 +420,12 @@ export function createSeaLife({ Q, scene, camU }) {
     const y = terrain(x, z) + pitDrop(x, z), ok = TO[4] < 0.02 && y < -14; // over the pit, not down in it
     d[o] = x; d[o + 1] = ok ? min(y + 4 + (i % 3) * 7 + 6 * u, -5) : 0; d[o + 2] = z; d[o + 3] = ok ? 9 + 16 * fract(u * 7.1) : 0;
   });
-  const fishV = { seen: new Uint8Array(NSCH), geo: null, b: null, s: null, every: false };   // (every: tests, all of them as before)
   {
-    const n = NSCH * PERSCH, b = new Float32Array(n * 4), s = new Float32Array(n); rseed(32); schools.b = b; schools.per = PERSCH; fishV.b = b; fishV.s = s;
+    const n = NSCH * PERSCH, b = new Float32Array(n * 4), s = new Float32Array(n); rseed(32); schools.b = b; schools.per = PERSCH;
     for (let i = 0; i < NSCH; i++) { const dir = rnd() < 0.5 ? 1 : -1, sz = rr(0.4, 0.62), ss = rnd(), sp = rr(1.4, 2.3); for (let k = 0; k < PERSCH; k++) { const j = i * PERSCH + k; b[j * 4] = rnd(); b[j * 4 + 1] = dir * sp / 16; b[j * 4 + 2] = sz; b[j * 4 + 3] = ss; s[j] = i; } }
     for (let j = NS0 * PERSCH; j < n; j++) { const i = s[j] - NS0; b[j * 4 + 1] *= 1.4; b[j * 4 + 2] = 0.3 + 0.015 * i; b[j * 4 + 3] = (i + 0.5) / NSN; } // sea pass: small, quick, bright
-    const m = new THREE.Mesh(fishV.geo = instGeo(MS.toGeometry(MS.fish()), { iB: { a: new Float32Array(n * 4), n: 4 }, iSlot: { a: new Float32Array(n), n: 1 } }, 0), worldMaterial({ vert: V_FISH, frag: F_FISH, uniforms: { uSlots: { value: schools.tex } }, side: THREE.DoubleSide }));
-    fishV.geo.attributes.iB.setUsage(THREE.DynamicDrawUsage); fishV.geo.attributes.iSlot.setUsage(THREE.DynamicDrawUsage);
+    const m = new THREE.Mesh(instGeo(MS.toGeometry(MS.fish()), { iB: { a: b, n: 4 }, iSlot: { a: s, n: 1 } }, n), worldMaterial({ vert: V_FISH, frag: F_FISH, uniforms: { uSlots: { value: schools.tex } }, side: THREE.DoubleSide }));
     m.frustumCulled = false; group.add(m);
-  }
-  // a school's fish stay within its radius and 13 m of its circle (their own wander, the scatter, their size)
-  function viewFish(camera) {
-    const d = schools.data, cp = camera.position, V = fishV; let ch = false;
-    frustum.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    for (let i = 0; i < NSCH; i++) {
-      const o = i * 4; let v = 0;
-      if (V.every) v = 1;
-      else if (d[o + 3] > 0) {
-        sph.center.set(d[o], d[o + 1], d[o + 2]); sph.radius = d[o + 3] + 15;
-        v = (i < NS0 || sph.center.distanceTo(cp) < 60) && frustum.intersectsSphere(sph) ? 1 : 0;
-      }
-      if (v !== V.seen[i]) { V.seen[i] = v; ch = true; }
-    }
-    if (!ch) return;
-    const gb = V.geo.attributes.iB, gs = V.geo.attributes.iSlot, A = gb.array, S = gs.array; let m = 0;
-    for (let i = 0; i < NSCH; i++) {
-      if (!V.seen[i]) continue;
-      for (let k = 0; k < PERSCH; k++) { const j = i * PERSCH + k; A[m * 4] = V.b[j * 4]; A[m * 4 + 1] = V.b[j * 4 + 1]; A[m * 4 + 2] = V.b[j * 4 + 2]; A[m * 4 + 3] = V.b[j * 4 + 3]; S[m] = V.s[j]; m++; }
-    }
-    V.geo.instanceCount = m;
-    for (const [at, k] of [[gb, 4], [gs, 1]]) { at.clearUpdateRanges(); at.addUpdateRange(0, max(m, 1) * k); at.needsUpdate = true; }
   }
   // mantas: big slow circles in mid water
   const NMAN = tier > 1 ? 4 : 8;
@@ -536,7 +512,6 @@ export function createSeaLife({ Q, scene, camU }) {
     uRockFar.value = 150 * G.uDet.value; uGardenFar.value = (tier > 1 ? 60 : 85) * G.uDet.value;
     updateProps(camera); schools.update(cp.x, cp.z); mantas.update(cp.x, cp.z); vents.update(cp.x, cp.z);
     nearSchools(cp, camera.matrixWorld.elements, dt); // sea pass
-    viewFish(camera);
     // the trail: more bubbles the faster the duck goes
     if (P && P.pos.y < -0.3 && P.mode !== 'walk') {
       trAcc += dt * (P.speed * 1.6 + 60 * P.boost);
@@ -548,5 +523,5 @@ export function createSeaLife({ Q, scene, camU }) {
       }
     }
   }
-  return { group, update, view: viewFish, emit, burst, addSetPiece, setPieces, solidsNear, stats: () => ({ propTris, propN }), dbg: { schools, mantas, vents, slotPos, slotOn, kindOf, NC, fish: fishV, viewFish } };
+  return { group, update, emit, burst, addSetPiece, setPieces, solidsNear, stats: () => ({ propTris, propN }), dbg: { schools, mantas, vents, slotPos, slotOn, kindOf, NC } };
 }

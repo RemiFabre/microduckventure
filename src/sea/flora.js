@@ -192,6 +192,7 @@ export function createFlora(ctx) {
   const grid = (n, c) => { const a = new Float32Array(n * n * 2); for (let i = 0; i < n * n; i++) { a[i * 2] = ((i % n) + rr(0.2, 0.8)) * c; a[i * 2 + 1] = (floor(i / n) + rr(0.2, 0.8)) * c; } return a; };
   const sxz = grid(NS, cs), cell = new Int32Array(NC * 2).fill(1 << 30), sxz2 = grid(NS2, cs2), cell2 = new Int32Array(NC2 * 2).fill(1 << 30);
   const live = new Uint16Array(NC * 3), nLive = [0, 0, 0, 0];
+  const sy = new Float32Array(NC * 2), sy2 = new Float32Array(NC2 * 2);   // each slot's plants: the middle of their heights, half their spread
   const put = (o, j, x, y, z, h, yaw, kind, w, sd) => { j *= 4; o.p[j] = x; o.p[j + 1] = y; o.p[j + 2] = z; o.p[j + 3] = h; o.q[j] = yaw; o.q[j + 1] = kind; o.q[j + 2] = w; o.q[j + 3] = sd; };
   const low = (x, z) => 0.5 + 0.5 * sstep(1.5, 5, hypot(x, z)); // the start's guide ring stays clear
   // the ground under a plant, or 1 where none grows (dry land, steep rock)
@@ -204,7 +205,7 @@ export function createFlora(ctx) {
     const x0 = sxz[i * 2] + kx * B, z0 = sxz[i * 2 + 1] + kz * B;
     const R = (k, s) => ihash(i * 131 + k, kx * 7919 + kz * 104729 + s, 17);
     const thin = 0.3 + 0.7 * sstep(PIT.r2 - 6, PIT.r2 + 12, pitDist(x0, z0));
-    const n = [0, 0, 0];
+    const n = [0, 0, 0]; let y0 = 1e9, y1 = -1e9;
     for (let k = 0; k < PER + MPER + FPER; k++) {
       const o = k < PER ? tuft : k < PER + MPER ? mat : fan, j = k < PER ? i * PER + k : k < PER + MPER ? i * MPER + k - PER : i * FPER + k - PER - MPER;
       o.p[j * 4 + 3] = 0;
@@ -215,6 +216,7 @@ export function createFlora(ctx) {
       const pr = o === tuft ? (pk === 2 ? 0.25 : 0.95) * d + 0.05 : o === mat ? (pk === 2 ? 1 : pk === 1 ? 0.5 : 0.12) * d : (pk === 1 ? 0.8 : 0.12) * d;
       if (u >= pr) continue;
       const y = ground(x, z, o === fan ? 0.62 : 0.82); if (y > 0) continue;
+      if (y < y0) y0 = y; if (y > y1) y1 = y;
       const lo = low(x, z), r5 = R(k, 5), r7 = R(k, 7), sd = R(k, 8), yaw = R(k, 6) * TAU;
       if (o === tuft) {
         const kind = pk === 1 && R(k, 4) < 0.35 ? 4 : (hue < 0.47) !== R(k, 4) < 0.2 ? 1 : 0;
@@ -227,11 +229,13 @@ export function createFlora(ctx) {
       }
     }
     for (let j = 0; j < 3; j++) { nLive[j] += n[j] - live[i * 3 + j]; live[i * 3 + j] = n[j]; }
+    sy[i * 2] = y0 <= y1 ? (y0 + y1) / 2 : 0; sy[i * 2 + 1] = y0 <= y1 ? (y1 - y0) / 2 : 0;
   }
   // a far slot: big clumps in the carpets and meadows (no fans; no plants near the start, where the near lists are)
   function fillFar(i, kx, kz) {
     const x0 = sxz2[i * 2] + kx * B2, z0 = sxz2[i * 2 + 1] + kz * B2;
     const R = (k, s) => ihash(i * 151 + k, kx * 6007 + kz * 92821 + s, 23);
+    let y0 = 1e9, y1 = -1e9;
     for (let k = 0; k < PER2; k++) {
       const j = i * PER2 + k; far.p[j * 4 + 3] = 0;
       const x = x0 + (R(k, 1) - 0.5) * cs2, z = z0 + (R(k, 2) - 0.5) * cs2;
@@ -239,18 +243,34 @@ export function createFlora(ctx) {
       const pk = kindAt(), hue = FL[2];
       if (R(k, 9) >= FL[0] * (pk === 2 ? 1 : 0.7) || hypot(x - PIT.x, z - PIT.z) < PIT.r2 + 6) continue;
       const y = ground(x, z, 0.82); if (y > 0) continue;
+      if (y < y0) y0 = y; if (y > y1) y1 = y;
       const kind = pk === 2 ? (hue > 0.5 ? 3 : 2) : hue < 0.47 ? 1 : 0;
       put(far, j, x, y - 0.08, z, (pk === 2 ? 0.35 : 0.6) + 0.35 * R(k, 5), R(k, 6) * TAU, kind, pk === 2 ? 0.05 : 0.04, R(k, 8));
     }
+    sy2[i * 2] = y0 <= y1 ? (y0 + y1) / 2 : 0; sy2[i * 2 + 1] = y0 <= y1 ? (y1 - y0) / 2 : 0;
   }
-  // the living plants packed at the front of a list: only they are drawn
-  const pack = (o) => {
-    const p = o.p, q = o.q, PA = o.P.array, QA = o.Q.array; let m = 0;
-    for (let j = 3; j < p.length; j += 4) if (p[j] > 0) { const a = j - 3, b = m * 4; PA[b] = p[a]; PA[b + 1] = p[a + 1]; PA[b + 2] = p[a + 2]; PA[b + 3] = p[j]; QA[b] = q[a]; QA[b + 1] = q[a + 1]; QA[b + 2] = q[a + 2]; QA[b + 3] = q[j]; m++; }
-    o.g.instanceCount = m;
+  const pack = (o, per, seen) => {
+    const p = o.p, q = o.q, PA = o.P.array, QA = o.Q.array; let m = 0, all = 0;
+    for (let j = 3; j < p.length; j += 4) if (p[j] > 0 && (all++, seen[((j - 3) >> 2) / per | 0])) { const a = j - 3, b = m * 4; PA[b] = p[a]; PA[b + 1] = p[a + 1]; PA[b + 2] = p[a + 2]; PA[b + 3] = p[j]; QA[b] = q[a]; QA[b + 1] = q[a + 1]; QA[b + 2] = q[a + 2]; QA[b + 3] = q[j]; m++; }
+    o.g.instanceCount = m; o.live = all;
     for (const at of [o.P, o.Q]) { at.clearUpdateRanges(); at.addUpdateRange(0, max(m, 1) * 4); at.needsUpdate = true; }
     return m;
   };
+  // which slots can show a plant: within the reach (metres, the shader's distance from the camera) and in the camera's
+  // view, each slot a sphere round its plants (their roots lie within half a cell of its middle; a plant and its sway
+  // stay within 2.5 m of its root). True when that changed.
+  const fr = new THREE.Frustum(), pmx = new THREE.Matrix4(), sph = new THREE.Sphere();
+  const seen = new Uint8Array(NC), seen2 = new Uint8Array(NC2); let every = false;   // (every: tests, all the slots as before)
+  function view(cp, xz, cl, side, c, n, ys, reach, out) {
+    let ch = false; const h = c * 0.75 + 2.5;
+    for (let i = 0; i < n; i++) {
+      const x = xz[i * 2] + cl[i * 2] * side, z = xz[i * 2 + 1] + cl[i * 2 + 1] * side, y = ys[i * 2], r = h + ys[i * 2 + 1];
+      const dx = x - cp.x, dy = y - cp.y, dz = z - cp.z; let v = 0;
+      if (every) v = 1; else if (Math.sqrt(dx * dx + dy * dy + dz * dz) - r <= reach) { sph.center.set(x, y, z); sph.radius = r; v = fr.intersectsSphere(sph) ? 1 : 0; }
+      if (v !== out[i]) { out[i] = v; ch = true; }
+    }
+    return ch;
+  }
   // slots that wrap land at the far edge of their square, out of sight: at most 6 of those are filled per frame
   // (a column of slots wrapping at once is a few hundred terrain samples); slots within reach are filled at once
   const wrapSlots = (cp, xz, cl, n, side, reach2, fill) => {
@@ -265,18 +285,26 @@ export function createFlora(ctx) {
     return c;
   };
   let wraps = 0;
+  // the slots drawn, for this camera (the player's, or the save picture's); n, w: the near and far slots changed
+  function look(camera, n = 0, w = 0) {
+    const cp = camera.position, det = G.uDet.value;
+    fr.setFromProjectionMatrix(pmx.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    if (view(cp, sxz, cell, B, cs, NC, sy, FAR * det + 1, seen) || n) { pack(tuft, PER, seen); pack(mat, MPER, seen); pack(fan, FPER, seen); }
+    if (far && (view(cp, sxz2, cell2, B2, cs2, NC2, sy2, FAR2 * det + 1, seen2) || w)) { pack(far, PER2, seen2); nLive[3] = far.live; }
+  }
   function update(dt, camera, P, env) {
     const cp = camera.position;
     const vis = cp.y < 20 && cp.y - terrain(cp.x, cp.z) < (far ? FAR2 : FAR) * G.uDet.value + 4;
     group.visible = vis;
     if (!vis) return false;
     const n = wrapSlots(cp, sxz, cell, NC, B, Math.min(FAR + 2, B / 2 - 1) ** 2, fillSlot);
-    if (n) { pack(tuft); pack(mat); pack(fan); }
-    if (far && wrapSlots(cp, sxz2, cell2, NC2, B2, Math.min(FAR2 + 2, B2 / 2 - 1) ** 2, fillFar)) nLive[3] = pack(far);
+    const w = far ? wrapSlots(cp, sxz2, cell2, NC2, B2, Math.min(FAR2 + 2, B2 / 2 - 1) ** 2, fillFar) : 0;
+    look(camera, n, w);
     wraps += n;
     return true;
   }
   const stats = () => ({ tier: t, slots: NC, tufts: nLive[0], clumps: nLive[1], fans: nLive[2], farClumps: nLive[3], cap: NC * (PER + MPER + FPER) + NC2 * PER2, far: FAR, far2: FAR2, wraps, tris: lists.map((o) => o.g.index.count / 3) });
   group.name = 'flora'; group.userData.stats = stats; // (tests find it by name)
-  return { group, update, stats };
+  group.userData.every = (v, camera) => { every = !!v; update(0, camera); return lists.map((o) => o.g.instanceCount); };
+  return { group, update, view: (c) => look(c), stats };
 }
