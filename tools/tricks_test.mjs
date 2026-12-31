@@ -67,7 +67,7 @@ await from('orbital', 'space', 0, 60000, 0, 1.2, 9000);
 // a whole trail: the duck is carried through each ring of the first trail there is
 await page.evaluate(() => DV.start('swim')); await page.waitForTimeout(600);
 R.trail = await page.evaluate(() => new Promise((res) => {
-  const g = DV.rings.mesh.geometry.attributes; let a = null; for (const k in g) if (g[k].data && g[k].data.stride === 12) a = g[k].data.array;
+  const g = DV.rings.mesh.geometry.attributes; let a = DV.rings.data || null; if (!a) for (const k in g) if (g[k].data && g[k].data.stride === 12) a = g[k].data.array;
   const t = a && DV.rings.trails.find((q) => q.on && !q.fixed); if (!t) return res('no trail here');
   const per = a.length / 12 / DV.rings.trails.length; let i = 0, side = -1, n = 0;
   (function f() { if (DV.tricks.done('trail') || n++ > 200 || i >= t.f.n) return setTimeout(() => res(DV.tricks.done('trail')), 100); const o = (t.i * per + i) * 12; DV.P.pos.set(a[o] + side * a[o + 4], a[o + 1] + side * a[o + 5], a[o + 2] + side * a[o + 6]); DV.P.vel.set(0, 0, 0); if (side > 0) i++; side = -side; requestAnimationFrame(f); })();
