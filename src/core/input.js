@@ -83,8 +83,7 @@ export function createInput(el, opts = {}) {
     if (!e.repeat) { keys.add(e.code); if (e.code === 'Space') jumpAt = performance.now(); onAny(); S.any = true; opts.onKey?.(e.code); }
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
-  const letGo = () => { keys.clear(); ptr = -1; S.stick.on = false; lvl = 1; liftAt = -1e9; wasTap = false; btnBrake = 0; btnBoost = 0; mouseBoost = 0; };
-  addEventListener('blur', letGo); document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
+  addEventListener('blur', () => { keys.clear(); ptr = -1; S.stick.on = false; lvl = 1; liftAt = -1e9; wasTap = false; btnBrake = 0; btnBoost = 0; mouseBoost = 0; });
   const K = (...c) => (c.some((k) => keys.has(k)) ? 1 : 0);
 
   // smoothed keyboard axes so a key press eases in like a stick
