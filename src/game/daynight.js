@@ -23,8 +23,6 @@ const D2R = Math.PI / 180, TAU = Math.PI * 2;
 const sat = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const ss = (a, b, x) => { const t = sat((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const SUNC0 = [1.7, 1.6, 1.45];
-// metres above the Earth: the duck stops turning with the Earth between these heights (the light's hand-over, below)
-const SPIN_LO = 30000, SPIN_HI = 60000;
 
 // laps: [x, z], the whole periods the duck went round in x and in z (the game keeps it in the save and counts the
 // world's wraps into it, modulo SPREAD: the clock's Earth repeats every SPREAD periods); its place on the clock's
@@ -45,9 +43,6 @@ export function createDayNight(laps = [0, 0]) {
   const latAt = (z) => LC + LA * Math.sin(PH0 - TAU * z / R);
   const lonAt = (x) => TAU * x / R;
   const ux = (x) => x + (laps[0] || 0) * WORLD, uz = (z) => z + (laps[1] || 0) * WORLD;   // (the place on the clock's Earth)
-  // how fast the Earth's ground slides under a duck at `alt` metres (m per second of the clock, towards the east):
-  // the speed at which the hour's line goes round (R / DAY_S), so that the hour under the duck holds
-  const spin = (alt) => ss(SPIN_LO, SPIN_HI, alt) * R / DAY_S;
   // the local time (hours) at x, for a clock of `secs`
   const hourAt = (secs, x) => { const h = START_H + st.offset + secs * 24 / DAY_S + lonAt(x) / TAU * 24; return ((h % 24) + 24) % 24; };
   // the sun's direction at (x, z) for a clock of `secs`, in the game's axes (x east, y up, -z north)
@@ -117,7 +112,7 @@ export function createDayNight(laps = [0, 0]) {
     G.uStarM.value.set(e1.x, e2.x, e3.x, e1.y, e2.y, e3.y, e1.z, e2.z, e3.z);
   }
   return {
-    update, sunAt, hourAt, nightHours, spin, st, DAY_S, SPREAD, laps,
+    update, sunAt, hourAt, nightHours, st, DAY_S, SPREAD, laps,
     get hour() { return st.hour; },
     // set the local time where the duck is now (hours); hold(h) keeps it there, hold(null) lets the clock run again
     set(h, secs, x) { st.offset += ((h - hourAt(secs, ux(x))) % 24 + 36) % 24 - 12; },

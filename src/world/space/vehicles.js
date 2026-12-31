@@ -560,7 +560,7 @@ export function createVehicles(U, F, worlds, bodies) {
   // every EARTH_W metres; the universe's x and z are the game's, give or take whole periods.
   const EARTH = { id: 'earth', name: 'the Earth', flat: true, c: new V3(), r: 0, g: 1, lat: null, ground: null };
   const wrapE = (x) => x - EARTH_W * Math.round(x / EARTH_W);
-  const groundE = (x, z) => (EARTH.ground ? EARTH.ground(wrapE(x + F.ex), wrapE(z + F.ez)) : 0);   // (F.ex: the Earth's turn, common.js)
+  const groundE = (x, z) => (EARTH.ground ? EARTH.ground(wrapE(x), wrapE(z)) : 0);
   const upAt = (wd, e, out) => (wd.flat ? out.set(0, 1, 0) : out.copy(e).normalize());
   let camG = null;   // the camera, in the game's coordinates (a thing on the Earth is drawn at its nearest copy)
   const onGround = (wd, e, out) => { if (wd.flat) return out.set(e.x, groundE(e.x, e.z), e.z); const l = 1 / e.length(); const x = e.x * l, y = e.y * l, z = e.z * l; return out.set(x, y, z).multiplyScalar(radiusAt(x, y, z, wd.r, wd.lat)); };
@@ -911,8 +911,6 @@ export function createVehicles(U, F, worlds, bodies) {
   // the game's coordinates have just been turned by q, then moved by t: what the game holds (a ridden vehicle's
   // group) follows, like the duck; the parked ones are posed afresh every frame
   function warped(q, t) { for (const v of list) if (v.ridden) { v.group.position.applyQuaternion(q).add(t); v.group.quaternion.premultiply(q); } }
-  // the Earth turned under space by dx (index.js turn): the vehicles parked on it stay on its ground
-  function stay(dx) { for (const v of list) if (!v.ridden && v.wd.flat) { v.uPos.x -= dx; v.pPrev.x -= dx; for (const t of v.tail) { t.uPos.x -= dx; t.axle.x -= dx; t.aPrev.x -= dx; } } }
-  const api = { list, groups, make: (...A) => { const v = make(...A); if (v.rail && !track) track = makeTrack(); return v; }, park, summon, update, drive, warped, stay, platform, kinds: KINDS, beams, earth: EARTH, onEarth: () => list.some((v) => v.wd.flat) };
+  const api = { list, groups, make: (...A) => { const v = make(...A); if (v.rail && !track) track = makeTrack(); return v; }, park, summon, update, drive, warped, platform, kinds: KINDS, beams, earth: EARTH, onEarth: () => list.some((v) => v.wd.flat) };
   return api;
 }
