@@ -233,7 +233,8 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
     // the Energy gem: each new press of the boost gives a short burst (not on foot, where a boost is a run)
     P.dashT -= dt; if (P.pow.dash && I.boost && !P.dashOn && P.dashT <= 0 && P.mode !== 'walk') { P.surge = max(P.surge, 1); P.dashT = 2.2; events.onDash?.(); } P.dashOn = !!I.boost;
 
-    if (P.mode === 'walk') {
+    if (P.ski) P.ski(dt, I); // version: ski
+    else if (P.mode === 'walk') {
       const back = backIn, mag = I.go && (ahead || back) ? 1 : 0; P.hover = false;
       // (a turn eases in, and stops at once when the hands let go: within 0.2 s. On foot it went on turning for half a
       // second, and the camera for a second more: the duck was hard to point, flying was fine)
