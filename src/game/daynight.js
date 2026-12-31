@@ -12,11 +12,10 @@ export const DAY_S = 720;
 // shifts the hour by an hour or two; travel never runs the clock backwards at the game's speeds (flying west would
 // need about 6,500 km/h).
 export const SPREAD = 20;
-// The latitude swings between LAT_MAX south and LAT_MAX north (sin(lat) = sin(LAT_MAX) sin(phase), the phase turning
-// once per SPREAD periods): no polar day and no polar night anywhere. At 55 degrees in January the night is 7 hours
-// and its sun 12 degrees under the horizon at midnight (full night); the day is 7 hours and its sun 12 degrees up.
-// From the start (50 south) the far south (55) is about 75 km away, the far north about 580 km.
-const LAT_MAX = 55;
+// The latitude swings between LAT_N and LAT_S, both south (the phase turning once per SPREAD periods): the night lasts
+// 9 hours at 42 south, 8 at the start's 50, 7 at 55 (its sun still 12 degrees under the horizon at midnight: a full
+// night). From the start the far south is about 280 km away, the far north about 375 km.
+const LAT_N = -42, LAT_S = -55;
 const START_H = 18.5;
 const LAT0 = -50;                // degrees: the start's latitude (z = 0)
 const DECL = -23 * Math.PI / 180;  // the sun's declination in early January
@@ -26,7 +25,8 @@ const ss = (a, b, x) => { const t = sat((x - a) / (b - a)); return t * t * (3 - 
 const SUNC0 = [1.7, 1.6, 1.45];
 
 // laps: [x, z], the whole periods the duck went round in x and in z (the game keeps it in the save and counts the
-// world's wraps into it); its place on the clock's Earth is x + laps[0] * WORLD, z + laps[1] * WORLD
+// world's wraps into it, modulo SPREAD: the clock's Earth repeats every SPREAD periods); its place on the clock's
+// Earth is x + laps[0] * WORLD, z + laps[1] * WORLD
 export function createDayNight(laps = [0, 0]) {
   const sunT = new THREE.Vector3(), lightE = new THREE.Vector3(), v = new THREE.Vector3();
   const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), e3 = new THREE.Vector3();
@@ -39,8 +39,8 @@ export function createDayNight(laps = [0, 0]) {
 
   let uw = 0;   // under water, eased
   const R = WORLD * SPREAD;
-  const SM = Math.sin(LAT_MAX * D2R), PH0 = Math.asin(Math.sin(LAT0 * D2R) / SM);
-  const latAt = (z) => Math.asin(SM * Math.sin(PH0 - TAU * z / R));
+  const LC = (LAT_N + LAT_S) / 2 * D2R, LA = (LAT_N - LAT_S) / 2 * D2R, PH0 = Math.asin((LAT0 * D2R - LC) / LA);
+  const latAt = (z) => LC + LA * Math.sin(PH0 - TAU * z / R);
   const lonAt = (x) => TAU * x / R;
   const ux = (x) => x + (laps[0] || 0) * WORLD, uz = (z) => z + (laps[1] || 0) * WORLD;   // (the place on the clock's Earth)
   // the local time (hours) at x, for a clock of `secs`
