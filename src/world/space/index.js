@@ -77,7 +77,7 @@ export function createSpace(ctx) {
     return wd;
   });
   let cur = null, frameDt = 0, gearK = 0, earthAlt = 1e9;
-  const flowG = new THREE.Vector3(), homeG = new THREE.Vector3();   // the current that carries the duck (the game's axes, m/s); the game's home
+  const flowG = new THREE.Vector3(), homeG = new THREE.Vector3(), carry = new THREE.Vector3(), lastCarry = new THREE.Vector3(), toyL = new THREE.Vector3(), toyN = new THREE.Vector3(), toyU = new THREE.Vector3(); let carryT = 0;   // the current that carries the duck (the game's axes, m/s); the game's home; a river's current alone (for the speed shown); the river's current as the duck left it (over a waterfall's edge)
 
   // ---- places worth an arrow: home, then every world and the giant, found or not (the game draws the arrows
   // and saves which are found)
@@ -261,6 +261,7 @@ export function createSpace(ctx) {
     beyond,   // { on, id, name, dist (metres to its ground), pos (the game's coordinates, live) }: see outThere above
     labs: { holeEnd: false, comets: false },
     guideTo: undefined, guide: guide.state,
+    carry,   // a river's current carrying the duck now (the game's axes, m/s; zero out of the rivers): the speed shown counts it
     gravity: 1,   // how strongly a moon or a planet draws a flying duck that is near it (0: not at all)
     setFound(ids) { for (const p of places) if (ids && ids.includes(p.id)) p.found = true; },
     // the game wrapped the duck round its periodic Earth: everything here moves with it
@@ -362,7 +363,7 @@ export function createSpace(ctx) {
     // on a world the room to move is the height above its ground: a volcano rises 1.8 km over the ball, a hollow
     // goes below it
     if (cur) api.clearance = Math.max(0, P.pos.y - cur.ground(P.pos.x, P.pos.z));
-    flowG.set(0, 0, 0);
+    flowG.set(0, 0, 0); carry.set(0, 0, 0);
     if (api.gravity > 0 && dtT > 0 && !hole.busy && (P.mode === 'jet' || P.mode === 'fly') && !P.hover && !P.grounded) {
       const R = Math.min(best.r, 120000), alt = cur === best ? Math.max(0, P.pos.y - best.ground(P.pos.x, P.pos.z)) : bd;
       if (alt < R && alt > 0.5) {
@@ -374,7 +375,20 @@ export function createSpace(ctx) {
     if (warp) { hole.travel(P, pU, dtT, warp, api, homeG); flowG.add(hole.flow); }
     // Lake Wampo's rivers carry whoever is in them, on foot, swimming or in the boat, towards the lake (rivers.js)
     if (cur && cur.flow && dtT > 0 && !hole.busy && (P.mode === 'walk' || P.mode === 'swim' || P.mode === 'boat')
-      && P.pos.y - Math.max(cur.ground(P.pos.x, P.pos.z), cur.sea ? 0 : -1e9) < 2.5 && cur.flow(P.pos.x, P.pos.z, v) > 0) { P.pos.addScaledVector(v, dtT); flowG.add(v); }
+      && P.pos.y - Math.max(cur.ground(P.pos.x, P.pos.z), cur.sea ? 0 : -1e9) < 2.5 && cur.flow(P.pos.x, P.pos.z, v) > 0) { P.pos.addScaledVector(v, dtT); flowG.add(v); carry.copy(v); lastCarry.copy(v); carryT = 0; }
+    // (over a waterfall's edge the current throws the walker out with the water, for as long as the fall lasts: it fell
+    // straight down the cliff's face, inside its rock as drawn, the camera with it)
+    else if (cur && cur.flow && dtT > 0 && P.mode === 'walk' && !P.grounded && !hole.busy && carryT < 6 && lastCarry.lengthSq() > 0) { carryT += dtT; P.pos.addScaledVector(lastCarry, dtT); flowG.add(lastCarry); carry.copy(lastCarry); }
+    else lastCarry.set(0, 0, 0);
+    // Lake Wampo's big finds on its floor are solid (under.js): pushed out of their skin, as from a rock
+    if (wampo && cur && cur.id === 'wampo' && !hole.busy) {
+      F.toUniverse(toyL.copy(P.pos)).sub(wampo.dogO); toyL.set(toyL.dot(wampo.dx), toyL.dot(wampo.m), toyL.dot(wampo.dz));
+      const rad = 0.5 * P.size, d = wampo.under.solid(toyL, toyN);
+      if (d < rad) {
+        F.dirToGame(toyU.set(0, 0, 0).addScaledVector(wampo.dx, toyN.x).addScaledVector(wampo.m, toyN.y).addScaledVector(wampo.dz, toyN.z));
+        P.pos.addScaledVector(toyU, rad - d); const vn = P.vel.dot(toyU); if (vn < 0) P.vel.addScaledVector(toyU, -vn);
+      }
+    }
     handOver();
     if (api.scene) { beyondT = 0; beyond.on = false; haveU = false; } else outThere(pU, P, dtT);
     // found: the duck has come within a radius of its ground (a small world: within 3 km)
@@ -453,7 +467,8 @@ export function createSpace(ctx) {
     { const k = nw.look.stoneTint || nw.look.tint; U.uStone.value.set(k[0] * 0.92, k[1] * 0.92, k[2] * 0.92, nw.look.snow || 0); }
     { const sk = EARTH_R / (EARTH_R + Math.max(nw.c.y, 0)); U.uNight.value = nd < 5000 ? (1 - sk * sk) * (nw.look.sky ? 1 + 4 * nw.look.sky[3] : 1) : 0; }   // as bodies.js lights that world's ground (more under a sky of its own)
     { const far = api.wampo.open ? 9e6 : 2.6e6; big.setFar('wampo', far);   // (open: the giant and its world are seen from home; closed: nothing is made or drawn before 2,600 km)
-      if (!wampo && camU.distanceToSquared(L.reachy.c) < far * far) { wampo = createWampo(ctx, U, L, F, big, wampoW); group.add(wampo.group); dbg.wampo = wampo; minis = createFauna(U, F, worlds, L, { cast: MINIS }); group.add(minis.group); dbg.minis = minis.api; } }
+      if (!wampo && camU.distanceToSquared(L.reachy.c) < far * far) { wampo = createWampo(ctx, U, L, F, big, wampoW); group.add(wampo.group); dbg.wampo = wampo; minis = createFauna(U, F, worlds, L, { cast: MINIS }); group.add(minis.group); dbg.minis = minis.api;
+        if (ctx.gl && ctx.gl.warmLater) { ctx.gl.warmLater(wampo.group); ctx.gl.warmLater(minis.group); } } }   // (its shaders built now, a few a frame, thousands of km before it is reached: gl.js)
     if (wampo) { const s = wampo.update(dt, camera, camU, time, api.wampo, pU); api.wampo.awake = s.awake; api.wampo.clear = s.open; reachyB.pose(wampo.reachy.pose.x, wampo.reachy.pose.y); api.wampo.pet = wampo.pet;
       if (wampo.pet.busy) api.scene = 'pet'; else if (api.scene === 'pet') api.scene = null; }   // (stroking the sleeper: the picture is the hand's, the game's words wait)
     const ang = rocks.update(camera, P, time, camU, nd < 2000 ? nw : null);

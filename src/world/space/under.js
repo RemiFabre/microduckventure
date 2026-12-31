@@ -505,7 +505,7 @@ export function createUnder(air, { floorAt, S, V, pond, tier }) {
   const uBar = { value: new THREE.Vector4((DOG.lo[0] + DOG.hi[0]) / 2 * S, (DOG.lo[2] + DOG.hi[2]) / 2 * S, 1 / ((DOG.hi[0] - DOG.lo[0]) / 2 * S + 100), 1 / ((DOG.hi[2] - DOG.lo[2]) / 2 * S + 120)) };
   function start() {
     places = { catfish: lie(CAT), ball: lie(BALL), bone: lie(BONE) }; PC = places.catfish;
-    finds = createFinds(air, { LK, PUT, LIGHT }, lie); group.add(finds.mesh); places.boat = finds.boat; places.clam = finds.clam;   // the sunk toy boat, the clam (lakefinds.js)
+    finds = createFinds(air, { LK, PUT, LIGHT }, lie, PC.at(0, 0.95, 0.1)); group.add(finds.mesh, finds.beacons); places.boat = finds.boat; places.clam = finds.clam;   // the sunk toy boat, the clam (lakefinds.js)
     const keep = [[PC.at(0, 0, 0.35), 150, 210], [PC.at(0.45, 0, -1.2), 110, 110], [places.ball.o, 46, 46], [places.bone.o, 78, 78], ...finds.keep].map(([p, a, b]) => new THREE.Vector4(p.x, p.z, 1 / a, 1 / b));
     box = { uBowl: { value: V.Rc }, uBar, uKeep: { value: keep } };
     jobs.push([catfish, PC, finishCatfish], [ball, places.ball, finishToy], [bone, places.bone, finishToy]);
@@ -581,7 +581,7 @@ export function createUnder(air, { floorAt, S, V, pond, tier }) {
   }
 
   // each frame, after air's uAt, uX, uY, uZ, uCamL are set. alt: the camera's height over the world's ground (m)
-  function update(dt, time, alt) {
+  function update(dt, time, alt, st) {
     if (alt > BUILD) { group.visible = false; return; }
     if (!places) start();
     if (jobs.length) build(alt < 4000 ? 5 : 3);
@@ -594,8 +594,30 @@ export function createUnder(air, { floorAt, S, V, pond, tier }) {
     if (life) life.show(air.uSea.value.w < 150 && side < 6500, air.uSea.value.w);
     bubbles.mesh.visible = air.uSea.value.w < 400 && hypot(c.x - PC.o.x, c.z - PC.o.z) < 900;
     uBr.value.y = 0.5 - 0.5 * cos(time * 0.55);
-    finds.update(dt, time, c);
+    finds.update(dt, time, c, st);
     school(time);
   }
-  return { group, update, list, get places() { return places; }, loops: LOOPS, swimAt, flY };
+  // ---- the big finds are solid (space/index.js pushes the duck out, as from a rock): a swimmer went through the ball,
+  // the bone, the sunk boat and the clam at full speed, the camera inside them. The sculpted ones by the very shape
+  // their skin is made from; the boat's hull a long round, the clam a flat round (their sail and open shell let through)
+  const SOLID = { catfish: catfish().D, ball: ball().D, bone: bone().D,
+    boat: (x, y, z) => hypot(x + 0.012, y - 0.013, z - max(-0.40, min(0.40, z))) - 0.16,
+    clam: (x, y, z) => { const a = x / 0.55, b = (y - 0.24) / 0.26, c = z / 0.62, k0 = sqrt(a * a + b * b + c * c), k1 = sqrt((a / 0.55) ** 2 + (b / 0.26) ** 2 + (c / 0.62) ** 2); return k0 * (k0 - 1) / max(k1, 1e-6); } };
+  const sP = new V3();
+  // p: a point in the lake's axes (m). Returns how far it is from the nearest big find's skin (m; below 0, inside) and
+  // sets n to the way out from it (the lake's axes); 1e9 with nothing near
+  function solid(p, n) {
+    if (!places) return 1e9;
+    let best = 1e9;
+    for (const id in SOLID) {
+      const pl = places[id], D = SOLID[id]; if (!pl) continue;
+      const s = pl.size; sP.copy(p).sub(pl.o); const x = sP.dot(pl.x) / s, y = sP.dot(pl.up) / s, z = sP.dot(pl.z) / s;
+      if (x * x + y * y + z * z > 4) continue;                    // (every shape fits within 2 of its sizes)
+      const d = D(x, y, z) * s; if (d >= best) continue;
+      best = d; const e = 0.01;
+      n.set(0, 0, 0).addScaledVector(pl.x, D(x + e, y, z) - D(x - e, y, z)).addScaledVector(pl.up, D(x, y + e, z) - D(x, y - e, z)).addScaledVector(pl.z, D(x, y, z + e) - D(x, y, z - e)).normalize();
+    }
+    return best;
+  }
+  return { group, update, list, get places() { return places; }, loops: LOOPS, swimAt, flY, solid };
 }

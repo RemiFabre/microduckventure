@@ -33,7 +33,7 @@ void main() {
   fragColor = vec4(min(throughAir(c, rd), vec3(40.)) * a, a);
 }`;
 
-// air: the lake's uniforms (wampo.js: uAt, uX, uY, uZ); R: the world's rivers; o: { dogO, dx, dz, m, c (the world's centre), lake (the water's radius) }
+// air: the lake's uniforms (wampo.js: uAt, uX, uY, uZ); R: the world's rivers; o: { dogO, dx, dz, m, c (the world's centre), lake (the water's radius), feet (the waterfalls': falls.js) }
 export function createMist(air, R, o) {
   const n = R.P.n, g = new THREE.InstancedBufferGeometry(), M = new Float32Array(n * PER * 4), S = new Float32Array(n * PER * 4), q = {};
   g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -41,8 +41,11 @@ export function createMist(air, R, o) {
   const v = new THREE.Vector3();
   for (let i = 0; i < n; i++) {
     riverPoint(R, i, R.lakeR, q); v.set(q.x, q.y, q.z).multiplyScalar(o.lake).add(o.c).sub(o.dogO);
-    const X = v.dot(o.dx), Z = v.dot(o.dz), Y = v.dot(o.m);
-    for (let j = 0; j < PER; j++) { const b = (i * PER + j) * 4; M.set([X, Y, Z, Math.atan2(-Z, -X)], b); S.set([rnd(), rnd(), rnd(), rnd()], b); }
+    let X = v.dot(o.dx), Z = v.dot(o.dz), Y = v.dot(o.m);
+    // (a river that falls sheer from a cliff: a third of its spray rises at the waterfall's foot, falls.js)
+    const fall = o.feet && o.feet[i];
+    if (fall) { X = fall.x; Z = fall.z; Y = fall.y - (X * X + Z * Z) / (2 * o.lake); }
+    for (let j = 0; j < PER; j++) { const b = (i * PER + j) * 4; M.set([X, Y - (fall && j % 3 ? 5e3 : 0), Z, Math.atan2(-Z, -X)], b); S.set([rnd(), rnd(), rnd(), rnd() * (fall ? 0.2 : 1)], b); }
   }
   g.setAttribute('aM', new THREE.InstancedBufferAttribute(M, 4)); g.setAttribute('aS', new THREE.InstancedBufferAttribute(S, 4)); g.instanceCount = n * PER;
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e12);

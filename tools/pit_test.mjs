@@ -45,7 +45,7 @@ try {
       // what else is near: goals, set pieces, props, rings, kelp
       R.near = await page.evaluate(([X, Z]) => {
         const d = (x, z) => +Math.hypot(x - X, z - Z).toFixed(0), S = DV.quest.spots, D = DV.life.dbg; let props = 0; for (let i = 0; i < D.NC; i++) if (D.slotOn[i] && d(D.slotPos[i * 2], D.slotPos[i * 2 + 1]) < 32) props++;
-        const rings = [], A = DV.rings.mesh.geometry.attributes.iA.data.array; for (let o = 0; o < A.length; o += 12) if (A[o + 11] && d(A[o], A[o + 2]) < 36) rings.push([d(A[o], A[o + 2]), +A[o + 1].toFixed(0)]);
+        const rings = [], A = (DV.rings.data || DV.rings.mesh.geometry.attributes.iA.data.array); for (let o = 0; o < A.length; o += 12) if (A[o + 11] && d(A[o], A[o + 2]) < 36) rings.push([d(A[o], A[o + 2]), +A[o + 1].toFixed(0)]);
         return { spots: Object.fromEntries(['palms', 'boat', 'wings', 'jet'].map((k) => [k, { x: +S[k].x.toFixed(0), z: +S[k].z.toFixed(0), toPit: d(S[k].x, S[k].z) }])), pieces: DV.life.setPieces.map((s) => [s.kind, d(s.x, s.z)]), clustersWithin32: props, ringsIn36: rings, schools: Array.from({ length: D.schools.n }, (_, i) => [d(D.schools.data[i * 4], D.schools.data[i * 4 + 2]), +D.schools.data[i * 4 + 1].toFixed(0)]).filter((q) => q[0] < 45) };
       }, [PIT.x, PIT.z]);
     }

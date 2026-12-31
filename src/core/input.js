@@ -83,7 +83,8 @@ export function createInput(el, opts = {}) {
     if (!e.repeat) { keys.add(e.code); if (e.code === 'Space') jumpAt = performance.now(); onAny(); S.any = true; opts.onKey?.(e.code); }
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
-  addEventListener('blur', () => { keys.clear(); ptr = -1; S.stick.on = false; lvl = 1; liftAt = -1e9; wasTap = false; btnBrake = 0; btnBoost = 0; mouseBoost = 0; });
+  const letGo = () => { keys.clear(); ptr = -1; S.stick.on = false; lvl = 1; liftAt = -1e9; wasTap = false; btnBrake = 0; btnBoost = 0; mouseBoost = 0; };
+  addEventListener('blur', letGo); document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
   const K = (...c) => (c.some((k) => keys.has(k)) ? 1 : 0);
 
   // smoothed keyboard axes so a key press eases in like a stick
@@ -98,7 +99,10 @@ export function createInput(el, opts = {}) {
         // a turn wants a clear push to the side: near the middle the thumb turns nothing. Under the thumb the stick's
         // middle cannot be seen, and a thumb brought back "about there" kept the duck turning.
         const ax = abs(x), band = 0.16; x = ax < band ? 0 : Math.sign(x) * (ax - band) / (1 - band);
-        thumbBoost = lvl >= 2 ? 1 : 0;
+        // (a thumb just put down in a gear boosts at once only when it pushes ahead; still in the middle, or on its way
+        // back, the boost waits 0.15 s: put down to back up, the train first lurched up to 1 m forward, and nothing moves
+        // the player on its own)
+        thumbBoost = lvl >= 2 && (performance.now() - downAt > 150 || (d > dead && dy < -0.5 * d)) ? 1 : 0;
       }
     }
     // the thumb up for more than 1.5 s: the next press starts at the cruise again
@@ -130,6 +134,7 @@ export function createInput(el, opts = {}) {
     if (boost && !thumbBoost) S.sg = 0;
     S.x = clamp(x, -1, 1); S.y = clamp(y, -1, 1); S.go = go; S.boost = boost; S.back = ty < 0 ? 1 : 0;
     S.brake = K('Space') || btnBrake || padJump ? 1 : 0;
+    S.btn2 = btnBrake ? 1 : 0;   // (the brake came from the on-screen button: flying low, the player makes it UP)
     S.jump = jumpAt && performance.now() - jumpAt < 250 ? 1 : 0; jumpAt = 0; // a press made while the menu was up is forgotten
     return S;
   }

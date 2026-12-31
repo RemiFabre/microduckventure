@@ -15,7 +15,7 @@ await page.goto('file://' + path.resolve(file) + '?play&q=0&start=jet&duck=plain
 await page.waitForFunction(() => window.DV && DV.go && document.body.classList.contains('g'), null, { timeout: 90000 });
 await page.waitForTimeout(800);
 const R = { errs };
-const gt = () => page.evaluate(() => { const t = DV.rings.trails[DV.rings.trails.length - 1], f = t.f, a = DV.rings.mesh.geometry.attributes.iA.data.array, o = t.i * 20 * 12;
+const gt = () => page.evaluate(() => { const t = DV.rings.trails[DV.rings.trails.length - 1], f = t.f, a = (DV.rings.data || DV.rings.mesh.geometry.attributes.iA.data.array), o = t.i * 20 * 12;
   const g = DV.space.guide;
   return { on: t.on, built: t.built, id: t.id, n: f.n, step: Math.round(f.step), left: t.left, first: [a[o], a[o + 1], a[o + 2]].map(Math.round), rad: Math.round(a[o + 3]),
     guide: g && g.id, guideKm: g ? Math.round(g.dist / 1000) : null, y: Math.round(DV.P.pos.y), star: DV.rings.trails[DV.rings.trails.length - 2].built, total: DV.rings.total }; });
@@ -32,7 +32,7 @@ await page.screenshot({ path: `${out}_1_laid.png` });
 // 2. fly through the first ring, aimed at it, no steering
 if (R.laid.built) {
   R.thread = await page.evaluate(async () => {
-    const P = DV.P, t = DV.rings.trails[DV.rings.trails.length - 1], a = DV.rings.mesh.geometry.attributes.iA.data.array, o = t.i * 20 * 12, V3 = P.pos.constructor;
+    const P = DV.P, t = DV.rings.trails[DV.rings.trails.length - 1], a = (DV.rings.data || DV.rings.mesh.geometry.attributes.iA.data.array), o = t.i * 20 * 12, V3 = P.pos.constructor;
     const c = new V3(a[o], a[o + 1], a[o + 2]), f = new V3(a[o + 4], a[o + 5], a[o + 6]);
     const s = c.clone().addScaledVector(f, -1500); DV.player.place(s.x, s.z, s.y); DV.player.setMode('jet');
     P.yaw = Math.atan2(f.x, -f.z); P.pitch = Math.asin(Math.max(-1, Math.min(1, f.y))); P.vel.copy(f).multiplyScalar(300);

@@ -13,8 +13,8 @@ const { sin, cos, PI, sqrt, max, pow, hypot } = Math;
 export const BOAT = { X: 213, Z: -3521, yaw: 0.4, size: 110 };
 export const CLAM = { X: 1913, Z: 3429, yaw: 2.2, size: 48 };
 
-// G: under.js's GLSL pieces; lie: under.js's lie(); air: the koi's uniforms
-export function createFinds(air, G, lie) {
+// G: under.js's GLSL pieces; lie: under.js's lie(); air: the koi's uniforms; catTop: the top of the sleeping catfish (lake axes)
+export function createFinds(air, G, lie, catTop) {
   const P = [], N = [], C = [], K = [], I = [];
   // a surface F(u, w) -> [x, y, z] in the thing's own units, its colour col(u, w), its part; out(p): roughly outward
   const surf = (nu, nw, F, col, part) => {
@@ -94,12 +94,60 @@ void main() {
 }`;
   const mesh = new THREE.Mesh(g, worldMaterial({ vert: VERT, frag: FRAG, uniforms: { ...air, uClam, uHx }, side: THREE.DoubleSide }));
   mesh.frustumCulled = false; mesh.name = 'lake finds';
+
+  const NB = 70, tops = [catTop, Bp.at(0, 0.35, 0), Cp.at(0, 0.5, 0.3)], reach = [190, 130, 80];
+  const bg = new THREE.InstancedBufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); bg.setIndex([0, 1, 2, 0, 2, 3]);
+  { let sd = 7; const a = new Float32Array((NB + 1) * 3 * 4); for (let i = 0; i < a.length; i++) { sd = (sd * 16807) % 2147483647; a[i] = sd / 2147483647; } bg.setAttribute('aSeed', new THREE.InstancedBufferAttribute(a, 4)); }
+  bg.instanceCount = NB * 3 + 3; bg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e12);
+  const uBt = { value: tops.map((t) => t.clone()) }, uBa = { value: new THREE.Vector3(1, 1, 1) };
+  // (instances: NB bubbles for each of the three, then a soft pillar of light over each, standing on the water)
+  const BVERT = /* glsl */`${LK}${PUT}
+in vec4 aSeed;
+uniform vec3 uBt[3]; uniform vec3 uBa;
+out vec2 vUv; out vec3 vWp; out float vH; out float vA; out float vB;
+void main() {
+  int c = gl_InstanceID / ${NB}; vB = c > 2 ? 1. : 0.; if (c > 2) c = gl_InstanceID - ${NB * 3};
+  vec3 b = uBt[c]; float al = c == 0 ? uBa.x : c == 1 ? uBa.y : uBa.z, lv = -dot(b.xz, b.xz) / (2. * uSea.z);
+  vec3 cam, L; float d;
+  if (vB > .5) {             // the pillar: 90 m of soft light up from the water, turned to the eye about its own axis
+    L = vec3(b.x, lv, b.z); cam = put(L); d = length(cam);
+    float w = max(7., d * .013), h = (position.y * .5 + .5) * 160.;
+    vec3 rt = normalize(cross(uY, cam / max(d, 1e-3)));
+    vWp = cam + uY * h + rt * position.x * w; vH = h + .5;
+    vA = al * ss(14000., 5000., d) * ss(60., 220., d);
+  } else {                   // a bubble, up from the find to the water and a little above it
+    float H = lv - b.y + 70., t = fract(aSeed.x + uTime * (2.4 + 1.4 * aSeed.y) / H);   // (the last 70 m in the air)
+    L = b + vec3(sin(uTime * .7 + aSeed.z * 20.) * (2. + 7. * t), t * H, cos(uTime * .6 + aSeed.w * 20.) * (2. + 7. * t));
+    cam = put(L); d = length(cam); float sz = max(1. + 2. * aSeed.y, d * .008);
+    vec3 fw = cam / max(d, 1e-3), rt = normalize(cross(uY, fw)), u2 = cross(fw, rt);
+    vWp = cam + (rt * position.x + u2 * position.y) * sz; vH = over(L);
+    vA = al * ss(0., .05, t) * ss(1., .85, t) * ss(9000., 2500., d);
+  }
+  vUv = position.xy;
+  gl_Position = vA < .004 ? vec4(2., 2., 2., 1.) : projectionMatrix * vec4(mat3(viewMatrix) * vWp, 1.);
+}`;
+  const BFRAG = /* glsl */`${LK}${OUT}${LIGHT}
+in vec2 vUv; in vec3 vWp; in float vH; in float vA; in float vB;
+void main() {
+  float r = length(vUv), a;
+  if (vB > .5) { float v = vUv.y * .5 + .5; a = pow(1. - vUv.x * vUv.x, 1.5) * pow(1. - v, .9) * ss(0., .03, v) * 1.1 * (.85 + .15 * sin(uTime * 1.3 + v * 6.)); }
+  else { if (r > 1.) discard; a = (.35 * ss(1., .2, r) + .9 * ss(.5, .88, r) * ss(1., .9, r)) * (.85 + .15 * sin(uTime * 3. + vWp.y)); }
+  vec3 T = lakeMedium(vec3(1.), vWp, vH, uY) - lakeMedium(vec3(0.), vWp, vH, uY);
+  fragColor = vec4((vH > 0. ? vec3(1., .78, .38) * 2.4 : vec3(.62, .95, 1.) * 2.) * a * vA * T, 1.);   // (in the water a cool glow; in the air warm gold, which shows on the pale lake and sky)
+}`;
+  const beacons = new THREE.Mesh(bg, worldMaterial({ vert: BVERT, frag: BFRAG, uniforms: { ...air, uBt, uBa }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  beacons.frustumCulled = false; beacons.name = 'lake beacons'; beacons.renderOrder = 2;
   let open = 0.2;
-  // each frame, while shown: cam = the camera in the lake's axes. The clam breathes open and shut; near it, it opens wide
-  function update(dt, time, cam) {
+  // each frame, while shown: cam = the camera in the lake's axes; st: the game's word on the lake (st.seen: bits of the finds
+  // reached, kept in the save by main.js). The clam breathes open and shut; near it, it opens wide
+  function update(dt, time, cam, st) {
     const near = Math.max(0, 1 - hypot(cam.x - Cp.o.x, cam.y - Cp.o.y, cam.z - Cp.o.z) / 140);
     const want = 0.10 + 0.12 * (0.5 + 0.5 * sin(time * 0.35)) + 0.22 * near;
     open += (want - open) * Math.min(1, dt * 0.8); uClam.value.w = open;
+    const A = uBa.value; let seen = st ? st.seen | 0 : 0;
+    ['x', 'y', 'z'].forEach((k, i) => { const p = i ? (i === 1 ? Bp.o : Cp.o) : catTop; if (hypot(cam.x - p.x, cam.y - p.y, cam.z - p.z) < reach[i]) seen |= 1 << i;
+      A[k] = Math.max(0, Math.min(1, A[k] + ((seen >> i) & 1 ? -dt / 4 : dt / 2))); });
+    if (st) st.seen = seen;
   }
-  return { mesh, update, boat: Bp, clam: Cp, keep: [[Bp.o, 80, 80], [Cp.o, 45, 45]] };
+  return { mesh, beacons, update, boat: Bp, clam: Cp, keep: [[Bp.o, 80, 80], [Cp.o, 45, 45]] };
 }

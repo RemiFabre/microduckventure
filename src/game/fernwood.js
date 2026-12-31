@@ -49,7 +49,8 @@ export function createFernGame(ctx) {
   function begin(fresh) {
     if (!fresh && !save.fern) return;
     if (!(save.places || []).includes(FERN)) save.places = [...(save.places || []), FERN];
-    space.setFound([FERN]); visit('start'); first = fresh;
+    space.setFound([FERN]); first = fresh;
+    if (fresh || !Array.isArray(save.atW) || save.atW[0] !== FERN) visit('start');   // (a game that noted its place here comes back to it: main.js, by tp())
   }
   ctx.go.addEventListener('click', () => {
     if (!first) return;

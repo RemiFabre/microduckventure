@@ -78,14 +78,15 @@ export function createRings({ scene, Q, on = {} }) {
   const NT = FAM.reduce((a, f) => a + f.side * f.side, 0) + 2, MAXR = 20, CAP = NT * MAXR;
   const geo = new THREE.InstancedBufferGeometry(), torus = new THREE.TorusGeometry(1, 0.062, tier > 1 ? 5 : 8, tier > 1 ? 24 : 40);
   geo.index = torus.index; geo.setAttribute('position', torus.attributes.position); geo.setAttribute('normal', torus.attributes.normal);
-  const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(CAP * 12), 12); buf.setUsage(THREE.DynamicDrawUsage);
-  geo.setAttribute('iA', new THREE.InterleavedBufferAttribute(buf, 4, 0)); geo.setAttribute('iB', new THREE.InterleavedBufferAttribute(buf, 4, 4)); geo.setAttribute('iC', new THREE.InterleavedBufferAttribute(buf, 4, 8));
-  geo.instanceCount = CAP; geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
+  // the rings' numbers, 12 a ring, trail by trail (slot i holds rings i * MAXR...): what the game reads and changes
+  const a = new Float32Array(CAP * 12);
+  const gbuf = new THREE.InstancedInterleavedBuffer(new Float32Array(CAP * 12), 12); gbuf.setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('iA', new THREE.InterleavedBufferAttribute(gbuf, 4, 0)); geo.setAttribute('iB', new THREE.InterleavedBufferAttribute(gbuf, 4, 4)); geo.setAttribute('iC', new THREE.InterleavedBufferAttribute(gbuf, 4, 8));
+  geo.instanceCount = 0; geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
   // the HUD's boxes (the game sets them: setHud), in screen units 0..1, y up: a ring behind one is dimmed
   const uHud = { value: Array.from({ length: 6 }, () => new THREE.Vector4(2, 2, 2, 2)) };
   const mesh = new THREE.Mesh(geo, worldMaterial({ vert: V_RING, frag: F_RING, uniforms: { uHud }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation }));
   mesh.frustumCulled = false; mesh.renderOrder = 28; scene.add(mesh);
-  const a = buf.array;
 
   // trails: slot i of family f; its rings are instances [i * MAXR, i * MAXR + n)
   const trails = [];
@@ -99,6 +100,12 @@ export function createRings({ scene, Q, on = {} }) {
   const gtr = { f: GUIDE, i: base++, on: false, left: 0, cx: 0, cy: 0, cz: 0, got: new Uint8Array(MAXR), fixed: true, built: false, armed: true, id: null };
   trails.push(gtr);
   let dirty = false, combo = 0, comboT = 0, total = 0;
+  // how far a trail's rings reach from its middle (cx, cy, cz), a burst ring and a far space ring's thicker line included
+  function bound(t) {
+    let r = 0; const b0 = t.i * MAXR;
+    for (let i = 0; i < MAXR; i++) { const o = (b0 + i) * 12; if (!a[o + 11]) continue; r = max(r, hypot(a[o] - t.cx, a[o + 1] - t.cy, a[o + 2] - t.cz) + 4 * a[o + 3]); }
+    t.br = r;
+  }
   const last = new THREE.Vector3(); let hasLast = false;
 
   function build(t, kx, kz, goal) {
@@ -126,7 +133,7 @@ export function createRings({ scene, Q, on = {} }) {
       a[o + 4] = dx / l; a[o + 5] = dy / l; a[o + 6] = dz / l;
     }
     for (let i = ok ? f.n : 0; i < MAXR; i++) a[(t.i * MAXR + i) * 12 + 11] = 0;
-    t.on = ok; t.left = ok ? f.n : 0; t.got.fill(0); dirty = true;
+    t.on = ok; t.left = ok ? f.n : 0; t.got.fill(0); dirty = true; bound(t);
   }
 
   // the trail to the star: 20 big rings on the line from `from` to just short of `to`
@@ -139,7 +146,7 @@ export function createRings({ scene, Q, on = {} }) {
       a[o + 4] = dx / L; a[o + 5] = dy / L; a[o + 6] = dz / L; a[o + 7] = 0; a[o + 8] = i / (f.n - 1); a[o + 9] = 0; a[o + 10] = 2; a[o + 11] = 1;
     }
     on.starTrail?.(a[t.i * MAXR * 12], a[t.i * MAXR * 12 + 1], a[t.i * MAXR * 12 + 2], to.x, to.y, to.z, f.rad * 3);
-    t.cx = x0 + dx * 0.5; t.cy = y0 + dy * 0.5; t.cz = z0 + dz * 0.5; t.on = true; t.left = f.n; t.got.fill(0); t.built = true; dirty = true;
+    t.cx = x0 + dx * 0.5; t.cy = y0 + dy * 0.5; t.cz = z0 + dz * 0.5; t.on = true; t.left = f.n; t.got.fill(0); t.built = true; dirty = true; bound(t);
   }
   function hideStar() { if (!star.built) return; for (let i = 0; i < STAR.n; i++) a[(star.i * MAXR + i) * 12 + 11] = 0; star.on = false; star.built = false; dirty = true; }
   // the guide's trail: from a few km ahead of the duck, on the line to the target world, stopping short of its
@@ -160,7 +167,7 @@ export function createRings({ scene, Q, on = {} }) {
     const o0 = t.i * MAXR * 12, o1 = (t.i * MAXR + n - 1) * 12;
     on.starTrail?.(a[o0], a[o0 + 1], a[o0 + 2], a[o1], a[o1 + 1], a[o1 + 2], f.rad * 3);
     t.cx = (a[o0] + a[o1]) / 2; t.cy = (a[o0 + 1] + a[o1 + 1]) / 2; t.cz = (a[o0 + 2] + a[o1 + 2]) / 2;
-    t.on = true; t.left = n; t.got.fill(0); t.built = true; t.id = id; dirty = true;
+    t.on = true; t.left = n; t.got.fill(0); t.built = true; t.id = id; dirty = true; bound(t);
   }
   function hideGuide() { if (!gtr.built) return; for (let i = 0; i < MAXR; i++) a[(gtr.i * MAXR + i) * 12 + 11] = 0; gtr.on = false; gtr.built = false; gtr.id = null; dirty = true; }
 
@@ -184,7 +191,7 @@ export function createRings({ scene, Q, on = {} }) {
       t.got[i] = 1; t.left--; A[o + 7] = now; ch = true; total++;
       combo = comboT > 0 ? combo + 1 : 1; comboT = f.sky > 1 ? 5 : f.sky ? 3.2 : 2.6;
       on.ring?.(combo, f.sky, total);
-      if (t.left === 0) { on.trail?.(f.n, f.sky, total); t.on = false; }
+      if (t.left === 0) { on.trail?.(f.n, f.sky, total); t.on = false; t.done = now; }
     }
     return ch;
   }
@@ -209,6 +216,32 @@ export function createRings({ scene, Q, on = {} }) {
     lLast.copy(P.pos); lHas = true; return ltr.on;
   }
 
+  // what is drawn: the rings laid of each trail that is on (or finished less than a second ago: its last ring's burst),
+  // and whose sphere is in the camera's view (widened by the bend of the far ground, which lowers them on screen).
+  // Packed again only when a ring changed or a trail came into view or left it.
+  const frus = new THREE.Frustum(), pmx = new THREE.Matrix4(), tsph = new THREE.Sphere(), seen = new Uint8Array(trails.length);
+  function pack(camera, now) {
+    frus.setFromProjectionMatrix(pmx.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const cu = G.uCurve.value, cp = camera.position; let ch = dirty;
+    for (let j = 0; j < trails.length; j++) {
+      const t = trails[j]; let v = 0;
+      if (t.br > 0 && (t.on || now - (t.done || -9) < 1)) {
+        const dx = t.cx - cp.x, dz = t.cz - cp.z, d = Math.sqrt(dx * dx + dz * dz) + t.br;
+        tsph.center.set(t.cx, t.cy, t.cz); tsph.radius = t.br + (t.f.sky === 2 ? 0 : cu * d * d);
+        v = frus.intersectsSphere(tsph) ? 1 : 0;
+      }
+      if (v !== seen[j]) { seen[j] = v; ch = true; }
+    }
+    dirty = false; if (!ch) return;
+    const g = gbuf.array; let n = 0;
+    for (let j = 0; j < trails.length; j++) {
+      if (!seen[j]) continue;
+      const b0 = trails[j].i * MAXR;
+      for (let i = 0; i < MAXR; i++) { const o = (b0 + i) * 12; if (!a[o + 11]) continue; const w = n++ * 12; for (let k = 0; k < 12; k++) g[w + k] = a[o + k]; }
+    }
+    geo.instanceCount = n; gbuf.clearUpdateRanges(); if (n) { gbuf.addUpdateRange(0, n * 12); gbuf.needsUpdate = true; }
+  }
+
   // goal: the quest's current item ({ id, pos }) or null; guide: the space guide's target ({ id, pos, dist }, the
   // game's coordinates) or null
   function update(dt, P, camera, goalItem, guide) {
@@ -226,7 +259,7 @@ export function createRings({ scene, Q, on = {} }) {
       if (P.pos.y < 17000) star.armed = true;
       if ((star.armed || !star.built) && P.pos.y > 18000 && P.vel.y > 0) { buildStar(P.pos, goal); star.armed = false; }
     } else { hideStar(); star.armed = true; }
-    mesh.visible = show; if (!show) { hasLast = false; if (dirty) { buf.needsUpdate = true; dirty = false; } return; }
+    mesh.visible = show; if (!show) { hasLast = false; return; }   // (dirty stays: packed when shown again)
     const px = P.pos.x, py = P.pos.y, pz = P.pos.z, now = G.uTime.value;
     if (!hasLast || last.distanceToSquared(P.pos) > 9e6) last.copy(P.pos);
     hasLast = true;
@@ -244,7 +277,7 @@ export function createRings({ scene, Q, on = {} }) {
       if (thread(t, t.i * MAXR, a, last, P, now)) dirty = true;
     }
     last.copy(P.pos);
-    if (dirty) { buf.needsUpdate = true; dirty = false; }
+    pack(camera, now);
   }
   // the nearest ring still to thread that lies ahead of the duck, in the sea (sky 0) or in the air (sky 1), for the
   // autopilot; null if none within `range`
@@ -285,5 +318,5 @@ export function createRings({ scene, Q, on = {} }) {
   }
   // boxes: [left, top, right, bottom] in CSS pixels, W x H the window (the first 6 are used)
   function setHud(boxes, W, H) { uHud.value.forEach((v, i) => { const b = boxes[i]; if (b) v.set(b[0] / W, 1 - b[3] / H, b[2] / W, 1 - b[1] / H); else v.set(2, 2, 2, 2); }); }
-  return { mesh, layRow, updateRow, update, shift, warped, trails, nearestAhead, setHud, note: (i) => 523.25 * Math.pow(2, (PENTA[(i - 1) % 5] + 12 * floor((i - 1) / 5)) / 12), get total() { return total; }, set total(v) { total = v; } };
+  return { mesh, data: a, layRow, updateRow, update, view: (c) => pack(c, G.uTime.value), shift, warped, trails, nearestAhead, setHud, note: (i) => 523.25 * Math.pow(2, (PENTA[(i - 1) % 5] + 12 * floor((i - 1) / 5)) / 12), get total() { return total; }, set total(v) { total = v; } };
 }

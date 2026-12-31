@@ -70,6 +70,7 @@ button {
 .pills button { padding: .85em 1.3em; border-radius: 999px; font-size: max(11px, .74em); background: #ffffff22; color: #e8fbff; box-shadow: inset 0 0 0 1.5px #ffffff55; }
 .pills button.on { background: #9ff6ff; color: #03222d; box-shadow: none; }
 body.t .kbOnly { display: none; }
+.tOnly { display: none; } body.t .tOnly { display: inline; }
 body.t .pills button { min-height: 44px; padding: .6em 1.25em; font-size: .85em; }
 .pills button.sure { background: #ff9d1e; color: #03222d; box-shadow: none; }
 /* Options, which game to replace, About: a sheet over the menu that scrolls when the screen is small */
@@ -91,7 +92,7 @@ body.t .pills button { min-height: 44px; padding: .6em 1.25em; font-size: .85em;
 body.labDisc .pl[data-pid="hole"] { display: none !important; } /* (its "0 km" read wrong while circling it) */
 #labHeat, #labLap { position: absolute; left: max(.9em, env(safe-area-inset-left)); bottom: calc(max(.8em, env(safe-area-inset-bottom)) + 2.4em); font: 800 1.05em/1 ui-monospace, monospace; letter-spacing: .04em; text-shadow: 0 0 10px rgba(255, 110, 30, .9), 0 1px 2px #000; pointer-events: none; z-index: 6; }
 body:not(.g) #labHeat, body:not(.g) #labLap { display: none !important; }
-#labLap { color: #ffd39a; }
+#labLap { left: 50%; bottom: calc(max(.8em, env(safe-area-inset-bottom)) + 5em); transform: translateX(-50%); padding: .35em .9em; border-radius: 999px; background: #03131ca8; font: 800 max(11px, .8em)/1.2 system-ui, sans-serif; letter-spacing: .05em; color: #ffd39a; text-shadow: none; white-space: nowrap; }
 #labSmoke { display: none; position: absolute; right: max(1.1em, env(safe-area-inset-right)); bottom: calc(max(1.6em, env(safe-area-inset-bottom)) + clamp(84px, 24vmin, 128px) + clamp(58px, 16vmin, 86px) + 2em); padding: .55em .9em; border-radius: 1.4em; border: 2px solid rgba(255, 255, 255, .55); background: rgba(20, 30, 40, .45); color: #fff; font: 800 .8em/1 system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; touch-action: none; z-index: 6; }
 #labSmoke.on { background: rgba(255, 255, 255, .85); color: #123; }
 body.g.t #labSmoke { display: block; }
@@ -111,9 +112,10 @@ body:has(#guide.on) #labSmoke { display: none; } /* (while the newcomer's guide 
 .panel details p { font-size: 1em; }
 .panel .lnk { background: none; color: #9ff6ff; text-decoration: underline; text-underline-offset: .2em; font-size: 1em; padding: .3em; }
 #perfText { width: 100%; box-sizing: border-box; font: max(11px, .8em)/1.35 ui-monospace, Menlo, monospace; color: #e8fbff; background: #021018; border: 1px solid #ffffff33; border-radius: .5em; padding: .6em; }
-#soft { max-width: 30em; margin: .2em auto .9em; padding: .6em .9em; border-radius: .7em; background: #ff9d1e26; box-shadow: inset 0 0 0 1.5px #ff9d1e88; color: #ffe2b8; font-size: max(11px, .8em); line-height: 1.4; }
-#soft p { margin: 0 0 .5em; } #soft b { color: #fff3dd; }
-#soft button { padding: .45em 1.2em; border-radius: 999px; font-size: .9em; background: #ffd9a0; color: #2a1600; }
+#soft { max-width: 34em; margin: .3em auto 1em; padding: .85em 1.2em .95em; border-radius: .8em; background: #241503ee; box-shadow: inset 0 0 0 2px #ffb347, 0 8px 28px #000a; color: #ffe6c2; font-size: max(14px, .95em); line-height: 1.45; }
+#soft p { margin: 0 0 .7em; } #soft .t { display: block; font-size: 1.25em; line-height: 1.25; font-weight: 800; color: #fff; margin-bottom: .35em; }
+#soft .how { display: block; margin-top: .5em; padding: .5em .7em; border-radius: .5em; background: #ffb3471f; color: #fff3dd; font-weight: 700; }
+#soft button { padding: .5em 1.4em; border-radius: 999px; font-size: .9em; background: #ffd9a0; color: #2a1600; }
 #gfxSoft { padding: .5em .7em; border-radius: .6em; background: #ff9d1e22; color: #ffe2b8; }
 .panel .close { margin-top: 1.7em; padding: .8em 1.9em; border-radius: 999px; font-size: .85em; background: #9ff6ff; }
 #more { margin-top: 1.5em; }
@@ -366,6 +368,15 @@ body.t #stickRest { display: block; }
 .pl.nw i { border-bottom-color: #ffd36b; filter: drop-shadow(0 0 4px #fc68); }
 /* the menu button says what it does: pause */
 #menuBtn .cap, #sizeBtn .cap { position: absolute; top: 100%; margin-top: .25em; font: 700 calc(11 * var(--u))/1 system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #fff; opacity: .85; text-shadow: 0 1px 3px #0009; pointer-events: none; }
+/* a window under about 1250 px wide (half a screen, a tablet): the goal line, centred, ran under the round buttons on
+   the left and lost its first words. It stays clear of them and wraps; the gem count steps down under it (--goalX:
+   fitNest). The phone layouts below have their own grid */
+@media (min-width: 761px) and (min-height: 461px) {
+  #goal { width: max-content; max-width: min(84vw, 100vw - 32.6 * var(--b)); box-sizing: border-box; white-space: normal; text-align: center; text-wrap: balance; }
+  #goal.two { border-radius: 1.2em; }
+  #gems { top: calc(max(.7em, env(safe-area-inset-top)) + 3.1em + var(--goalX, 0px)); }
+  #gemPanel { top: calc(max(.7em, env(safe-area-inset-top)) + 5.6em + var(--goalX, 0px)); }
+}
 #top { display: contents; }
 @media (max-width: 760px), (max-height: 460px) {
   #menuBtn { width: 6.6em; border-radius: 999px; grid-auto-flow: column; justify-content: center; align-content: center; gap: .35em; }
@@ -423,10 +434,10 @@ body.t #stickRest { display: block; }
 }
 /* a small line, on the menu only, for whoever wants the real robot; plain text links, away from every button */
 #real { position: absolute; left: 0; right: 0; bottom: calc(max(.7em, env(safe-area-inset-bottom)) + 1.9em); margin: 0; text-align: center; font: 500 calc(12 * var(--u))/1.3 system-ui, sans-serif; color: #cfe9f5; opacity: .72; }
-#real a { color: inherit; text-decoration: underline; text-underline-offset: 2px; padding: .3em .15em; }
+#real a { color: inherit; text-decoration: underline; text-underline-offset: 2px; padding: .3em .15em; white-space: nowrap; } /* (each link's words stay together: on an iPhone SE "the shop" broke across two lines, its tap box over the other link's) */
 /* the game's code on GitHub, a white button as in Abyssal Garden's menu: open source, and a star is one click away */
 #real { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .35em 1em; opacity: 1; }
-#real > span { opacity: .72; }
+#real > span { opacity: .72; line-height: 1.8; } /* (two lines of links on a small phone: their tap boxes no longer share a band) */
 #real a#gh { display: inline-flex; align-items: center; gap: .45em; padding: .4em .9em; border-radius: .45em; background: #fff; color: #03222d; text-decoration: none; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; box-shadow: inset 0 -.15em #0003, 0 .2em .8em #0007; }
 #real a#gh:hover { filter: brightness(1.1); }
 #gh svg { width: 1.35em; height: 1.35em; fill: currentColor; }
@@ -471,7 +482,7 @@ body.t #stickRest { display: block; }
   <p id="liveNow" style="display:none"></p>
   <div id="bar"><i id="barI"></i></div>
   <p id="status">Loading</p>
-  <div id="soft" style="display:none"><p><b>Your browser is drawing without the graphics card</b>, so the game will be slow. <span class="how"></span></p><button id="softOk">Got it</button></div>
+  <div id="soft" style="display:none"><p><b class="t">Your browser is drawing without the graphics card</b>So the game will be very slow and jerky. Turn on graphics acceleration for a smooth game:<span class="how"></span></p><button id="softOk">Got it</button></div>
   <button id="go">Dive in</button>
   <div id="row" class="pills"><button id="saveBtn" style="display:none">Save</button><button id="labBtn">Lab<small>Spoilers</small></button><button id="newBtn">New game</button><button id="jrnBtn">Journal</button><button id="tricksBtn">Tricks</button><button id="creaturesBtn" style="display:none">Creatures</button><button id="optBtn">Options</button></div>
   <div id="saved"><p id="slotsSay" aria-live="polite"></p><div id="slots"></div></div>
@@ -500,18 +511,16 @@ body.t #stickRest { display: block; }
   </div></div>
   <div id="opts" class="panel"><div>
     <h2>Options</h2>
-    <h3>Flying and swimming: up and down</h3>
+    <h3>Up and down: climbing and diving</h3>
     <div class="pills"><button id="invNo">Normal</button><button id="invYes">Reversed</button></div>
-    <p>Normal: push up to climb, down to dive. Reversed: push up to dive, like a plane's stick.<span class="kbOnly"> Key I swaps them.</span></p>
+    <p><span class="kbOnly">The arrow keys, flying and swimming: Normal, Up climbs and Down dives. Reversed, Up dives, like a plane's stick. Key I swaps them. The mouse follows this only in water: in the air, drag ahead to fly ahead and back to come down.</span><span class="tOnly">Swimming: Normal, push up to climb and down to dive. Reversed, push up to dive, like a plane's stick. In the air the stick always flies ahead when pushed up and comes down when pulled back, and the Up button climbs.</span></p>
     <h3>Graphics</h3>
     <p id="gfxSay">Auto: the game keeps itself smooth.</p>
     <p id="gfxSoft" style="display:none"></p>
-    <details id="gfxMore"><summary>Change</summary>
-      <div class="pills"><button id="qAuto">Auto</button><button id="qLow">Low</button><button id="qMed">Medium</button><button id="qHigh">High</button></div>
-      <p>Auto is best for almost everyone. Low for a device that gets hot, High for the sharpest picture on a strong computer. The game restarts.</p>
-      <p><button id="perfCopy" class="lnk">Copy a performance report</button> <span id="perfSay" aria-live="polite"></span></p>
-      <textarea id="perfText" readonly rows="9" style="display:none"></textarea>
-    </details>
+    <div class="pills"><button id="qAuto">Auto</button><button id="qLow">Low</button><button id="qMed">Medium</button><button id="qHigh">High</button></div>
+    <p>Auto is best for almost everyone. Low for a device that gets hot, High for the sharpest picture on a strong computer. Changing it restarts the game.</p>
+    <p><button id="perfCopy" class="lnk">Copy a performance report</button> <span id="perfSay" aria-live="polite"></span></p>
+    <textarea id="perfText" readonly rows="9" style="display:none"></textarea>
     <h3>Music</h3>
     <div class="pills"><button id="musOn">On</button><button id="musOff">Off</button></div>
     <h3>Background sounds</h3>
@@ -519,7 +528,7 @@ body.t #stickRest { display: block; }
     <p>The sea, the wind, the hum of space. The round button at the top left mutes everything.</p>
     <h3>Send anonymous play data</h3>
     <div class="pills"><button id="telOn">On</button><button id="telOff">Off</button></div>
-    <p>Which places of the game you visit and how long you play (with the gems found, the build, phone or computer), to make it better. A random number instead of your name, no account, no IP address kept. Off: nothing is sent.</p>
+    <p>Which places of the game you visit and how long you play (with the gems found, the build, phone or computer, how smoothly the game runs and whether the browser draws without the graphics card), to make it better. A random number instead of your name, no account, no IP address kept. Off: nothing is sent.</p>
     <h3>Controls</h3>
     <p id="how"></p>
     <div id="more" class="pills"><button id="fsBtn" style="display:none">Full screen</button><button id="aboutBtn">About</button><button id="testBtn">Test shortcuts</button></div>
