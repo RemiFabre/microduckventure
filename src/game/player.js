@@ -196,7 +196,8 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
     const backTap = I.sg > 0 && goingBack && I.y < 0.2;
     const backIn = I.y < -0.6 || !!I.back || backTap;
     if (backIn && I.go) P.backMem = 0.8;
-    const ahead = !!((I.boost && !backIn) || I.y > 0.2 || I.cruise); P.ahead = ahead;
+    // (at a wheel, a stick held even a little back never drives ahead, boost or not: on its way back it is no push ahead)
+    const ahead = !!((I.boost && !backIn && !(P.mode === 'drive' && I.y < -0.2)) || I.y > 0.2 || I.cruise); P.ahead = ahead;
     P.rev = I.boost ? min(1, (P.rev || 0) + dt * P.pow.surge / 2.2) : max(0, (P.rev || 0) - dt / 0.6); // (the Time gem: the boost builds up twice as fast)
     const revK = P.rev * P.rev * (3 - 2 * P.rev);
     // The rocket too builds up, over about 5 s, under the edge of space (0 to 4,700 km/h in 4 s near the ground felt

@@ -98,7 +98,10 @@ export function createInput(el, opts = {}) {
         // a turn wants a clear push to the side: near the middle the thumb turns nothing. Under the thumb the stick's
         // middle cannot be seen, and a thumb brought back "about there" kept the duck turning.
         const ax = abs(x), band = 0.16; x = ax < band ? 0 : Math.sign(x) * (ax - band) / (1 - band);
-        thumbBoost = lvl >= 2 ? 1 : 0;
+        // (a thumb just put down in a gear boosts at once only when it pushes ahead; still in the middle, or on its way
+        // back, the boost waits 0.15 s: put down to back up, the train first lurched up to 1 m forward, and nothing moves
+        // the player on its own)
+        thumbBoost = lvl >= 2 && (performance.now() - downAt > 150 || (d > dead && dy < -0.5 * d)) ? 1 : 0;
       }
     }
     // the thumb up for more than 1.5 s: the next press starts at the cruise again
