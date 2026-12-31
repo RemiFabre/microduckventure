@@ -772,8 +772,7 @@ async function boot() {
   // vehicle chip's left arrow on a phone). Already in the air: the landing only.
   function flyTip() {
     const t = touchUI(), up = P.mode === 'fly' || P.mode === 'jet' || P.mode === 'boat';
-    // (next to the dog on Lake Wampo the jump key pets it, so the words say to step away first)
-    const off = up ? '' : P.mode === 'swim' ? (t ? 'At the surface, push the stick up to take off · ' : 'At the surface, press Up to take off · ') : petNear() ? (t ? 'Step away from the dog, then JUMP to take off · ' : 'Step away from the dog, then Space to take off · ') : t ? 'JUMP to take off · ' : 'Space to take off · ';
+    const off = up ? '' : P.mode === 'swim' ? (t ? 'At the surface, push the stick up to take off · ' : 'At the surface, press Up to take off · ') : petNear() ? (t ? 'Step away from the dog, then JUMP to take off · ' : 'Step away from the dog, then Space to take off · ') : nearCar ? `Step away from the ${nearCar.name || 'vehicle'}, then ${t ? 'JUMP' : 'Space'} to take off · ` : t ? 'JUMP to take off · ' : 'Space to take off · ';
     return off + (t ? 'To land: pull the stick back, down to the ground' : 'To land: key 1, back on foot');
   }
   function invTip() {
@@ -1327,7 +1326,7 @@ async function boot() {
       const tip = g && g.far && P.mode === 'walk' && P.can.fly && !away ? (touchUI() ? (P.size > 1.5 ? ' · JUMP twice to take off' : ' · JUMP to take off') + ', then hold UP to climb' : (P.size > 1.5 ? ' · Space twice to take off' : ' · Space to take off') + ', then press Shift three times, hold it, and climb')
         : g && g.far && P.mode === 'fly' && P.pos.y < 12000 && !away ? (touchUI() ? ' · hold UP to climb, tap the stick to go faster' : ' · press Shift three times, hold it, and climb')
         : g && g.far && (P.mode === 'swim' || P.mode === 'boat') && save.got.wings && P.pos.y < 12000 && !away ? (touchUI() ? ' · change to the wings (the arrows top left) to fly there' : ' · key 4 for the wings, to fly there')
-        : g && away && P.mode === 'walk' && P.can.fly && space.world.id !== (g.id === 'reactor' ? (space.reactorWorld || 'moon') : g.id === 'giant' && space.bramble ? 'bramble' : '') ? (petNear() ? ' · step away from the dog, then ' : ' · ') + (touchUI() ? 'JUMP' : 'Space') + (P.size > 1.5 ? ' twice' : '') + ' to take off'
+        : g && away && P.mode === 'walk' && P.can.fly && space.world.id !== (g.id === 'reactor' ? (space.reactorWorld || 'moon') : g.id === 'giant' && space.bramble ? 'bramble' : '') ? (petNear() ? ' · step away from the dog, then ' : nearCar ? ` · step away from the ${nearCar.name || 'vehicle'}, then ` : ' · ') + (touchUI() ? 'JUMP' : 'Space') + (P.size > 1.5 ? ' twice' : '') + ' to take off'
         : g && g.id === 'home' && (P.mode === 'fly' || P.mode === 'jet') && qs.dist < 4000 ? ' · come down to the ground to land'
         : g && g.id === 'home' && P.size < 1.5 ? (touchUI() ? ' · as a giant: the size button' : ' · as a giant: key G')
         : g && g.id === 'home' && P.mode === 'walk' && qs.dist > 400 ? (touchUI() ? ' · tap the stick to run' : ' · hold Shift to run') : '';
