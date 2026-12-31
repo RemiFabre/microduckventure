@@ -357,6 +357,8 @@ export function createGL(canvas, Q) {
   let waterN = 0;
   function frame(scene, camera) {
     renderer.info.reset();
+    if (warmRoots.length && (++warmN % 12) === 0) for (const r of warmRoots) warmScan(r);
+    if (warmQ.length) warmStep(scene, camera);
     tqBegin();
     try { draw(scene, camera); } finally { tqEnd(); }
     const np = renderer.info.programs ? renderer.info.programs.length : 0; builtNow = np > programsSeen; programsSeen = np;
@@ -453,5 +455,59 @@ export function createGL(canvas, Q) {
       renderer.setRenderTarget(null); dropTargets([t]);
     }
   }
-  return { renderer, gl, st, fx, resize, adapt, place, quality, frame, grab, warmSamples, toScreen, pass, mat, rt, v3 };
+  const warmQ = [];   // [{ o: a mesh, m: its materials, k: 0 queued / 1 compiled }]
+  const WARM = 31;    // (a camera layer of their own: the warm draw is the real scene's, so its lights, and so the programs, are the same)
+  let warmT = null, warmN = 0;
+  const warmRoots = [], warmSeen = new WeakSet();
+  // root: a group made in mid-game. Its meshes are queued now, and the group is looked through 5 times a second for
+  // meshes made later (the lake's life is made within 20 km of it and shown within 9: they are warmed in between)
+  function warmLater(root) { if (!warmRoots.includes(root)) warmRoots.push(root); warmScan(root); }
+  function warmScan(root) {
+    root.traverse((o) => {
+      if (!(o.isMesh || o.isPoints || o.isLine) || !o.material) return;
+      const ms = Array.isArray(o.material) ? o.material : [o.material];
+      if (ms.every((m) => warmSeen.has(m) || renderer.properties.get(m).currentProgram)) return;
+      ms.forEach((m) => warmSeen.add(m)); warmQ.push({ o, m: ms, k: 0 });
+    });
+  }
+  const isReady = (m) => { const pr = renderer.properties.get(m).currentProgram; return !pr || pr.isReady(); };
+  function warmStep(scene, camera) {
+    const was = renderer.getRenderTarget(), np = renderer.info.programs.length;
+    // 3 compiles a frame, for the scene's target (its formats and colour space are part of a program's key)
+    let n = 0;
+    for (const w of warmQ) { if (w.k || n >= 3) continue; renderer.setRenderTarget(sceneRT); try { renderer.compile(w.o, camera, scene); } catch (e) { console.warn('warm', e); } w.k = 1; n++; }
+    // then 3 draws a frame of those whose programs are linked, at each MSAA level in use: the scene drawn through a camera
+    // that sees only them (and the lights), into a small target with the scene's formats
+    const ready = []; for (const w of warmQ) { if (ready.length >= 3) break; if (w.k && w.m.every(isReady)) ready.push(w); }
+    if (ready.length) {
+      const undo = [], set = (o, k, v) => { if (o[k] !== v) { undo.push([o, k, o[k]]); o[k] = v; } };
+      const lay = [];
+      scene.traverse((o) => { if (o.isLight) { lay.push([o, o.layers.mask]); o.layers.enable(WARM); } });
+      for (const w of ready) {
+        const o = w.o, g = o.geometry;
+        for (let p = o; p; p = p.parent) set(p, 'visible', true);
+        set(o, 'frustumCulled', false); lay.push([o, o.layers.mask]); o.layers.enable(WARM);
+        if (g && g.isInstancedBufferGeometry && g.instanceCount === 0) set(g, 'instanceCount', 1);
+        if (g && g.drawRange && g.drawRange.count === 0) set(g.drawRange, 'count', Infinity);
+        if (o.isInstancedMesh && o.count === 0) set(o, 'count', 1);
+      }
+      const cm = camera.layers.mask; camera.layers.set(WARM);
+      if (!warmT) warmT = {};
+      try {
+        for (const aa of samplesWarm) {
+          let t = warmT[aa];
+          if (!t) { const d = new THREE.DepthTexture(16, 16); d.type = THREE.UnsignedIntType; d.minFilter = d.magFilter = THREE.NearestFilter; t = warmT[aa] = rt(16, 16, { depthBuffer: true, depthTexture: d, samples: aa }); }
+          renderer.setRenderTarget(t); renderer.render(scene, camera);
+        }
+      } catch (e) { console.warn('warm', e); }
+      camera.layers.mask = cm;
+      for (let i = undo.length - 1; i >= 0; i--) { const [o, k, v] = undo[i]; o[k] = v; }
+      for (const [o, m] of lay) o.layers.mask = m;
+      for (const w of ready) warmQ.splice(warmQ.indexOf(w), 1);
+      if (!warmQ.length) { for (const k in warmT) dropTargets([warmT[k]]); warmT = null; }
+    }
+    renderer.setRenderTarget(was);
+    st.warmBuilt = (st.warmBuilt || 0) + renderer.info.programs.length - np;   // (for the tests: programs built here, not in view)
+  }
+  return { renderer, gl, st, fx, resize, adapt, place, quality, frame, grab, warmSamples, warmLater, toScreen, pass, mat, rt, v3 };
 }
