@@ -125,6 +125,10 @@ async function boot() {
   }, 500); }
   const switched = saves.begin();
   const save = loadSave(); save.got ||= {};
+  // the times the duck went round the world in x and z (counted at the wrap, below): the day and night clock reads its
+  // place on a larger Earth from them, so the hour runs on smoothly where the world repeats (src/game/daynight.js)
+  if (Array.isArray(save.laps) && save.laps.length === 2 && save.laps.every(Number.isFinite)) daynight.laps.splice(0, 2, ...save.laps);
+  save.laps = daynight.laps;
   { const iv = sget(INV_KEY); if (iv === '1' || iv === '0') save.invY = +iv; else if (save.invY) sset(INV_KEY, '1'); }
   const flash = { v: 0 };
   // a short buzz in the hand on phones that can (follows the sound button; silent where it is not allowed)
@@ -1221,6 +1225,7 @@ async function boot() {
     if (!away && (Math.abs(P.pos.x) >= HALFW || Math.abs(P.pos.z) >= HALFW) && (space.shift || P.pos.y < 9000)) {
       const dx = wrapW(P.pos.x) - P.pos.x, dz = wrapW(P.pos.z) - P.pos.z;
       player.shift(dx, dz); if (space.shift) { space.shift(dx, dz); rings.shift(dx, dz); } wraps++;
+      save.laps[0] -= Math.round(dx / (2 * HALFW)); save.laps[1] -= Math.round(dz / (2 * HALFW));   // (the clock's place, daynight.js)
     }
     if (starItem && !starItem.got && !starItem.pulled && space.goal) starItem.pos.copy(space.goal); // the star lives in space: it moves when space is shifted
     if (reactorItem && !reactorItem.named && space.places) { const w = space.places.find((p) => p.id === (space.reactorWorld || 'moon')); if (w) { reactorItem.hint = 'A reactor hums on ' + onName(w.name); reactorItem.named = true; } }
