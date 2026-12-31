@@ -111,7 +111,7 @@ const SEG = { a: [0, 1, .6, 1], b: [.6, 1, .6, .5], c: [.6, .5, .6, 0], d: [0, 0
 const DIG = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
 
 export function createNewYear(ctx) {
-  const { scene, Q, camera, P, audio, toast, terrain, save, store, isMenu, force } = ctx;
+  const { scene, Q, camera, P, audio, toast, terrain, save, store, quest, isMenu, force } = ctx;
   const reduce = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const tier = Q.tier | 0;
   let rs = 20261231;
@@ -256,11 +256,11 @@ export function createNewYear(ctx) {
     // in the picture: a yaw within the view's width, a height in its upper half (the chase camera looks down a little)
     camF.set(0, 0, -1).applyQuaternion(camera.quaternion);
     const yaw = Math.atan2(camF.x, -camF.z) + (rnd() * 2 - 1) * (opt.spread ?? 0.8) * Math.min(1, camera.aspect) * 0.62;
-    const vf = camera.fov * Math.PI / 360, pitch = Math.asin(Math.max(-1, Math.min(1, camF.y))) + vf * ((opt.lo ?? 0.05) + rnd() * (opt.hi ?? 0.7));
+    const vf = camera.fov * Math.PI / 360, c0 = Math.asin(Math.max(-1, Math.min(1, camF.y))), pitch = opt.ndc !== undefined ? c0 + Math.atan(opt.ndc * Math.tan(vf)) : c0 + vf * ((opt.lo ?? 0.05) + rnd() * (opt.hi ?? 0.7));
     const d = (opt.near || 260) + rnd() * (opt.far || 380);
     const x = camera.position.x + Math.sin(yaw) * d, z = camera.position.z - Math.cos(yaw) * d;
     const gy = Math.max(terrain(x, z), 0);
-    const y = Math.min(Math.max(gy + 70, camera.position.y + d * Math.tan(pitch)), gy + 650);
+    const y = Math.min(Math.max(gy + (opt.minH || 70), camera.position.y + d * Math.tan(pitch)), gy + 650);
     const B = new THREE.Vector3(x, y, z), L = new THREE.Vector3(x + (rnd() - 0.5) * 30, gy + 1, z + (rnd() - 0.5) * 30);
     const kind = opt.kind || pick(['peony', 'peony', 'peony', 'chrys', 'chrys', 'willow', 'ring', 'glitter', 'palm', opt.hearts ? 'heart' : 'peony', opt.ducks ? 'duck' : 'chrys']);
     const T = 1.3 + rnd() * 0.9, tb = slot(S.t + T);
@@ -313,6 +313,7 @@ export function createNewYear(ctx) {
 #nyBig { position: absolute; left: 0; right: 0; top: 17%; text-align: center; color: #fff3d6; font: 900 min(13vmin, 5.2em)/1 system-ui, sans-serif; text-shadow: 0 0 .25em #ffb04a99, 0 .04em .1em #000a; pointer-events: none; z-index: 5; opacity: 0; transition: opacity .35s; font-variant-numeric: tabular-nums; }
 #nyBig.on { opacity: .92; }
 html.nybig #toast { visibility: hidden; }
+html.nyhush #arrow, html.nyhush #arrowD { opacity: 0 !important; }
 body:not(.g) #nyBig, body.scene #nyBig { display: none; }
 `;
   document.head.appendChild(css);
@@ -382,7 +383,7 @@ body:not(.g) #nyBig, body.scene #nyBig { display: none; }
         const f = S.fin;
         if (S.finT >= f.next) {
           const st = f.step++;
-          if (st === 2) showBurst({ kind: 'year', near: 380, far: 40, spread: 0.05, lo: 0.35, hi: 0.08, R: 46, o: { light: 1.2 } });
+          if (st === 2) showBurst({ kind: 'year', near: 480, far: 20, spread: 0, ndc: 0.04, minH: 95, R: 40, o: { light: 1.2 } });
           else if (st === 9) showBurst({ kind: 'duck', near: 300, far: 60, spread: 0.3, lo: 0.25, hi: 0.25, R: 60 });
           else if (st === 14 || st === 15) showBurst({ kind: 'heart', near: 280, far: 120, spread: 0.6, R: 55, o: { c1: st === 14 ? 'pink' : 'red' } });
           else if (st >= 30) showBurst({ kind: 'willow', near: 240, far: 260, spread: 1.0, R: 75 });
@@ -410,6 +411,10 @@ body:not(.g) #nyBig, body.scene #nyBig { display: none; }
     lit.sort((p, q) => q.score - p.score); lit.length = Math.min(NL, lit.length);
     if (dHi >= dLo) { sbuf.clearUpdateRanges(); sbuf.addUpdateRange(dLo * 12, (dHi - dLo + 1) * 12); sbuf.needsUpdate = true; dLo = NS; dHi = -1; }
     if (S.phase === 'done' && !S.pending.length && !S.bursts.length && S.k < 0.01) { stars.visible = lanterns.visible = false; }
+    // the goal (its ring, beam, arrow and distance) steps out of the sky while the countdown and the finale run
+    const hush = S.phase === 'count' || S.phase === 'finale' || (S.phase === 'after' && S.finT < 6);
+    if (quest) quest.hush += ((hush ? 1 : 0) - quest.hush) * Math.min(1, dt * 2);
+    document.documentElement.classList.toggle('nyhush', hush);
     showBig();
   }
   // after the game's own post settings: more glow while the bursts are lit

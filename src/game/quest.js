@@ -134,7 +134,7 @@ export function createQuest({ scene, duck, makeIcon, extra = {} }) {
       // the Earth is periodic (terrain.js): a thing on it is met at its nearest image, so the short way round works
       if (!o.far && !o.got && !api.away) { o.pos.x += WORLD * Math.round((P.pos.x - o.pos.x) / WORLD); o.pos.z += WORLD * Math.round((P.pos.z - o.pos.z) / WORLD); }
       if (o.got || o.bare) continue;
-      o.u.uOn.value = damp(o.u.uOn.value, i === current ? 1 : 0, 2, dt);
+      o.u.uOn.value = damp(o.u.uOn.value, i === current ? 1 - api.hush : 0, 2, dt);   // (hush: the New Year's countdown and finale fade the goal out, newyear.js)
       o.group.visible = o.u.uOn.value > 0.01 && (o.far || !api.away);
       if (o.far) { const k = max(1, o.pos.distanceTo(camera.position) / 105); o.group.scale.setScalar(k); o.u.uK.value = k; }
       else if (o.beacon) { const dc = o.pos.distanceTo(camera.position), k = min(max(1, dc / 400), 8), t = min(1, max(0, (dc - 160) / 340)); o.group.scale.setScalar(k); o.u.uK.value = k; o.u.uSolid.value = camera.position.y > 0 ? t * t * (3 - 2 * t) : 0; const w = 1 + 2 * o.u.uSolid.value; o.beam.scale.set(w, 1, w); } // (from far: 3 times as wide)
@@ -157,6 +157,6 @@ export function createQuest({ scene, duck, makeIcon, extra = {} }) {
   }
   // away: the duck is on another world (the game's coordinates are that world's): the Earth's things are not shown
   // warped: the game's coordinates turned and moved: everything placed here keeps its place
-  const api = { items, update, load, state, spots, away: false, warped(q, t) { for (const o of items) o.pos.applyQuaternion(q).add(t); last.applyQuaternion(q).add(t); } };
+  const api = { items, update, load, state, spots, away: false, hush: 0, warped(q, t) { for (const o of items) o.pos.applyQuaternion(q).add(t); last.applyQuaternion(q).add(t); } };
   return api;
 }
