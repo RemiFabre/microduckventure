@@ -757,7 +757,8 @@ async function boot() {
   function showOff() {
     const t = touchUI(), air = P.mode === 'fly' || P.mode === 'jet', riding = !menu && !inRoom && (P.mode === 'drive' || P.mode === 'boat' || air), k = (c, w) => `<span><kbd>${c}</kbd>${w}</span>`;
     let h = '';
-    if (riding) h += t ? `<span>${air ? 'To land: pull the stick back' : 'Tap <b>\u2039</b> to get off'}</span>` : k('1', air ? 'back on foot' : 'get off');
+    const lowAir = air && P.pos.y < 12000 && !P.sky && !P.drop;
+    if (riding && !(t && air && !lowAir)) h += t ? `<span>${air ? 'To land: pull the stick back' : 'Tap <b>\u2039</b> to get off'}</span>` : k('1', air ? 'back on foot' : 'get off');
     if (!t && save.got.giant && !menu && !inRoom) h += k('G', save.small ? 'giant' : 'tiny');
     if (h !== offHtml) { offHtml = h; const e = $('rideOff'); e.innerHTML = h; e.classList.toggle('on', !!h); }
   }
