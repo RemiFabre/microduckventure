@@ -10,7 +10,9 @@ const open = async (query) => {
   await page.goto('file://' + path.resolve(file) + '?play&q=0&duck=plain&' + query);
   await page.waitForFunction(() => window.DV && DV.tricks && document.body.classList.contains('g'), null, { timeout: 60000 }); await page.waitForTimeout(1200);
 };
-const btn = () => page.evaluate(() => document.getElementById('tricksBtn').textContent);
+// (the menu's Tricks button left the first screen when the lists moved to the Lab and a game's own progress to the
+// Journal: the count is the game's, and the list is opened from the Journal's Tricks tab, below)
+const btn = () => page.evaluate(() => 'Tricks · ' + DV.tricks.count + ' of ' + DV.tricks.total); // (the Journal's own count is drawn when it opens)
 const did = () => page.evaluate(() => DV.tricks.list.filter((t) => DV.tricks.done(t.id)).map((t) => t.id));
 const until = (id, ms = 9000) => page.waitForFunction((id) => DV.tricks.done(id), id, { timeout: ms, polling: 'raf' }).then(() => true, () => false);
 const wait = (fn, ms = 6000) => page.waitForFunction(fn, null, { timeout: ms, polling: 'raf' }).then(() => true, () => false);
@@ -45,13 +47,13 @@ R.waveThere = await page.evaluate(() => wave); R.swell = await until('swell', 60
 // the pictures, some done and some not
 await page.waitForTimeout(500);
 await K.press('Escape'); await page.waitForTimeout(700); await page.screenshot({ path: `${out}_menu_wide.png` });
-await page.click('#tricksBtn'); await page.waitForTimeout(400); await page.screenshot({ path: `${out}_panel_wide.png` });
-R.wide = await page.evaluate(() => { const e = document.getElementById('tricks'); return { n: document.getElementById('tricksN').textContent, rows: e.querySelectorAll('.trick').length, on: e.querySelectorAll('.trick.on').length, scroll: e.scrollHeight, seen: e.clientHeight }; });
+await page.click('#jrnBtn'); await page.waitForTimeout(500); await page.click('.jr .tab[data-tab="tricks"]'); await page.waitForTimeout(400); await page.screenshot({ path: `${out}_panel_wide.png` });
+R.wide = await page.evaluate(() => { const e = document.querySelector('.jr .body'), h = e.querySelector('h3, .head, b'); return { n: (document.querySelector('.jr .tab[data-tab="tricks"] b') || {}).textContent, rows: e.querySelectorAll('.row').length, on: e.querySelectorAll('.row.on').length, scroll: e.scrollHeight, seen: e.clientHeight }; });
 await page.setViewportSize({ width: 390, height: 844 }); await page.evaluate(() => document.body.classList.add('t')); await page.waitForTimeout(500);
 await page.screenshot({ path: `${out}_panel_phone.png` });
-await page.evaluate(() => { const e = document.getElementById('tricks'); e.scrollTop = 1e5; }); await page.waitForTimeout(200); await page.screenshot({ path: `${out}_panel_phone_end.png` });
-R.phone = await page.evaluate(() => { const e = document.getElementById('tricks'); return { scroll: e.scrollHeight, seen: e.clientHeight, wide: e.scrollWidth, small: getComputedStyle(e.querySelector('small')).fontSize }; });
-await page.click('#tricksClose'); await page.waitForTimeout(300); await page.screenshot({ path: `${out}_menu_phone.png` });
+await page.evaluate(() => { for (const e of [document.querySelector('.jr'), document.querySelector('.jr .body')]) if (e) e.scrollTop = 1e5; }); await page.waitForTimeout(200); await page.screenshot({ path: `${out}_panel_phone_end.png` });
+R.phone = await page.evaluate(() => { const e = document.querySelector('.jr .body'), r = e.querySelector('.row'); return { scroll: e.scrollHeight, seen: e.clientHeight, wide: e.scrollWidth, overflowX: e.scrollWidth > e.clientWidth + 1, rowFont: r ? getComputedStyle(r).fontSize : null }; });
+await page.click('.jr .x'); await page.waitForTimeout(300); await page.screenshot({ path: `${out}_menu_phone.png` });
 await page.evaluate(() => document.body.classList.remove('t')); await page.setViewportSize({ width: 1280, height: 720 }); await page.click('#go'); await page.waitForTimeout(400);
 
 // swimming and flying: set down in a good place, then the boost key

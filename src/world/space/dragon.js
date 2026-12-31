@@ -59,12 +59,12 @@ function headD(x, y, z) {
   j = smin(j, ell(x, y, z, 0, -0.105, 0.80, 0.05, 0.036, 0.05), 0.04);
   return smin(d, j, 0.018);
 }
-function* meshHead(add, cell) {   // the skin of headD, by surface nets, each corner then pulled onto the skin (a slice of the box at a time: see dragonGeometry)
+function meshHead(add, cell) {   // the skin of headD, by surface nets, each corner then pulled onto the skin
   const lo = [-0.27, -0.24, -0.2], n = [Math.ceil(0.54 / cell), Math.ceil(0.52 / cell), Math.ceil(1.24 / cell)];
   const sx = n[0] + 1, sy = n[1] + 1, F = new Float32Array(sx * sy * (n[2] + 1)), id = new Int32Array(F.length).fill(-1), e = 0.004;
   const at = (i, j, k) => i + sx * (j + sy * k);
-  for (let k = 0; k <= n[2]; k++) { for (let j = 0; j < sy; j++) for (let i = 0; i < sx; i++) F[at(i, j, k)] = headD(lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell); yield; }
-  for (let k = 0; k < n[2]; k++) { yield; for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) {
+  for (let k = 0; k <= n[2]; k++) for (let j = 0; j < sy; j++) for (let i = 0; i < sx; i++) F[at(i, j, k)] = headD(lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell);
+  for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) {
     let c = 0, X = 0, Y = 0, Z = 0;
     for (let q = 0; q < 8; q++) for (let ax = 0; ax < 3; ax++) {
       if (q & (1 << ax)) continue; const r = q | (1 << ax);
@@ -80,7 +80,7 @@ function* meshHead(add, cell) {   // the skin of headD, by surface nets, each co
       if (it < 2) { const h = Math.max(-cell * 0.5, Math.min(cell * 0.5, headD(x, y, z))); x -= gx * h; y -= gy * h; z -= gz * h; }
     }
     id[at(i, j, k)] = add.v(x * HEAD, y * HEAD, z * HEAD, gx, gy, gz, 1, 0, 0, 0, 0);
-  } }
+  }
   const quad = (a, b, c, d) => { if (a >= 0 && b >= 0 && c >= 0 && d >= 0) add.i.push(a, b, c, a, c, d); };
   for (let k = 1; k < n[2]; k++) for (let j = 1; j < n[1]; j++) for (let i = 1; i < n[0]; i++) {
     const s = F[at(i, j, k)] < 0;
@@ -90,7 +90,7 @@ function* meshHead(add, cell) {   // the skin of headD, by surface nets, each co
   }
 }
 
-function* dragonGeometry() {
+function dragonGeometry() {
   const P = [], N = [], K = [], A = [], I = [], V3 = THREE.Vector3;
   let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, rs = () => rnd() * 2 - 1;
   // a corner: its place, its normal, its part, how far along its part (0..1), across it (-1..1), a phase, how far it sways (m)
@@ -106,7 +106,7 @@ function* dragonGeometry() {
       if (prev >= 0) for (let j = 0; j < NA; j++) I.push(prev + j, first + j, prev + j + 1, prev + j + 1, first + j, first + j + 1);
       prev = first;
     } }
-  yield; yield* meshHead(add, 0.031);
+  meshHead(add, 0.031);
 
   // a round limb through points, its radius at each; the last radius may be 0
   function tube(pts, rad, sides, segs, part, o = {}) {
@@ -137,23 +137,19 @@ function* dragonGeometry() {
     }
   }
   // the mane: a crest all along the back, long at the neck, low on the back, longer again towards the tail
-  for (let d = -30, nl = 0; d < LEN - 60; d += lerp(8.5, 15, step01(0, 900, d))) {
-    if (++nl % 24 === 0) yield;
+  for (let d = -30; d < LEN - 60; d += lerp(8.5, 15, step01(0, 900, d))) {
     const r = girth(Math.max(0, d)), k = step01(700, 40, d), tail = step01(1300, 2100, d), lean = rs() * lerp(0.42, 0.95, k);
     const len = lerp(112, 180, k) * (1 - 0.38 * tail) * (0.8 + 0.4 * rnd());
     lock([Math.sin(lean) * r * 0.86, Math.cos(lean) * r * 0.92, -d], [Math.sin(lean), Math.cos(lean), 0.12], len, lerp(9.5, 14, k) * (1 - 0.3 * tail), 0.70, 9 + 6 * k);
   }
-  yield;
   // the ruff behind the cheeks and under the jaw
   for (let i = 0; i < 54; i++) { const a = (i / 54) * 2 * Math.PI, c = Math.sin(a), s = Math.cos(a), r = 37 + 6 * rnd(), under = step01(-0.2, -1, s);
     lock([c * r * 0.98, s * r + 2, 28 - 40 * rnd() - 18 * under], [c, s, -0.1], lerp(165, 105, under) * (0.8 + 0.4 * rnd()), 13, 0.76, 10); }
-  yield;
   // the tail's plume
   for (let i = 0; i < 40; i++) { const a = i * 2.4, q = Math.sqrt(i / 40), z = -(LEN - 150 + 130 * rnd());
     lock([Math.cos(a) * 4, Math.sin(a) * 5, z], [Math.cos(a) * (0.2 + 0.6 * q), Math.sin(a) * (0.2 + 0.6 * q) + 0.05, -1], 160 + 110 * rnd(), 13, 0.88 - 0.08 * q, 11, 7); }
   const H = (x, y, z) => [x * HEAD, y * HEAD, snub(z) * HEAD];
   for (const s of [-1, 1]) {
-    yield;
     // horns: two smooth curves of pale gold, swept back, their tips turned up
     tube([H(s * 0.085, 0.17, 0.24), H(s * 0.14, 0.31, 0.12), H(s * 0.215, 0.37, -0.10), H(s * 0.235, 0.42, -0.34), H(s * 0.19, 0.53, -0.52)], [10.5, 9.5, 7.5, 5, 0.3], 8, 16, 2);
     // ears: long soft leaves
@@ -188,7 +184,6 @@ function* dragonGeometry() {
       for (let i = 0; i < 10; i++) lock(q(66 + 4 * rs(), -44 - 4 * i, -66 - 2 * i), [s * 0.5, -0.35 + 0.11 * i, -0.8], (88 + 34 * rnd()) * k, 10, 0.8, 8);
     }
   }
-  yield;
   const g = new THREE.BufferGeometry(), nv = P.length / 3, n8 = new Int8Array(nv * 4);
   for (let i = 0; i < nv; i++) for (let j = 0; j < 3; j++) n8[i * 4 + j] = Math.round(127 * Math.max(-1, Math.min(1, N[i * 3 + j])));
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(n8, 4, true));
@@ -351,29 +346,14 @@ export function createDragon(air) {
   const uRun = { value: new THREE.Vector4(0, 0, 1, 1) }, uWay = { value: new THREE.Vector4(0, ROUND, 0, HIGH) }, uBank = { value: new THREE.Vector2() };
   const u = { ...air, uRun, uWay, uBank };
   const soft = { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation, side: THREE.DoubleSide };
-  // until its mesh is made (make, below), a stand-in of the same kind: one empty triangle (the same program, warmed alike)
-  const g0 = new THREE.BufferGeometry();
-  g0.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); g0.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(12), 4, true));
-  g0.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(12), 4)); g0.setAttribute('aSway', new THREE.BufferAttribute(new Float32Array(3), 1));
-  g0.setIndex(new THREE.BufferAttribute(new Uint16Array(3), 1)); g0.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e12);
-  const mesh = new THREE.Mesh(g0, worldMaterial({ vert: VERT, frag: FRAG, uniforms: u, ...soft }));
+  const t0 = performance.now();
+  const mesh = new THREE.Mesh(dragonGeometry(), worldMaterial({ vert: VERT, frag: FRAG, uniforms: u, ...soft }));
   const puffs = new THREE.Mesh(puffGeometry(), worldMaterial({ vert: PUFF_VERT, frag: PUFF_FRAG, uniforms: u, ...soft, depthWrite: false }));
   mesh.name = 'wampo dragon'; puffs.name = 'wampo dragon clouds'; mesh.renderOrder = 3; puffs.renderOrder = 4;
   for (const o of [mesh, puffs]) o.frustumCulled = false;
   mesh.visible = false; mesh.add(puffs);
   const between = (r) => r[0] + (r[1] - r[0]) * Math.random();
-  const state = { on: false, t: 0, len: 0, wait: between(FIRST), passes: 0, buildMs: 0, tris: 0, head: 0, made: false };
-  // the mesh, made over the frames that follow the lake's (budget: milliseconds this frame; Infinity: all of it now)
-  const gen = dragonGeometry();
-  function make(budget) {
-    const t0 = performance.now();
-    for (;;) {
-      const r = gen.next();
-      if (r.done) { const g = r.value, dr = mesh.geometry.drawRange; g.setDrawRange(dr.start, dr.count); mesh.geometry = g; g0.dispose(); state.made = true; state.tris = g.index.count / 3; break; }
-      if (performance.now() - t0 > budget) break;
-    }
-    state.buildMs += performance.now() - t0;
-  }
+  const state = { on: false, t: 0, len: 0, wait: between(FIRST), passes: 0, buildMs: performance.now() - t0, tris: mesh.geometry.index.count / 3, head: 0 };
   const whole = LEN + HEAD + 170;
   let warm = 2;
   function start(len, from) {
@@ -383,7 +363,6 @@ export function createDragon(air) {
     uRun.value.set(0, 0, Math.max(way, 1000), Math.random() < 0.5 ? 1 : -1);
   }
   function update(dt, time, alt) {
-    if (!state.made) { make(alt < 30e3 ? 6 : 3); if (!state.made) { mesh.visible = false; return; } }   // (it waits for its mesh: at most a second, the lake's first visit only)
     if (alt > 30e3) { mesh.visible = false; return; }
     if (!state.on) {
       // the first frames near the lake: its shaders are made ready, nothing is drawn
@@ -402,7 +381,7 @@ export function createDragon(air) {
   }
   // tests: it shows at once, all of it already out, and flies for that many seconds more. With from, a pass that is
   // seconds long in all, started that far into it (-7 = its first cloud gathers)
-  function force(seconds = PASS, from) { if (!state.made) make(Infinity); if (from === undefined) start(30 + seconds, 30); else start(seconds, from); }
+  function force(seconds = PASS, from) { if (from === undefined) start(30 + seconds, 30); else start(seconds, from); }
   // where a point of it is, back metres behind the back of its head, in the lake's axes (x, up, z; metres): the same sums as way()
   function place(back = 0, time = 0, out = new THREE.Vector3()) {
     const s = uRun.value.x - back, w = uWay.value, R = uRun.value, a = w.x + R.w * s * 0.66 / w.y, m = 0.74 + 0.26 * Math.sin(s * 0.0011 + w.z), k = s * 0.0050 + w.z - time * 0.05;
