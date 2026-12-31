@@ -3,6 +3,7 @@ import { gzipSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, transform } from 'esbuild';
+import { glslMinPlugin } from './glsl-min.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dev = process.argv.includes('--dev');
@@ -14,6 +15,7 @@ const pack = !dev && !process.argv.includes('--no-pack');
 const pli = process.argv.indexOf('--plain'), plainOut = pli > 0 ? path.resolve(process.argv[pli + 1]) : null;
 const petting = process.argv.includes('--room') && existsSync(path.join(root, 'src/petting/index.js')) ? './src/petting/index.js' : './src/room_placeholder.js';
 
+const glsl = !dev && !process.argv.includes('--no-glsl-min') ? glslMinPlugin() : null;
 const res = await build({
   entryPoints: [path.join(root, 'src/main.js')],
   bundle: true,
@@ -24,7 +26,9 @@ const res = await build({
   legalComments: 'none',
   loader: { '.glb': 'binary', '.glsl': 'text' },
   // packed builds keep the duck's mesh gzipped (src/duck/duck.js inflates it when it starts with gzip's magic bytes)
-  plugins: pack ? [{ name: 'gz-glb', setup(b) { b.onLoad({ filter: /\.glb$/ }, (a) => ({ contents: gzipSync(readFileSync(a.path), { level: 9 }), loader: 'binary' })); } }] : [],
+  // minified builds also shrink our own shaders (tools/glsl-min.mjs: comments and indentation out, nothing else)
+  plugins: [...(glsl ? [glsl.plugin] : []),
+    ...(pack ? [{ name: 'gz-glb', setup(b) { b.onLoad({ filter: /\.glb$/ }, (a) => ({ contents: gzipSync(readFileSync(a.path), { level: 9 }), loader: 'binary' })); } }] : [])],
   alias: { '#petting': path.join(root, petting) },
   define: { DEV: JSON.stringify(dev), BUILD_TIME: JSON.stringify(process.env.BUILD_TIME || new Date().toISOString()), TALK: JSON.stringify(process.env.TALK_LINK || '') },
   logLevel: 'warning',
@@ -46,4 +50,5 @@ if (pack) {
 }
 writeFileSync(out, html);
 const gz = gzipSync(Buffer.from(html), { level: 9 }).length;
+if (glsl) { const g = glsl.stats; console.log(`shaders: ${g.done} shrunk (${(g.before / 1024).toFixed(0)} -> ${(g.after / 1024).toFixed(0)} kB), ${g.skipped} left as written`); }
 console.log(`${path.relative(root, out)}: ${(html.length / 1024).toFixed(0)} kB, ${(gz / 1024).toFixed(0)} kB gzipped${dev ? ' (dev)' : ''}`);
