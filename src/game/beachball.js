@@ -21,7 +21,7 @@ import { GLSL_COMMON, worldMaterial } from '../core/shaderlib.js';
 import { terrain, O as TO, WORLD } from '../world/terrain.js';
 import { FLOAT } from './player.js';
 import { createBallMark } from './ballmark.js';
-import { createSkyTarget } from './skytarget.js';
+import { createSkyTarget, SHOW, SHOW_ROUND } from './skytarget.js';
 import { createBallFx } from './ballfx.js';
 import { sin, cos, min, max, abs, hypot, atan2, exp, clamp } from '../core/math.js';
 
@@ -162,9 +162,10 @@ export function createBeachBall({ scene, camera, P, player, land, quest, ramps, 
     }
     return best || { x: c.x, z: c.z, ox: sin(a0), oz: cos(a0) };
   })();
-  // the duck looks along the beach and out to sea; the ball is 7 m ahead, a little to the right (not hidden behind it)
+  // the duck looks along the beach and out to sea; the ball is 3.6 m ahead, a little to the right (not hidden behind
+  // it), within a kick's reach: a new game's first Space kicks it (at 7 m the pill showed and the kick only quacked)
   const yaw = atan2(home.ox, -home.oz) + 0.45, fx = sin(yaw), fz = -cos(yaw), rx = cos(yaw), rz = sin(yaw);
-  const spot = { x: home.x, z: home.z }, ballX = () => spot.x + fx * 7 + rx * 1.1, ballZ = () => spot.z + fz * 7 + rz * 1.1;
+  const spot = { x: home.x, z: home.z }, ballX = () => spot.x + fx * 3.6 + rx * 1.1, ballZ = () => spot.z + fz * 3.6 + rz * 1.1;
 
   // the target: out in front of the beach, a little to the right of where the duck looks at the start (so that a first
   // shot is not the best one), where no hill stands before it
@@ -293,21 +294,29 @@ export function createBeachBall({ scene, camera, P, player, land, quest, ramps, 
   const ready = () => shown && !shot && waveT <= 0 && round.endT <= 0 && !isMenu() && !space.scene && kicker();
   const reach = () => (P.mode === 'boat' ? REACH_SEA : REACH);
   const nextTo = () => ready() && abs(pos.y - P.pos.y) < HIGH && hypot(pos.x - P.pos.x, pos.z - P.pos.z) < reach();
-  // near enough to start charging: a little further than a kick, and up to where a ball dropping back still is
-  const nearBy = () => ready() && pos.y - P.pos.y < HIGH + 9 && P.pos.y - pos.y < HIGH && hypot(pos.x - P.pos.x, pos.z - P.pos.z) < reach() + 3.5;
+  // near enough to start charging (the pill shows): as near as a kick, and up to where a ball dropping back still is.
+  // Wherever the pill shows, letting go kicks: a ball still overhead is kicked as it comes down into reach
+  const nearBy = () => ready() && pos.y - P.pos.y < HIGH + 9 && P.pos.y - pos.y < HIGH && hypot(pos.x - P.pos.x, pos.z - P.pos.z) < reach();
+  let pend = null;   // a kick let go while the ball was overhead: { p, t } (its power, how long it still waits)
   const turnTo = (a) => atan2(sin(a), cos(a)), bearing = () => atan2(target.at.x - P.pos.x, P.pos.z - target.at.z), luck = () => Math.random() * 2 - 1;
   const lift = () => pos.y - R - max(terrain(pos.x, pos.z), seaAt(pos.x, pos.z));
   // I: the player's input of this frame. The phone's JUMP still jumps beside the ball: KICK is its own button
   function kick(I, byPlayer, dt) {
     const now = performance.now(), fresh = asked || now - keyAt < 1500 || (byPlayer && I.jump && !I.btn2); asked = false; keyAt = -1e9;
     const held = holdKey || holdBtn || (byPlayer && !!I.brake && !I.btn2);
+    if (pend) {
+      pend.t -= dt;
+      if (nextTo()) { const p = pend.p; pend = null; if (p < TAP) pop(); else shoot(p); return; }
+      if (pend.t <= 0 || !nearBy()) { pend = null; audio.quack(0.5, -0.4); }
+      return;
+    }
     if (charge < 0) { if (!fresh || !nearBy()) return; charge = 0; } else charge += dt;
     if (!nearBy() && !nextTo()) { charge = -1; power(-1); return; }   // (walked off, or the ball went: no kick)
     I.jump = 0; I.brake = 0;                                          // (while it charges, Space is the kick's)
     const p = min(1, charge / FILL);
     if (held) { power(p); return; }
     charge = -1; power(-1);
-    if (!nextTo()) { audio.quack(0.5, -0.4); return; }                // let go out of reach: the kick misses the ball
+    if (!nextTo()) { pend = { p, t: 1.2 }; return; }                    // (the ball still overhead: kicked as it comes down)
     if (p < TAP) pop(); else shoot(p);
   }
   // a light kick: the ball pops up in front of the duck, ready for a volley
@@ -333,12 +342,17 @@ export function createBeachBall({ scene, camera, P, player, land, quest, ramps, 
     target.say(score, hint, v);
     if (score === 100) { audio.trail(); audio.pickup(-2); buzz([30, 40, 30, 40, 60]); }
     else if (score) { audio.ring(score === 50 ? 1046.5 : score === 20 ? 783.99 : 659.25, 1); buzz(25); } else audio.quack(0.85, -0.6);
-    if (v) { audio.chirp(); tricks?.hit('ballvolley'); }
+    if (v) { audio.chirp(); after(SHOW - 0.2, () => tricks?.hit('ballvolley')); }
     if (score > (save.ballBest || 0)) { save.ballBest = score; store(save); }
     marks[round.done] = score; round.done++; round.total += pts; if (score === 100) round.bulls++;
     tally();
     if (round.done >= ROUND) round.endT = 1.7;
   }
+  // something to do a little later, in the game's time, once the sky says nothing and no ball flies (a toast that
+  // would cover what the sky says now)
+  const later = [];
+  function after(s, fn) { later.push({ t: time + s, fn }); }
+  const quiet = () => !target.saying() && !shot;
   // the round's 5 shots are in: its total in the sky, the best round kept, and the rewards
   function endRound() {
     const best = save.ballRound || 0, t = round.total, perfect = round.bulls >= ROUND, great = t >= GREAT;
@@ -346,12 +360,13 @@ export function createBeachBall({ scene, camera, P, player, land, quest, ramps, 
     target.round(t, perfect ? 'Perfect round!' : t > best && best > 0 ? 'New best round!' : great ? 'Great round!' : best > t ? 'Best round: ' + best : '5 more kicks: beat it');
     if (perfect) {
       fire.show(target.at, 2); audio.trail();
-      tricks?.hit('ballround'); tricks?.hit('ballperfect');
-      if (!save.ballGold) { save.ballGold = 1; store(save); gold.value = 1; toast('Perfect round!', 'Five bullseyes · your beach ball is golden now', 6000); }
-      else toast('Perfect round!', 'Five bullseyes in five kicks', 4000);
+      // (the sky already says "Perfect round!": the toast only gives the news of the golden ball, the first time; the
+      // toasts wait until the round's total has gone from over the target, where they would cover it)
+      if (!save.ballGold) { save.ballGold = 1; store(save); gold.value = 1; after(SHOW_ROUND - 0.2, () => toast('Golden beach ball!', 'Five bullseyes in one round', 6000)); }
+      after(SHOW_ROUND - 0.1, () => { tricks?.hit('ballround'); tricks?.hit('ballperfect'); });
     } else if (great) {
       fire.show(target.at, 1); audio.trail();
-      tricks?.hit('ballround');
+      after(SHOW_ROUND - 0.2, () => tricks?.hit('ballround'));
     } else if (t > best) audio.ring(1318.5, 1);
     round.n = round.done = round.total = round.bulls = 0;
     tally();
@@ -399,8 +414,9 @@ export function createBeachBall({ scene, camera, P, player, land, quest, ramps, 
     const here = !away && P.pos.y < 3000 && abs((space.earthAlt ?? P.pos.y) - P.pos.y) < 1;
     group.visible = shown = target.group.visible = here;
     fire.update(dt, here);
-    if (!here) { P.cam.tilt = P.cam.turn = P.cam.rise = 0; if (shot) put(ballX(), ballZ()); showKick(false); showBoard(false); charge = -1; power(-1); return; }
+    if (!here) { P.cam.tilt = P.cam.turn = P.cam.rise = 0; if (shot) put(ballX(), ballZ()); showKick(false); showBoard(false); charge = -1; power(-1); pend = null; return; }
     time += dt; boingT -= dt; kickT -= dt; waveT -= dt; dropT -= dt;
+    if (later.length && quiet()) for (let i = later.length - 1; i >= 0; i--) if (later[i].t <= time) { const f = later[i].fn; later.splice(i, 1); f(); }
     if (round.endT > 0 && (round.endT -= dt) <= 0) endRound();
     // the Earth repeats: the ball is met at its nearest image, and so is its beach
     for (const o of [pos, home, spot]) { o.x += WORLD * Math.round((P.pos.x - o.x) / WORLD); o.z += WORLD * Math.round((P.pos.z - o.z) / WORLD); }
@@ -441,7 +457,7 @@ export function createBeachBall({ scene, camera, P, player, land, quest, ramps, 
       rise = clamp(atan2(target.top() - c.y, hypot(c.x - target.at.x, c.z - target.at.z)) - Math.atan(0.74 * Math.tan(camera.fov * Math.PI / 360)) - now, 0, 0.8);
     }
     P.cam.rise = rise;
-    showKick(nearBy() || charge >= 0); showBoard(seen && !space.scene);
+    showKick(nearBy() || charge >= 0 || !!pend); showBoard(seen && !space.scene);
 
     const g = terrain(pos.x, pos.z), up = max(0, pos.y - R - g); shadow.visible = g > -0.05 && up < 12;
     if (shadow.visible) {

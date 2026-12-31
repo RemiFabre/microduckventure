@@ -19,7 +19,7 @@ import { GLSL_COMMON, worldMaterial } from '../core/shaderlib.js';
 import { abs, hypot, atan2, min, max } from '../core/math.js';
 
 const RING = [[2, 100], [7.5, 50], [14, 20], [22, 10]];   // how far from the middle, in metres, and what it is worth (100: the bullseye)
-const SHOW = 3.2, SHOW_ROUND = 4.6;                        // how long a score stays, and a round's total, in seconds
+export const SHOW = 3.2, SHOW_ROUND = 4.6;                        // how long a score stays, and a round's total, in seconds
 const EDGE = 22, TALL = 4 * EDGE, GAP = 4;                 // the target's radius, the score's height at most, the space between them, in metres
 const HINTS = ['too low: hold a bit longer', 'too high: let go sooner', 'too far left: turn right', 'too far right: turn left'];
 
@@ -101,14 +101,15 @@ export function createSkyTarget(scene, camera) {
   const roundPic = board(1024, 320);
   // a flat piece of a picture (the big one unless told), w x h metres, up metres over the target's middle and a little in
   // front of it
-  const piece = (w, h, up, front, order, picU = pic) => {
+  // (the words are drawn over whatever is there, as a sign is: under the target they sank behind the sea)
+  const piece = (w, h, up, front, order, picU = pic, words = true) => {
     const u = { uPic: picU, uCell: { value: new THREE.Vector4(0, 0, 1, 1) }, uShow: { value: 0 } };
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), worldMaterial({ vert: VERT, frag: FRAG, uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), worldMaterial({ vert: VERT, frag: FRAG, uniforms: u, transparent: true, depthWrite: false, depthTest: !words, side: THREE.DoubleSide,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
     m.position.set(0, up, front); m.renderOrder = order; m.visible = false; group.add(m);
     return { m, show(v) { u.uShow.value = v; m.visible = v > 0.01; }, cell(c, cw, ch) { u.uCell.value.set(c[0] / PW, 1 - (c[1] + ch) / PH, cw / PW, ch / PH); } };
   };
-  const face = piece(512 / 250 * 22, 512 / 250 * 22, 0, 0, 23), score = piece(1, 1, 0, 1.5, 25), hint = piece(34, 4.25, -8, 1.5, 25);
+  const face = piece(512 / 250 * 22, 512 / 250 * 22, 0, 0, 23, pic, false), score = piece(1, 1, 0, 1.5, 25), hint = piece(34, 4.25, -8, 1.5, 25);
   const volley = piece(1, 1, 0, 1.5, 25), total = piece(1, 1, 0, 1.5, 25, { value: roundPic.t });
   face.cell([0, 0], 512, 512); volley.cell(VOLLEY, 512, 128);
 
@@ -121,8 +122,9 @@ export function createSkyTarget(scene, camera) {
     // "Volley! x2" over the score, a third of its height
     // ("Volley! x2" under the target: over the score it went under the round's panel at the top of the screen)
     if (volleyed) { const vh = min(max(tall * 0.36, 12), 22), vw = vh * 4; volley.m.scale.set(vw * bounce, vh * bounce, 1); volley.m.position.y = -EDGE - GAP / 2 - vh / 2; }
-    // the round's total: about three targets wide, less on a narrow screen
-    const rw = min(7 * EDGE, 1.5 * view * camera.aspect), rh = rw * 320 / 1024;
+    // the round's total over the target, about three targets wide, less on a narrow screen (under it, it sank behind the
+    // sea; the toasts of the round wait until it has gone: beachball.js)
+    const rw = min(6 * EDGE, 1.5 * view * camera.aspect), rh = rw * 320 / 1024;
     total.m.scale.set(rw * bounce, rh * bounce, 1); total.m.position.y = EDGE + GAP + rh / 2;
     if (roundT > 0) tall = max(tall, rh);
   }

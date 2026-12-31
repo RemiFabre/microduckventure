@@ -1,7 +1,7 @@
 {
   "name": "Beach ball",
-  "line": "A big striped beach ball on the first island: charge your kick, aim at a giant target in the sky, beat your best round of 5.",
-  "text": "A big red, white and yellow beach ball waits in front of the duck when a new game starts. Hold Space by the ball and a power bar fills; let go to kick it at the giant target in the sky over the sea. Too soft and it flies low, too hard and it sails over: only the right power, facing the right way, finds the tiny bullseye. A quick tap pops the ball up, and a kick while it is in the air is a volley, worth twice. After each shot the ball drops back in front of you, bouncing, ready for another volley. Five kicks make a round: the round's points show in the sky and your best round is kept to beat. A great round sets off fireworks, and a perfect one, five bullseyes, turns your ball golden.",
+  "line": "A big beach ball on the first island: charge your kick, aim at a giant target in the sky, beat your best round of 5.",
+  "text": "A big striped beach ball waits in front of the duck when a new game starts. Hold Space by the ball and a power bar fills; let go to kick it at the giant target in the sky over the sea. Too soft and it flies low, too hard and it sails over: only the right power, facing the right way, finds the tiny bullseye. A quick tap pops the ball up, and a kick while it is in the air is a volley, worth twice. Five kicks make a round: the round's points show in the sky and your best round is kept to beat. A great round sets off fireworks, and a perfect one, five bullseyes, turns your ball golden.",
   "try": "A new game starts beside the ball. Walk up to it, face the target, hold Space (on a phone, hold KICK) and let go: the hint under the target says how to do better. Tap to pop the ball up, then kick it in the air for a volley. In a saved game: pause, Lab, Beach ball.",
   "changes": [
     "Charge the kick: hold Space (or KICK) and a power bar fills; the bar marks your last kick's power",
@@ -11,9 +11,7 @@
     "Rounds of 5 kicks: a dot for each kick, the points so far, the round's total in the sky, the best round kept",
     "A great round (250 or more) sets off fireworks; a perfect round, five bullseyes, turns the ball golden",
     "Three new tricks in the Journal: Volley, Great round, Perfect round",
-    "A giant target in the sky: 10, 20, 50 and a tiny bullseye, the score in giant letters with a hint to do better",
-    "Walking into the ball pushes it gently; it bounces off rocks, trees and houses with a boing, floats on the sea, and the waves bring it back",
-    "A new game starts on the first island's beach, webbed feet and boat already found"
+    "A giant target in the sky: 10, 20, 50 and a tiny bullseye, the score in giant letters with a hint to do better"
   ],
   "author": "RemiFabre",
   "base": "main"
