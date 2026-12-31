@@ -60,10 +60,23 @@ void main() {
   fragColor = vec4(min(throughAir(c, rd), vec3(40.)) * a, a);
 }`;
 
-// air: the lake's uniforms (wampo.js); R: the world's rivers; V: the volcano's numbers; o: { dogO, dx, dz, m, c (the
-// world's centre), lake (the water's radius) }. Returns { group, top(X, Z, h): a shelf's height over the water at the
-// place under (X, Z) when h metres up, or -1e9 off them; feet: where each river's water lands (the lake's axes); lip,
-// way, fall: river 0's (the tests' and the films') }
+function normalsOf(P, I) {
+  const N = new Float32Array(P.length);
+  for (let t = 0; t < I.length; t += 3) {
+    const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+    const cx = P[c] - P[b], cy = P[c + 1] - P[b + 1], cz = P[c + 2] - P[b + 2], ax = P[a] - P[b], ay = P[a + 1] - P[b + 1], az = P[a + 2] - P[b + 2];
+    const x = cy * az - cz * ay, y = cz * ax - cx * az, z = cx * ay - cy * ax;
+    const a0 = N[a], a1 = N[a + 1], a2 = N[a + 2], b0 = N[b], b1 = N[b + 1], b2 = N[b + 2], c0 = N[c], c1 = N[c + 1], c2 = N[c + 2];
+    N[a] = a0 + x; N[a + 1] = a1 + y; N[a + 2] = a2 + z;
+    N[b] = b0 + x; N[b + 1] = b1 + y; N[b + 2] = b2 + z;
+    N[c] = c0 + x; N[c + 1] = c1 + y; N[c + 2] = c2 + z;
+  }
+  for (let i = 0; i < N.length; i += 3) {
+    const x = N[i], y = N[i + 1], z = N[i + 2], s = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+    N[i] = x * s; N[i + 1] = y * s; N[i + 2] = z * s;
+  }
+  return N;
+}
 export function createFalls(air, R, V, o) {
   const L = o.lake, q = {}, v = new THREE.Vector3();
   // the bank's height over the water rho2 = X^2 + Z^2 from the axis (the bowl's ball: surface.js), the same all round
@@ -78,7 +91,7 @@ export function createFalls(air, R, V, o) {
     const k0 = to.p.length / 3, b = [];
     for (let i = 0; i <= nu; i++) for (let j = 0; j <= ns; j++) {
       const [u, s, h, A] = f(i, j), X = w.lip[0] + w.fx * u - w.fz * s, Z = w.lip[1] + w.fz * u + w.fx * s, k = 1 + h / L, x = X * k, z = Z * k;
-      to.p.push(x, -(x * x + z * z) / (2 * L) + h, z); to.a.push(...A);   // (upright there: along the lake's radial)
+      to.p.push(x, -(x * x + z * z) / (2 * L) + h, z); to.a.push(A[0], A[1], A[2]);   // (upright there: along the lake's radial)
     }
     for (let i = 0; i < nu; i++) for (let j = 0; j < ns; j++) { const k = k0 + i * (ns + 1) + j; to.idx.push(k, k + 1, k + ns + 1, k + 1, k + ns + 2, k + ns + 1); }
   };
@@ -104,8 +117,8 @@ export function createFalls(air, R, V, o) {
     F.push({ ...w, foot: new THREE.Vector3(lip[0] + fx * (THROW * T + 4), hf, lip[1] + fz * (THROW * T + 4)), fall: hl - hf });
   }
   const geo = (b) => {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('aQ', new THREE.Float32BufferAttribute(b.a, 3));
-    g.setIndex(b.idx); g.computeVertexNormals(); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e12); return g;
+    const g = new THREE.BufferGeometry(), pos = new THREE.Float32BufferAttribute(b.p, 3); g.setAttribute('position', pos); g.setAttribute('aQ', new THREE.Float32BufferAttribute(b.a, 3));
+    g.setIndex(b.idx); g.setAttribute('normal', new THREE.BufferAttribute(normalsOf(pos.array, b.idx), 3)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e12); return g;
   };
   const mat = (frag, extra) => worldMaterial({ vert: VERT, frag, uniforms: air, side: THREE.DoubleSide, ...extra });
   const group = new THREE.Group(); group.name = 'wampo waterfalls';
