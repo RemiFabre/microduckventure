@@ -245,6 +245,9 @@ export function createSpace(ctx) {
       return v;
     },
     onFound: null,
+    // the markers (home's rings of light and its pillar, the lights on the worlds and the trail of star dust): 0..1, set
+    // by the game each frame. The opening view keeps them out of its far part, so that the planet reads clean
+    marks: 1,
     // the black hole (hole.js): hole.state 'far' | 'pull' | 'fall' | 'tunnel', hole.pull 0..1, hole.tunnel 0..1.
     // The game sets the two calls: onSwallowed() at the point of no return, onTunnelEnd() when the tunnel ends
     // (the game then puts the duck back over home; not set: the duck is put 30 km over home here).
@@ -437,7 +440,7 @@ export function createSpace(ctx) {
     beacon += ((env.size > 1.5 ? 1 : 0.4) - beacon) * Math.min(1, dt * 2);
     // the game's own small islands dot the planet's sea under the duck; from very far they are finer than a
     // pixel and sink away
-    U.uSp2.value.set(dbg.small >= 0 ? dbg.small : 1 - sstep(180, 420, ak), beacon, 0, 0);
+    U.uSp2.value.set(dbg.small >= 0 ? dbg.small : 1 - sstep(180, 420, ak), beacon * api.marks, 0, 0);
     // home, as seen from the camera. The game's Earth repeats every EARTH_W metres: the nearest home is the one,
     // and it fades out before the next one would take over (the game's arrow still points to it).
     { const dx = wrapE(homeU.x - camU.x), dz = wrapE(homeU.z - camU.z);
@@ -476,9 +479,9 @@ export function createSpace(ctx) {
     dust.update(camU, U.uVel.value.length(), sstep(7, 12, ak) * (1 + 0.55 * gearK) * (1 - (P.calm || 0)), heat, 0.03 * (1 + 0.6 * gearK));   // (none on the black hole's rim, a calm moment: game/discsail.js)
     // the boat that sails among the stars (the game's P.sky) leaves a wake of star dust
     wake.update(dt, P, (P.sky ? 1 : 0) * sstep(7, 12, ak));
-    glow.update(time, F, camU, camU.y, beacon, cover, api.labs.comets);
+    glow.update(time, F, camU, camU.y, beacon * api.marks, cover, api.labs.comets);
     sights.update(dt, camU, pU, P.speed || 0);
-    guide.update(dt, camU, pU, P, camera, sp, cur ? sstep(150, 600, api.clearance) : 1);
+    guide.update(dt, camU, pU, P, camera, sp * api.marks, cur ? sstep(150, 600, api.clearance) : 1);
     veh.update(dt, camera, cur, vehE, api.driven);
     fauna.update(dt, camera, camU, pU, P, nw, nd, time);
     if (bramble) bramble.update(dt, camera, cur, P);

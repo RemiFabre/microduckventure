@@ -184,6 +184,7 @@ body.t .game .del:not(.sure) { min-width: 44px; padding: 0; font-size: 1.05em; }
 /* ---- in-game HUD */
 #hud { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .5s; }
 .g #hud { opacity: 1; }
+body.iz #hud { opacity: 0; transition: none; }   /* the opening view: no HUD until it ends, then the HUD fades in */
 body.scene :is(#arrow, #arrowD, #goal, #gems, #snd, #shot, #jrn, #nest, #sizeBtn, #ride, #rideOff, #look, #jump, #stickRest, #gearTip, #spd, #gearM, #stick, #verHud, #savedTick, .pl) { opacity: 0 !important; pointer-events: none !important; transition: opacity .6s; }
 #goal {
   position: absolute; left: 50%; top: max(.7em, env(safe-area-inset-top)); transform: translateX(-50%); max-width: 84vw;
@@ -527,6 +528,9 @@ body.t #stickRest { display: block; }
     <h3>Background sounds</h3>
     <div class="pills"><button id="bedOn">On</button><button id="bedOff">Off</button></div>
     <p>The sea, the wind, the hum of space. The round button at the top left mutes everything.</p>
+    <h3>Opening view</h3>
+    <div class="pills"><button id="izOn">On</button><button id="izOff">Off</button></div>
+    <p>A new game, or one you come back to after 6 hours, opens on your duck's place seen from far away, then comes down to the duck. Any key or tap skips it.</p>
     <h3>Send anonymous play data</h3>
     <div class="pills"><button id="telOn">On</button><button id="telOff">Off</button></div>
     <p>Which places of the game you visit and how long you play (with the gems found, the build, phone or computer, how smoothly the game runs and whether the browser draws without the graphics card), to make it better. A random number instead of your name, no account, no IP address kept. Off: nothing is sent.</p>
