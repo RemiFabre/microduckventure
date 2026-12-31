@@ -159,7 +159,7 @@ export function createNewYear(ctx) {
 
   // ---- the show's state. phase: 'off' (not yet), 'show', 'count' (the last 10 s), 'finale', 'after' (calming
   // down), 'done'
-  const S = { armed: false, told: false, t: 0, nextShow: 0, nextFree: 0, phase: 'off', showT: 0, clock: 10, finT: 0, encore: 30, bursts: [], pending: [], launched: 0, shown: 0, year: 0, lastBoom: [], k: 0 };
+  const S = { armed: false, told: false, lift: 0, liftOn: 0, noLift: false, t: 0, nextShow: 0, nextFree: 0, phase: 'off', showT: 0, clock: 10, finT: 0, encore: 30, bursts: [], pending: [], launched: 0, shown: 0, year: 0, lastBoom: [], k: 0 };
   const v = new THREE.Vector3(), w = new THREE.Vector3(), camR = new THREE.Vector3(), camU = new THREE.Vector3(), camF = new THREE.Vector3();
   const SHOW_S = 24, AFTER_S = 110;   // the show before the countdown; the calming down after the finale
 
@@ -364,13 +364,23 @@ body:not(.g) #nyBig, body.scene #nyBig { display: none; }
       else if (S.phase === 'finale' || S.phase === 'after') S.finT += dt;
     }
     if (S.phase === 'after' && S.finT > AFTER_S) S.phase = 'done';
+    // the camera looks up a little while the show is on (on foot it shows little sky): only the view, never the duck;
+    // it eases away while the duck goes fast, and for good if the player brings the camera back behind (the eye)
+    { const X = P.cam && P.cam.fx;
+      if (X) {
+        if (S.liftOn > 0.05 && Math.abs(X.pitch) < 0.01) { S.noLift = true; S.liftOn = 0; S.lift = 0; }
+        const on = !S.noLift && onEarth && !under && P.speed < 4 && (S.phase === 'show' || S.phase === 'count' || S.phase === 'finale' || (S.phase === 'after' && S.finT < 20));
+        const tgt = on ? (P.mode === 'fly' || P.mode === 'jet' ? 0.12 : 0.26) : 0;
+        S.lift += (tgt - S.lift) * Math.min(1, dt * 0.8);
+        if (Math.abs(S.lift - S.liftOn) > 1e-4) { X.pitch += S.lift - S.liftOn; S.liftOn = S.lift; }
+      } }
     const k = rm ? 0.55 : 1;
     if (onEarth) {
       if (S.phase === 'finale') {
         const f = S.fin;
         if (S.finT >= f.next) {
           const st = f.step++;
-          if (st === 2) showBurst({ kind: 'year', near: 330, far: 40, spread: 0.05, lo: 0.9, hi: 0.1, R: 52, o: { light: 1.2 } });
+          if (st === 2) showBurst({ kind: 'year', near: 380, far: 40, spread: 0.05, lo: 0.35, hi: 0.08, R: 46, o: { light: 1.2 } });
           else if (st === 9) showBurst({ kind: 'duck', near: 300, far: 60, spread: 0.3, lo: 0.25, hi: 0.25, R: 60 });
           else if (st === 14 || st === 15) showBurst({ kind: 'heart', near: 280, far: 120, spread: 0.6, R: 55, o: { c1: st === 14 ? 'pink' : 'red' } });
           else if (st >= 30) showBurst({ kind: 'willow', near: 240, far: 260, spread: 1.0, R: 75 });
