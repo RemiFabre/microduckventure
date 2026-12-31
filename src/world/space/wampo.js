@@ -51,7 +51,7 @@ void main() {
     vec3 col = mix(vec3(.40, .50, .74), vec3(.82, .84, .88), sat((bank - .3) * 3.2)) * (SUNC * 1.35 * lit + vec3(.05, .06, .09));
     col += vec3(1., .80, .52) * (.30 + .12 * sin(uTime * .5)) * (1. - uShell.y) * ss(.52, .30, bank);   // closed, a warm light glows in its folds
     col += vec3(1., .9, .8) * .5 * pow(sat(1. - dot(n, -qrot(fq, rd))), 2.5) * sat(ndl + .4);
-    al *= cov * mix(1., ss(uShell.z + .25 * (r - uShell.z), uShell.z, dp), uShell.y);   // (open: no banks past the ground's edge, a ring of flecks from far)
+    al *= cov;
     if (al < .004) discard;
     // behind thin cloud the ground keeps its own depth (the world's ball, a hair nearer); past its edge, the stars show
     float bw = uShell.z, hw = bw * bw - dp * dp;
@@ -413,9 +413,8 @@ export function createWampo({ Q }, U, L, F, big, wd) {
     sunG.copy(G.uSun0.value);
     const fovK = 2 / (camera.projectionMatrix.elements[5] * Math.max(G.uRes.value.y, 1));
     const awake = reachy.update(F, camU, dt, time, st.open, sunG, fovK, 0.34 * Math.max(0, Math.min(1, (RS - dW) / 1800)));
-    // the cloud opens as the giant wakes; it is open at once for whoever is already under it (the camera, or the duck: a
-    // game come back to at the lake opens with a view from far above the cloud, src/game/intro.js)
-    const under = dW < RS - 30 || (st.open && !!pU && pU.distanceTo(wd.c) < RS - 30);
+    // the cloud opens as the giant wakes; it is open at once for whoever is already under it
+    const under = dW < RS - 30;
     open = under ? 1 : Math.max(0, Math.min(1, open + (st.open && awake > 0.6 ? dt / 5 : st.open ? 0 : -dt / 3)));
     uShell.value.set(dW - RS, open * open * (3 - 2 * open), wd.r, 0);
     shell.visible = dW < (st.open ? 9e6 : 2.6e6);

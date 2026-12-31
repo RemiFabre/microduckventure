@@ -132,7 +132,7 @@ export function createGems({ scene, on = {} }) {
     o.lx = P.pos.x; o.lz = P.pos.z;
     if (Math.abs(P.pos.x - h.x - o.ox) > WORLD * 0.56) { o.ox = wr(P.pos.x - h.x); moved = true; }
     if (Math.abs(P.pos.z - h.z - o.oz) > WORLD * 0.56) { o.oz = wr(P.pos.z - h.z); moved = true; }
-    if (moved) { o.u.uOn.value = 0; o.on = 0; }
+    if (moved) o.u.uOn.value = 0;
     o.gy = o.ground ? o.ground() : 0; o.pos.set(h.x + o.ox, h.y + o.gy, h.z + o.oz);
   }
   // where it is drawn: sunk with the planet's curve like the ground it stands on (the beam is thin: one sink for all of
@@ -159,9 +159,6 @@ export function createGems({ scene, on = {} }) {
 
   // (clock: the gems' own time, for the refusal's cool-down)
   let clock = 0;
-  // (marks, 0..1: how much of every gem shows. The opening view keeps them out of its far part: a far gem's beam seen
-  // from straight above was a big green disc on the planet. Set by the game each frame; src/game/intro.js)
-  let marks = 1;
   function update(dt, camera, P, away) {
     clock += dt;
     for (const o of items) {
@@ -175,9 +172,9 @@ export function createGems({ scene, on = {} }) {
         else if (!o.pulled) { o.pos.copy(o.home); o.pos.x += WORLD * Math.round((P.pos.x - o.pos.x) / WORLD); o.pos.z += WORLD * Math.round((P.pos.z - o.pos.z) / WORLD); }
       }
       o.here = here;
-      if (!here) { o.group.visible = false; o.u.uOn.value = 0; o.on = 0; continue; }
+      if (!here) { o.group.visible = false; o.u.uOn.value = 0; continue; }
       const d = o.pos.distanceTo(P.pos), dc = o.far ? farStep(o, camera, P) : o.pos.distanceTo(camera.position);
-      o.on = damp(o.on ?? o.u.uOn.value, 1, 2.5, dt); o.group.visible = marks > 0; o.u.uOn.value = o.on * marks; o.u.uZone.value = o.far ? 1e8 : o.zone; o.u.uH.value = o.beamH;
+      o.group.visible = true; o.u.uOn.value = damp(o.u.uOn.value, 1, 2.5, dt); o.u.uZone.value = o.far ? 1e8 : o.zone; o.u.uH.value = o.beamH;
       // from far it stays a bright point a few pixels wide; close, it is the size of the duck
       const k = min(max(1, dc / 55), 40) * (0.8 + 0.25 * max(1, P.size * 0.3));
       o.crystal.scale.setScalar(k); o.crystal.rotation.y += dt * 1.5; o.crystal.position.y = 0.35 * k * sin(G.uTime.value * 1.6 + o.pos.x);
@@ -228,7 +225,7 @@ export function createGems({ scene, on = {} }) {
     }
   }
   // the game's coordinates turned and moved (a world's frame): the Earth's gems keep their own; the pulled ones follow
-  const api = { group, items, put, track, load, give, count, nearest, update, by, total: GEMS.length, crown: setCrown, get marks() { return marks; }, set marks(k) { marks = k; },
+  const api = { group, items, put, track, load, give, count, nearest, update, by, total: GEMS.length, crown: setCrown,
     warped(q, t) { for (const o of items) if (o.pulled) o.pos.applyQuaternion(q).add(t); } };
   return api;
 }

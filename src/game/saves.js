@@ -99,8 +99,6 @@ export const saves = {
   /** True when a new game needs a slot that is not there: the list is full and the game in play has to be kept too. */
   needsSlot() { return saves.isFull() && !!saves.current(); },
   isFull() { return games().length >= MAX; },
-  /** When the game in play was last played, as this page found it (ISO, or null: never). Read it before touch(). */
-  lastPlayed() { return (current && current.played) || null; },
   /** The game in play has just been played (for "last played"). */
   touch() { if (saves.mine()) { current.played = now(); sset(META, JSON.stringify(current)); } },
   /** False when another tab has changed game since this page loaded: this page must then not write over it. */

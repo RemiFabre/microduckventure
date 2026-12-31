@@ -33,8 +33,7 @@ import { createSpace } from './world/space/index.js';
 import { loadDuckAsset, createDuck, makePartIcon } from './duck/duck.js';
 import { createPlayer, SPEED, GIANT } from './game/player.js';
 import { createQuest, PARTS } from './game/quest.js';
-import { INV_KEY, INTRO_KEY } from './core/settings.js';
-import { createIntro, INTRO_AWAY } from './game/intro.js';
+import { INV_KEY } from './core/settings.js';
 import { saves } from './game/saves.js';
 import { createPortrait, createSlots } from './game/slots.js';
 import { createRings } from './game/rings.js';
@@ -127,7 +126,6 @@ async function boot() {
     if (!on && laterQ.length && k >= 0 && !menu && !holdWords()) { const q = laterQ.splice(k, 1)[0]; now(q[0], q[1], q[2]); $('toast').dataset.low = '1'; laterNow = { q: [q[0], q[1], q[2], null, q[4], q[5]], t: performance.now() }; if (q[3]) q[3](); }
   }, 500); }
   const switched = saves.begin();
-  const lastPlayed = saves.lastPlayed();   // (for the opening view: read before this visit counts as play)
   const save = loadSave(); save.got ||= {};
   // the times the duck went round the world in x and z (counted at the wrap, below): the day and night clock reads its
   // place on a larger Earth from them, so the hour runs on smoothly where the world repeats (src/game/daynight.js)
@@ -163,10 +161,6 @@ async function boot() {
   } });
   const P = player.P;
   player.place(0, 0); P.yaw = 0; P.cam.yaw = 0;
-  // the opening view (src/game/intro.js): a new game, or one come back to after 6 hours, opens on the duck's place from
-  // far away and comes down to it. It waits for the duck to be in its place (goWait: a world's resume) before it moves.
-  const intro = createIntro({ camera, P, space, ready: () => !goWait,
-    ground: (x, z) => (space.world ? (hypot(x - P.pos.x, z - P.pos.z) < 800 ? space.world.ground(x, z) : -Infinity) : terrain(x, z)) });
   let resumeAt = Array.isArray(save.at) && save.at.length === 5 && save.at.every((v, i) => (i === 4 ? typeof v === 'string' : Number.isFinite(v))) ? save.at : null;
   const quest = createQuest({ scene, duck, makeIcon: makePartIcon, extra: { giant: space.goal, reactor: (space.spots && space.spots.reactor) || space.goal } });
   let homeSet = false, wraps = 0, gearTold = false, blockT = 0, wasAway = null, gearPop = 0; const shiftTip = { t: '', until: 0 };
@@ -830,7 +824,7 @@ async function boot() {
   }
   // the mini guide of a new game (walk, jump, the feet, the gears, the leap, the room): a newcomer only, once; never in
   // a test that starts the duck somewhere else
-  const guide = createGuide({ scene, camera, P, save, store, keys: () => wasd(), touch: () => touchUI(), busy: () => menu || inRoom || postcard.isOpen() || intro.on, away: () => !!space.world,
+  const guide = createGuide({ scene, camera, P, save, store, keys: () => wasd(), touch: () => touchUI(), busy: () => menu || inRoom || postcard.isOpen(), away: () => !!space.world,
     fresh: !saves.hasProgress(save) && !['start', 'goto', 'at', 'pilot', 'noguide'].some((k) => params.has(k)),
     onRing() { audio.ring(rings.note(1), 0); flash.v = max(flash.v, 0.22); buzz(8); }, hideToast() { $('toast').classList.remove('on'); toast.box = null; } });
   HUD_IDS.push('guide'); // (the goal's arrow steps off its line too)
@@ -905,10 +899,7 @@ async function boot() {
   $('go').onclick = () => {
     if (soundOn) audio.start(); ui(false); $('go').textContent = 'Resume'; if (!save.seen) { save.seen = 1; store(save); }
     // until the first step: say how to move (one line, then it never comes back)
-    const tip = () => { if (!firstMove && !save.got.palms && !DV.pilot) toast(touchUI() ? 'Thumb in the circle, bottom left, to walk' : `Arrows or ${wasd()} to walk`, touchUI() ? 'Slide it left or right to turn · follow the arrow' : 'Left and right turn · Shift runs · Space jumps', 9000); };
-    // the opening view, when it waits behind the menu: the screen is its own until it ends (as through a scene), then the line
-    // (the HUD comes back alone, the line a moment later: both at once made one 47 ms frame in WebKit's phone profile)
-    if (intro.st.armed && intro.start()) { body.classList.add('iz'); saves.touch(); intro.st.onEnd = () => { body.classList.remove('iz'); setTimeout(tip, 350); }; } else tip();
+    if (!firstMove && !save.got.palms && !DV.pilot) toast(touchUI() ? 'Thumb in the circle, bottom left, to walk' : `Arrows or ${wasd()} to walk`, touchUI() ? 'Slide it left or right to turn · follow the arrow' : 'Left and right turn · Shift runs · Space jumps', 9000);
   };
   $('menuBtn').onclick = () => ui(true);
   // up and down reversed, for hands used to a plane's stick (push forward to dive): in the options, or I
@@ -977,12 +968,6 @@ async function boot() {
   const showBed = () => { $('bedOn').className = bedOn ? 'on' : ''; $('bedOff').className = bedOn ? '' : 'on'; };
   const setBed = (on) => { bedOn = on; try { localStorage.setItem('duckventure.bed', on ? '1' : '0'); } catch (e) { /* private mode */ } audio.setAmbience(on); showBed(); };
   $('bedOn').onclick = () => setBed(true); $('bedOff').onclick = () => setBed(false); audio.setAmbience(bedOn); showBed();
-  // the opening view (src/game/intro.js), on by default; the choice is kept on this device. Off while its far view waits
-  // behind the menu: the menu's picture goes back to the duck
-  let introSet = sget(INTRO_KEY) !== '0';
-  const showIntro = () => { $('izOn').className = introSet ? 'on' : ''; $('izOff').className = introSet ? '' : 'on'; };
-  $('izOn').onclick = () => { introSet = true; sset(INTRO_KEY, '1'); showIntro(); };
-  $('izOff').onclick = () => { introSet = false; sset(INTRO_KEY, '0'); showIntro(); if (intro.st.armed) intro.end(); }; showIntro();
   $('optBtn').onclick = () => panel('opts', true); $('optClose').onclick = () => panel('opts', false);
   $('aboutBtn').onclick = () => panel('about', true); $('aboutClose').onclick = () => panel('about', false);
   $('gamesClose').onclick = () => panel('games', false);
@@ -1165,7 +1150,7 @@ async function boot() {
     if (!save.toldStars && !menu && !space.world && P.pos.y > 20000 && (P.mode === 'jet' || P.mode === 'fly' || P.mode === 'boat')) { save.toldStars = 1; toastLater('Among the stars', 'Every world you can visit shows its name; the other stars are too far', 6500, null, () => !!space.world || P.pos.y < 12000); }
     if (!gearTold && P.mode === 'jet' && P.pos.y > 15000 && P.boostHeld) { gearTold = true; setTimeout(() => toast('Space!', 'More gears up here: see the meter, bottom left', 4200), 1200); } // (the keys themselves: on the meter)
     input.setTop(stickTop());
-    const I = auto.on ? auto : menu || intro.on ? IDLE : input.update(dt);
+    const I = auto.on ? auto : menu ? IDLE : input.update(dt);
     if (I === input.state) { I.inv = save.invY ? 1 : 0; I.flip = I.inv && (P.mode === 'swim' || P.mode === 'fly' || P.mode === 'jet') ? 1 : 0; if (I.flip) I.y = -I.y; eyeStep(dt, I); }
     blockT = P.mode === 'walk' && I.go && P.ahead && P.grounded && P.speed < 0.7 * P.size ** 0.36 && !menu && !inRoom ? blockT + dt : 0;
     if (blockT > 2) { blockT = -12; toast('Blocked?', touchUI() ? 'JUMP over it, or turn away' : 'Space jumps over it', 3200); }
@@ -1286,8 +1271,6 @@ async function boot() {
 
     { const p = space.wampo.pet;   // stroking the sleeper: the view is the hand's
       if (p && p.busy) { if (p.on) { petWas = true; if (petAir) { P.pos.copy(petHold); P.vel.set(0, 0, 0); } } else if (petWas) { petWas = false; audio.chirp(); if (petAir) P.vel.copy(petVel); } p.cam(camera, dt); } }
-    intro.apply(dt);   // the opening view: from the follow camera's pose, the pose of the way down to it
-    space.marks = gems.marks = intro.marks;   // (and the far markers kept out of its far part)
     if (DV.free) { camera.position.fromArray(DV.free.pos); camera.lookAt(DV.free.look[0], DV.free.look[1], DV.free.look[2]); if (DV.free.fov) { camera.fov = DV.free.fov; } }
     camera.updateMatrixWorld();
     G.uCam.value.copy(camera.position);
@@ -1311,8 +1294,8 @@ async function boot() {
     ducklings.update(dt, P, env, camera, away);
     nest.update(dt, P, space.world); nestTick(dt);
     tricks.update(dt, { dry: away, terrain });
-    creatures.update(dt, camera, { away, quiet: menu || intro.on, isNight: daynight.st.night > 0.5 });
-    if (space.fauna) { if (!faunaIn && space.fauna.list) { faunaIn = true; creatures.extend(space.fauna.list); } if (!menu && !intro.on && space.fauna.near) for (const id of space.fauna.near) creatures.hit(id); }
+    creatures.update(dt, camera, { away, quiet: menu, isNight: daynight.st.night > 0.5 });
+    if (space.fauna) { if (!faunaIn && space.fauna.list) { faunaIn = true; creatures.extend(space.fauna.list); } if (!menu && space.fauna.near) for (const id of space.fauna.near) creatures.hit(id); }
     gems.update(dt, camera, P, away); storm.update(dt, camera, P, away); secret.frame(); miles(dt); if (!menu) save.secs = (save.secs || 0) + dt;
     // the Time gem: one full lap on the Cheese Moon's train (it goes faster and faster while the boost is held)
     if (P.mode === 'drive' && P.veh && P.veh.rail) {
@@ -1378,7 +1361,7 @@ async function boot() {
       body.classList.toggle('scene', !!space.scene && !menu);
       if (space.scene && !sceneWas && laterNow && $('toast').classList.contains('on') && $('toast').dataset.low === '1') { laterQ.unshift(laterNow.q); laterNow = null; clearTimeout(toast.t); $('toast').classList.remove('on'); toast.box = null; }
       if (space.scene) sceneWas = true; else if (sceneWas) { sceneWas = false; sceneQuiet = performance.now() + 5000; }
-      { const was = sceneHold; sceneHold = !!space.scene || intro.on || performance.now() < sceneQuiet;
+      { const was = sceneHold; sceneHold = !!space.scene || performance.now() < sceneQuiet;
         if (was && !sceneHold) for (let i = laterQ.length - 1; i >= 0; i--) if (laterQ[i][4]) laterQ.splice(i, 1); }
       const gearOk = !menu && P.mode === 'jet' && P.pos.y > 12000;
       const onRail = !menu && P.mode === 'drive' && P.veh && P.veh.rail;
@@ -1689,7 +1672,7 @@ async function boot() {
   tricks.add({ id: 'comet', name: 'Comet surf', how: 'Space: with the boat found, fly into a comet\'s tail' });
   tricks.add({ id: 'meteor', name: 'Falling star', how: 'Boat: take it in space, come down to 12 km and let it fall to the sea' });
   tricks.add({ id: 'stormshot', name: 'Storm shot', how: 'Boat: at the top of the waterspout, push up and hop: it shoots you into the storm cloud' });
-  holdWords = () => intro.on || labRides.spout.st.mode === 'lift' || !!space.scene || performance.now() < sceneQuiet;
+  holdWords = () => labRides.spout.st.mode === 'lift' || !!space.scene || performance.now() < sceneQuiet;
   { const a = labRides.spout.on.lift, b = labRides.surf.on.start, c = labRides.spout.on.cloud; labRides.spout.on.lift = () => { a(); tricks.hit('spout'); }; labRides.surf.on.start = () => { b(); tricks.hit('comet'); };
     labRides.spout.on.cloud = () => { c && c(); tricks.hit('stormshot'); }; }
   window.DV = { lab, labRides, P, player, gl, Q, camera, scene, duck, quest, rings, spray, boat, ramps, gems, tricks, creatures, ducklings, nest, lap, storm, pitLift, PIT, go, summonCar, toggleSize, TO, get wraps() { return wraps; }, get warps() { return warps; }, sea, life, sky, land, space, env, audio, auto, perf, give, save, slots, snap, renderer, enterRoom, exitRoom, ui, G, terrain, saves,
@@ -1703,7 +1686,6 @@ async function boot() {
   // tests and clips: DV.time(21) sets the local time where the duck is; DV.time(21, true) holds it there
   DV.daynight = daynight; DV.time = (h, hold) => { daynight.hold(); daynight.set(h, save.secs || 0, P.pos.x); if (hold) daynight.hold(h); return daynight.hour; };
   DV.motes = motes; DV.fireflies = fireflies; DV.lanterns = lanterns; // sea pass
-  DV.intro = intro;
   if (soundOn) audio.prepare(); // (the sound's graph is built here, behind the loading screen; the first tap only resumes it)
   await say('Letting the light in', 0.95);
   // draw the first frames behind the menu so shaders are compiled before the reveal
@@ -1737,14 +1719,6 @@ async function boot() {
     if (ah > 0) { player.place(ax, az, Math.max(terrain(ax, az), 0) + ah); player.setMode(P.can.fly ? 'fly' : 'swim'); P.vel.set(0, 0, 0); } else { player.place(ax, az); player.setMode('walk'); P.grounded = true; }
     P.cam.yaw = P.yaw;
   }
-  // The opening view: a new game, or this game come back to after 6 hours or more, when Options leaves it on. Never in a
-  // test or a link that starts the duck somewhere (a browser driven by a test robot, ?start, ?goto, ?play, ?pilot, ?at),
-  // so no check or battery sees it. ?intro forces it (?intro=fade: the reduced-motion version), ?intro=0 turns it off.
-  { const q = params.get('intro'), away = !lastPlayed || !(Date.now() - Date.parse(lastPlayed) < INTRO_AWAY);
-    const test = navigator.webdriver || ['start', 'goto', 'play', 'pilot', 'at'].some((k) => params.has(k));
-    const want = q === '0' ? false : q !== null ? true : !test && introSet && (!save.seen || away);
-    let calm = false; try { calm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* old browser */ }
-    if (want) intro.arm(q === 'fade' || (q !== 'zoom' && calm) ? 'fade' : 'zoom'); }
   if (params.has('play') || (switched && switched.ok)) $('go').click();
   else if (switched) slots.failed(switched);
   if (menu && !saves.hasPic() && saves.current()) setTimeout(() => { if (menu && !inRoom) { snap(); slots.render(); } }, 1500); // a game from before the pictures

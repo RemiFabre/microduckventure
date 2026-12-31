@@ -138,8 +138,7 @@ float barCone(vec3 o, vec3 d, float tmin, out vec3 nrm) {
 // ny: how level it is (1 = flat); tv: how far it is seen from
 vec3 lakeFloor(vec2 q, float hp, float ny, float tv) {
   vec4 s0 = texture(uMap, q * (1. / 410.) + .11), s1 = texture(uMap, q * (1. / 37.)), s2 = texture(uMap, q * (1. / 5.3) + .37);
-  float near = 1. - ss(40., 140., tv), fl = ss(160., 480., tv);   // (fl: seen from high, the floor's small patterns read as a grid: flat)
-  s1 = mix(s1, vec4(.5), fl); s2 = mix(s2, vec4(.5), fl);
+  float near = 1. - ss(40., 140., tv);
   // sand in ripples, paler in the shallows
   float rip = .5 + .5 * sin(q.x * 1.1 + q.y * .35 + s1.g * 6.);
   vec3 alb = mix(vec3(.50, .44, .34), vec3(.66, .60, .46), s1.b) * (.88 + .12 * rip * near) * mix(.85, 1.1, ss(-30., 0., hp));
@@ -365,12 +364,7 @@ void main() {
         bloom = mix(bloom, vec3(.97, .95, .90), ss(.70, .78, f2.g));
         // (from close a field is flowers in the grass, not a sheet of colour)
         float dots = mix(1., ss(.42, .58, tri(uMap, n * 5200., w).a), 1. - ss(500., 3500., t));
-        // (from far, patterns a few pixels wide read as one stamp repeated: the flowers melt into one rose, the fields
-        // take a wider pattern mixed in. k1, k2: 0 far, 1 when a turn of each spans 220 and 160 pixels)
-        float fpx = t * pix / max(dot(nrm, -rdu), .25), k1 = ss(40., 220., r / 7.3 / fpx), k2 = ss(30., 160., r / 31. / fpx);
-        bloom = mix(vec3(.9, .42, .68), bloom, k2);
-        float field = ss(.47, .62, mix(.5 + (.55 * f1.r + .45 * tri(uMap, n * 2.3 + .9, w).g - .5) * 1.4, f1.r, k1)) * mix(1., .4 + .6 * ss(.3, .6, f2.b), k2);
-        grass = mix(grass, bloom * (.8 + .4 * fine), .82 * field * (.45 + .55 * dots));
+        grass = mix(grass, bloom * (.8 + .4 * fine), .82 * ss(.47, .62, f1.r) * (.4 + .6 * ss(.3, .6, f2.b)) * (.45 + .55 * dots));
         alb = mix(alb, grass, gr * (1. - flw));
       }
       if (ra < 3.2 * uVol.x) {
@@ -386,8 +380,6 @@ void main() {
             if (lava > .5) {
               // a pond: ripples that drift, darker where it is deep, the Earth's light and the sun's glint on it
               float w1 = texture(uMap, p2 * (1. / 19.) + vec2(uTime * .011, 0.)).g, w2 = texture(uMap, p2 * (1. / 7.) - vec2(0., uTime * .017)).a;
-              // (calm from high: a turn of the ripples under 90 pixels read as a hatched sheet)
-              float kw = ss(30., 90., 19. / (t * pix)); w1 = mix(.5, w1, kw); w2 = mix(.5, w2, kw * ss(14., 60., 7. / (t * pix)));
               N = normalize(n + (uVolE * (w1 - .5) + cross(uVolM, uVolE) * (w2 - .5)) * .2);
               vec3 shal = uPond.w > 0. ? uPond.rgb : vec3(.11, .36, .36);
               alb = mix(shal, shal * vec3(.27, .42, .69), ss(.95, .25, ra / uMeadow.z)) * (.85 + .3 * w1);
@@ -418,7 +410,7 @@ void main() {
                 if (uPondB.w > 0. && t < 900.) {
                   // sparkles: points of sunlight that come and go on the ripples near the duck
                   float sk = texture(uMap, p2 * (1. / 2.7) + vec2(uTime * .05, -uTime * .037)).r * texture(uMap, p2 * (1. / 4.1) - vec2(uTime * .031, uTime * .043)).g;
-                  em += vec3(1.7, 1.55, 1.15) * (ss(.55, .72, sk) * (1. - ss(250., 900., t)) * ss(3., 10., 2.7 / (t * pix)) * (.4 + .6 * max(dot(sunU, n), 0.)));
+                  em += vec3(1.7, 1.55, 1.15) * (ss(.55, .72, sk) * (1. - ss(250., 900., t)) * (.4 + .6 * max(dot(sunU, n), 0.)));
                 }
               }
               if (uIsle.x > 0.) {
