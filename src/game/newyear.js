@@ -271,6 +271,7 @@ export function createNewYear(ctx) {
     let pitch = opt.ndc !== undefined ? c0 + Math.atan(opt.ndc * Math.tan(vf)) : c0 + vf * ((opt.lo ?? 0.05) + rnd() * (opt.hi ?? 0.7));
     const ground = P.pos.y - Math.max(terrain(P.pos.x, P.pos.z), 0) < 30;   // (on foot, swimming, in the boat: houses and trees round about)
     pitch = Math.max(pitch, S.block + (opt.half || 0) + 0.05, ground ? (opt.elevG || 0.24) : (opt.elev || 0.12));
+    pitch = Math.min(pitch, c0 + Math.atan((opt.cap ?? 0.85) * Math.tan(vf)));   // (but in the picture: the year under the bar at the top of the screen)
     const d = (opt.near || 260) + rnd() * (opt.far || 380);
     const x = camera.position.x + Math.sin(yaw) * d, z = camera.position.z - Math.cos(yaw) * d;
     const gy = Math.max(terrain(x, z), 0);
@@ -401,7 +402,7 @@ body:not(.g) #nyBig, body.scene #nyBig { display: none; }
         if (S.finT >= f.next) {
           const st = f.step++;
           // (the year once "Happy New Year!" has gone: launched at 2.6 s, it bursts at about 4.1 s; alone for a moment)
-          if (st === 7) showBurst({ kind: 'year', near: 520, far: 20, spread: 0, ndc: 0.4, half: 0.15, elev: 0.28, elevG: 0.5, T: 1.5, minH: 95, R: 38, o: { light: 1.2 } });
+          if (st === 7) showBurst({ kind: 'year', near: 520, far: 20, spread: 0, ndc: 0.38, cap: 0.42, half: 0.15, elev: 0.28, elevG: 0.5, T: 1.5, minH: 95, R: 38, o: { light: 1.2 } });
           else if (st === 12) showBurst({ kind: 'duck', near: 300, far: 60, spread: 0.3, lo: 0.25, hi: 0.25, R: 60 });
           else if (st === 14 || st === 15) showBurst({ kind: 'heart', near: 280, far: 120, spread: 0.6, R: 55, o: { c1: st === 14 ? 'pink' : 'red' } });
           else if (st >= 30) showBurst({ kind: 'willow', near: 240, far: 260, spread: 1.0, R: 75 });
