@@ -309,7 +309,7 @@ export function createLab(ctx) {
     const worlds = (sp.places || []).filter((p) => p.id !== 'home' && p.id !== 'hole' && (sp.worlds || []).some((w) => w.id === p.id)).map((p) => [p.id, p.name]);
     return [
       ...[['start', 'The start'], ['home', 'Home island'], ['pit', 'The pit'], ['ramp', 'Boat ramp'], ['storm', 'Storm cloud'], ['spout', 'The waterspout'], ['summit', 'Snowy summit'], ['far', 'Far side']].map(at('Places on the Earth')),
-      ...[['space', 'Above the Earth'], ['comet', 'Comet surfing'], ...worlds, ['star', sp.bramble ? 'Bramble' : 'The star'], ['reactor', 'The reactor'], ['volcano', 'The volcano'], ['hole', 'The black hole'],
+      ...[['space', 'Above the Earth'], ['comet', 'Comet surfing'], ...worlds, ['star', sp.bramble ? 'The Amount gem' : 'The star'], ['reactor', 'The reactor'], ['volcano', 'The volcano'], ['hole', 'The black hole'],
         ['nest', 'The Nest'], ['light', 'The deep hole'], ['wampo', 'Lake Wampo'], ['wampoDog', 'The sleeping dog'], ['wampoEar', "The dog's secret"]].map(at('Places in space')),
     ];
   };
