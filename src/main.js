@@ -574,12 +574,16 @@ async function boot() {
   };
   const overSpot = (spot, worldId, h) => { // h metres above a spot on a world's ground
     const wd = (space.worlds || []).find((w) => w.id === worldId); if (!wd || !spot) return false;
-    unlock(4); space.toLocal(tw.copy(wd.c)); tv.copy(spot).sub(tw).normalize(); // the way up there
+    unlock(4); space.toLocal(tw.copy(wd.c)); const cx = tw.x, cy = tw.y, cz = tw.z; tv.copy(spot).sub(tw).normalize(); // the way up there
     tw.set(1, 0, 0).addScaledVector(tv, -tv.x).normalize(); // a way along the ground
     tv.multiplyScalar(h).addScaledVector(tw, h * 2.2).add(spot);
     // (level, facing it, h up and 2.2 h to the side: the spot shows about a quarter of the way down the picture. Nose
     // down, 0.8 h to the side, the duck flew ahead into the ground at its cruising pace, which looked like sinking)
-    player.place(tv.x, tv.z, tv.y); hold('jet'); P.yaw = P.cam.yaw = face(spot.x, spot.z); return true;
+    // Level with the ground under the duck, not under the spot: on a world as small as Bramble the two differ by 0.3 rad,
+    // and the duck, nose up for its own ground, cruised up and away from the Amount gem
+    const ux = tv.x - cx, uy = tv.y - cy, uz = tv.z - cz, uu = ux * ux + uy * uy + uz * uz || 1;
+    let dx = spot.x - tv.x, dy = spot.y - tv.y, dz = spot.z - tv.z; const k = (dx * ux + dy * uy + dz * uz) / uu; dx -= k * ux; dy -= k * uy; dz -= k * uz;
+    player.place(tv.x, tv.z, tv.y); hold('jet', atan2(dx, -dz), Math.asin(clamp(dy / (Math.hypot(dx, dy, dz) || 1), -1, 1))); return true;
   };
   const GO = {
     spout() { const s = storm.home; unlock(2); save.ride = 2; save.sky = 0; store(save); applyParts(); onEarth(s.x, 2, s.z, () => labRides.toSpout()); return 'The waterspout'; }, // FROM LAB
@@ -1107,6 +1111,7 @@ async function boot() {
 
   // ---- frame
   const camVel = new THREE.Vector3(), lastCam = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
+  let spinS = -1; const spinQ = new THREE.Quaternion(), spinT = new THREE.Vector3();   // the clock (save.secs) when the Earth last turned under the duck (below)
   const auto = { on: false, x: 0, y: 0, go: 0, boost: 0, cruise: 1 };
   const perf = { n: 0, sum: 0, max: 0, list: new Float32Array(4096) };
   let last = 0, time = 0, hudT = 0, expo = 0.62, stepPhase = 0, igpuTold = false, hzN = 0; const hzGaps = new Float32Array(90);
@@ -1263,6 +1268,8 @@ async function boot() {
     player.update(dt, I);
     if (P.brk && I === input.state && !(P.mode === 'jet' && P.pos.y > 12000)) input.dropGear();   // (held in space, the gear stays: player.js) // a brake brings the phone's stick back to the cruise
     guide.update(dt, I);
+    { const s = save.secs || 0, dx = away || inRoom || !space.turn || spinS < 0 ? 0 : -daynight.spin(space.earthAlt) * Math.min(Math.max(s - spinS, 0), 0.25); spinS = s;
+      if (dx) { player.shift(dx, 0); space.turn(dx); rings.shift(dx, 0); gems.warped(spinQ, spinT.set(dx, 0, 0)); lastCam.x += dx; } }
     if (!away && (Math.abs(P.pos.x) >= HALFW || Math.abs(P.pos.z) >= HALFW) && (space.shift || P.pos.y < 9000)) {
       const dx = wrapW(P.pos.x) - P.pos.x, dz = wrapW(P.pos.z) - P.pos.z;
       player.shift(dx, dz); if (space.shift) { space.shift(dx, dz); rings.shift(dx, dz); } wraps++;
