@@ -14,6 +14,7 @@ import { kitMaterial } from './fern_kit.js';
 import { longneckBody } from './longneck.js';
 import * as M from './fern_models.js';
 import { waterMaterial, disc, ribbon, beam, together } from './fern_water.js';
+import { rex as rexModel, rexJaw, NECK, HINGE } from './fern_rex.js';
 import { FALL, POOL, LAKE, SPRING, TAR, BONES, TREE, REX, HERD, SEATS, SHROOMS, FOSSILS, EGG, PATCHES, RW, riverLine, HILL, hillShape, waterAt, tarAt } from './fern_places.js';
 
 const V3 = THREE.Vector3, { sin, cos, abs, min, max, hypot, atan2, PI, sqrt } = Math, TAU = 2 * PI, F32 = THREE.Float32BufferAttribute;
@@ -144,7 +145,8 @@ export function createFernScene({ U, F, wd, src, bodies, lite = false }) {
 
   // ---- the T-rex: round its loop at a walk; now and then it stops, lifts its head and calls. It runs after the duck (fern_chase.js: what it has
   // in mind); to someone on the long-neck's back, or as tall as itself, it bows its head
-  const rexMat = kitMaterial(src.material), RW8 = rexMat.uniforms.uWh.value, rexMesh = new THREE.Mesh(M.rex(), rexMat); rexMesh.frustumCulled = false; rexMesh.name = 'T-rex'; group.add(rexMesh);
+  const rexMat = kitMaterial(src.material), RW8 = rexMat.uniforms.uWh.value, rexMesh = new THREE.Mesh(rexModel(), rexMat); rexMesh.frustumCulled = false; rexMesh.name = 'T-rex'; group.add(rexMesh);
+  const jawMesh = new THREE.Mesh(rexJaw(), rexMat), neckAt = new V3(...NECK), hinge = new V3(...HINGE).sub(neckAt), Y1 = new V3(0, 1, 0); jawMesh.frustumCulled = false; jawMesh.name = 'T-rex jaw'; rexMesh.add(jawMesh);
   const chase = createChase(), mind = chase.o, X = { duck: [0, 0], cam: [0, 0], near: 1e9, prey: false, still: false, trees: [] };
   const rex = { u: new V3(), up: new V3(), pos: new V3(), mind, h: 0, lean: 0, run: 0, ph: 0, call: 0, wait: 16, neck: 0, yaw: 0, jaw: 0, near: 1e9, calls: 0, steps: 0, tall: 7.4, visible: false };
   const rexBody = [0, 1].map(() => { const b = { x: 0, y: -1e9, z: 0, r: 0 }; bodies.push(b); return b; }), HIP = 4.1, HIPZ = 0.5, X1 = new V3(1, 0, 0);
@@ -164,13 +166,15 @@ export function createFernScene({ U, F, wd, src, bodies, lite = false }) {
     F.toGame(rexMesh.position.copy(rex.u)); rexMesh.quaternion.copy(Q); rex.pos.copy(rexMesh.position); rex.near = rex.u.distanceTo(pU);
     // it leans forward to run and to bite, about its hips; its legs stay under it
     rex.lean = damp(rex.lean, -0.13 * fast, 4, dt); const lean = rex.lean - 0.33 * mind.lunge, sl = sin(lean), cl = cos(lean);
-    rexMesh.position.add(v.set(0, HIP - (HIP * cl - HIPZ * sl), HIPZ - (HIP * sl + HIPZ * cl)).applyQuaternion(Q)); rexMesh.quaternion.multiply(q2.setFromAxisAngle(X1, lean));
+    rexMesh.position.add(v.set(0, HIP - (HIP * cl - HIPZ * sl), HIPZ - (HIP * sl + HIPZ * cl) + 0.2 * mind.lunge).applyQuaternion(Q)); rexMesh.quaternion.multiply(q2.setFromAxisAngle(X1, lean));
     const cry = rex.call > 0 ? st(3.4, 2.7, rex.call) * st(0, 0.6, rex.call) : 0; basis(rex.up, w); x.crossVectors(w, rex.up); v.copy(pU).sub(rex.u);
     const turn = atan2(-v.dot(x), v.dot(w)), side = greet ? clamp(turn, -0.8, 0.8) : after ? (abs(turn) < 2.4 ? clamp(turn, -0.95, 0.95) : 0) : 0.22 * sin(time * 0.4) + 0.34 * mind.sulk * sin(mind.t * 8);
-    rex.yaw = damp(rex.yaw, side, after ? 5 : mind.sulk > 0 ? 9 : 1.6, dt); rex.neck = damp(rex.neck, greet ? -0.62 + 0.05 * sin(time * 2) : 0.42 * cry + 0.05 * sin(rex.ph * 2) * amp - 0.04 - 0.3 * mind.sulk, greet ? 1.3 : 3, dt); rex.jaw = damp(rex.jaw, cry > 0.3 ? 0.12 + 0.012 * sin(time * 31) : greet ? 0.03 : 0.07 * fast, 7, dt);
-    const neck = rex.neck + 0.3 * mind.rear - 0.92 * mind.lunge, jaw = rex.jaw + 0.42 * mind.gape;
+    rex.yaw = damp(rex.yaw, side, after ? 5 : mind.sulk > 0 ? 9 : 1.6, dt); rex.neck = damp(rex.neck, greet ? -0.62 + 0.05 * sin(time * 2) : 0.42 * cry + 0.05 * sin(rex.ph * 2) * amp - 0.04 - 0.3 * mind.sulk, greet ? 1.3 : 3, dt); rex.jaw = damp(rex.jaw, cry > 0.3 ? 0.5 + 0.02 * sin(time * 31) : 0.04 * fast, 7, dt);
+    const neck = rex.neck + 0.3 * mind.rear - 0.92 * mind.lunge, jaw = min(0.62, rex.jaw + 0.55 * mind.gape);
     for (const i of [0, 1]) { const f = rex.ph + i * PI; RW8[i].set(0, (0.42 + 0.16 * fast) * amp * sin(f) - lean, (0.3 + 0.25 * fast) * amp * max(0, cos(f)), 0); }
-    RW8[2].set(0, (0.12 + 0.25 * fast) * sin(fast > 0.05 ? rex.ph * 2 : time * 1.7), 0, 0); RW8[4].set(rex.yaw, neck, 0.05 * amp * sin(rex.ph * 2), 0); RW8[6].set(rex.yaw, neck - jaw, RW8[4].z, 0); RW8[5].set(0.13 * sin(rex.ph) * amp + 0.08 * sin(time * 0.6), 0.03 * sin(time * 0.8) - 0.1 * cry, 0, 0);
+    RW8[2].set(0, (0.12 + 0.25 * fast) * sin(fast > 0.05 ? rex.ph * 2 : time * 1.7), 0, 0); RW8[4].set(rex.yaw, neck, 0.05 * amp * sin(rex.ph * 2), 0); RW8[5].set(0.13 * sin(rex.ph) * amp + 0.08 * sin(time * 0.6), 0.03 * sin(time * 0.8) - 0.1 * cry, 0, 0);
+    // the jaw hangs at its hinge, at the back of the mouth, wherever the neck takes the head
+    jawMesh.quaternion.setFromAxisAngle(Y1, rex.yaw).multiply(q2.setFromAxisAngle(X1, neck)); jawMesh.position.copy(hinge).applyQuaternion(jawMesh.quaternion).add(neckAt); jawMesh.position.y += RW8[4].z; jawMesh.quaternion.multiply(q2.setFromAxisAngle(X1, -jaw));
   }
 
   // ---- the great herd: five giants and two young ones, all along one loop round the meadow under the waterfall
