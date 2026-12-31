@@ -546,6 +546,10 @@ async function boot() {
       goWait = { n: 0, f: () => !!space.world && space.world.id === a[0] && (put(), goWait = { n: 0, f: put }, true) };
     } else if (a) delete save.atW;
   }
+  // come back to a place out in space (save.atU, kept by remember() below), as the test shortcuts go there
+  { const a = save.atU, ok = !save.atW && Array.isArray(a) && a.length === 5 && a.slice(0, 4).every(Number.isFinite) && (a[4] === 'fly' || a[4] === 'jet');
+    if (ok && !params.has('start') && !params.has('goto')) { tp(tw.set(a[0], a[1], a[2]), a[4] === 'jet' && P.can.jet ? 'jet' : 'fly'); P.yaw = P.cam.yaw = a[3]; }
+    else if (a && !ok) delete save.atU; }
   const beside = (v) => { // on foot beside a vehicle
     tv.set(((v.size && v.size.width) || 1.6) * 0.5 + 1.6, 1.2, 0).applyQuaternion(v.group.quaternion).add(v.pos);
     player.place(tv.x, tv.z, tv.y); hold('walk'); P.yaw = P.cam.yaw = face(v.pos.x, v.pos.z);
@@ -1634,7 +1638,12 @@ async function boot() {
   // Earth or in open space, atW goes. See the world's resume, by tp() above.)
   const remember = () => { if (inRoom || keepAt) return;
     if (space.world) { const u = space.toUniverse(tv.copy(P.pos)); save.atW = [space.world.id, round(u.x), round(u.y), round(u.z), P.veh || P.mode === 'climb' ? 'walk' : P.mode]; store(save); return; }
-    delete save.atW; save.at = [round(P.pos.x), round(P.pos.y), round(P.pos.z), +P.yaw.toFixed(2), P.mode]; store(save); };
+    delete save.atW; save.at = [round(P.pos.x), round(P.pos.y), round(P.pos.z), +P.yaw.toFixed(2), P.mode];
+    // (out in space, over 200 km from the Earth, the game's own coordinates are moved round the duck (space/index.js): its
+    // place is kept in the universe's too, save.atU, and a game come back to there is put back there. With save.at alone a
+    // game left by the black hole came back 190 km over the Earth)
+    if (Number.isFinite(space.earthAlt) && space.earthAlt > 200e3) { const u = space.toUniverse(tv.copy(P.pos)); save.atU = [round(u.x), round(u.y), round(u.z), +P.yaw.toFixed(2), P.mode === 'fly' ? 'fly' : 'jet']; } else delete save.atU;
+    store(save); };
   setInterval(() => { if (!menu) { remember(); saves.touch(); } }, 4000);
   addEventListener('pagehide', remember); document.addEventListener('visibilitychange', () => { if (document.hidden) remember(); });
   // New game, Games: the game in play is kept in the list, the page reloads, and saves.js puts the other one in place
