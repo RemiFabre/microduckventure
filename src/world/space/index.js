@@ -464,8 +464,11 @@ export function createSpace(ctx) {
     F.dirToGame(v.copy(nw.c).sub(camU)); U.uNear.value.set(v.x, v.y, v.z, nw.r);
     { const k = nw.look.stoneTint || nw.look.tint; U.uStone.value.set(k[0] * 0.92, k[1] * 0.92, k[2] * 0.92, nw.look.snow || 0); }
     { const sk = EARTH_R / (EARTH_R + Math.max(nw.c.y, 0)); U.uNight.value = nd < 5000 ? (1 - sk * sk) * (nw.look.sky ? 1 + 4 * nw.look.sky[3] : 1) : 0; }   // as bodies.js lights that world's ground (more under a sky of its own)
+    // (made only once the camera is really up here, above 6 km: open, the lake is in range from home, and the loading
+    // screen's warming frame, drawn from the ground, made it and had its ~31 programs built before the first screen, for
+    // every finished game. A game left in space still makes it there, behind the loading screen)
     { const far = api.wampo.open ? 9e6 : 2.6e6; big.setFar('wampo', far);   // (open: the giant and its world are seen from home; closed: nothing is made or drawn before 2,600 km)
-      if (!wampo && camU.distanceToSquared(L.reachy.c) < far * far) { wampo = createWampo(ctx, U, L, F, big, wampoW); group.add(wampo.group); dbg.wampo = wampo; minis = createFauna(U, F, worlds, L, { cast: MINIS }); group.add(minis.group); dbg.minis = minis.api;
+      if (!wampo && ak > 6 && camU.distanceToSquared(L.reachy.c) < far * far) { wampo = createWampo(ctx, U, L, F, big, wampoW); group.add(wampo.group); dbg.wampo = wampo; minis = createFauna(U, F, worlds, L, { cast: MINIS }); group.add(minis.group); dbg.minis = minis.api;
         if (ctx.gl && ctx.gl.warmLater) { ctx.gl.warmLater(wampo.group); ctx.gl.warmLater(minis.group); } } }   // (its shaders built now, a few a frame, thousands of km before it is reached: gl.js)
     if (wampo) { const s = wampo.update(dt, camera, camU, time, api.wampo, pU); api.wampo.awake = s.awake; api.wampo.clear = s.open; reachyB.pose(wampo.reachy.pose.x, wampo.reachy.pose.y); api.wampo.pet = wampo.pet;
       if (wampo.pet.busy) api.scene = 'pet'; else if (api.scene === 'pet') api.scene = null; }   // (stroking the sleeper: the picture is the hand's, the game's words wait)
