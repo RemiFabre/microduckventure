@@ -111,7 +111,7 @@ const SEG = { a: [0, 1, .6, 1], b: [.6, 1, .6, .5], c: [.6, .5, .6, 0], d: [0, 0
 const DIG = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
 
 export function createNewYear(ctx) {
-  const { scene, Q, camera, P, audio, toast, terrain, land, save, store, quest, isMenu, force } = ctx;
+  const { scene, Q, camera, P, audio, toast, terrain, save, store, quest, isMenu, force } = ctx;
   const reduce = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const tier = Q.tier | 0;
   let rs = 20261231;
@@ -161,7 +161,7 @@ export function createNewYear(ctx) {
 
   // ---- the show's state. phase: 'off' (not yet), 'show', 'count' (the last 10 s), 'finale', 'after' (calming
   // down), 'done'
-  const S = { armed: false, told: false, lift: 0, liftOn: 0, noLift: false, block: 0, blockT: 0, t: 0, nextShow: 0, nextFree: 0, phase: 'off', showT: 0, clock: 10, finT: 0, encore: 30, bursts: [], pending: [], launched: 0, shown: 0, year: 0, lastBoom: [], k: 0 };
+  const S = { armed: false, told: false, lift: 0, liftOn: 0, noLift: false, t: 0, nextShow: 0, nextFree: 0, phase: 'off', showT: 0, clock: 10, finT: 0, encore: 30, bursts: [], pending: [], launched: 0, shown: 0, year: 0, lastBoom: [], k: 0 };
   const v = new THREE.Vector3(), w = new THREE.Vector3(), camR = new THREE.Vector3(), camU = new THREE.Vector3(), camF = new THREE.Vector3();
   const SHOW_S = 24, AFTER_S = 110;   // the show before the countdown; the calming down after the finale
 
@@ -251,34 +251,19 @@ export function createNewYear(ctx) {
   // when may the next burst go: never within 0.34 s of another (0.6 s with reduced motion)
   function slot(want) { const gap = reduce() ? 0.6 : 0.38, tb = Math.max(want, S.nextFree); S.nextFree = tb + gap; return tb; }
 
-  const DS = [15, 22, 30, 42, 60, 85, 120, 170, 240, 340, 480];
-  function blockAt(yaw) {
-    const c = camera.position, sx = Math.sin(yaw), sz = -Math.cos(yaw);
-    let a = -1;
-    for (const d of DS) {
-      const x = c.x + sx * d, z = c.z + sz * d;
-      a = Math.max(a, Math.atan2(Math.max(terrain(x, z), 0) + 4 - c.y, d));
-    }
-    return a;
-  }
   // a show burst somewhere in front of the camera, launched from the ground or the sea below it
   function showBurst(opt = {}) {
     // in the picture: a yaw within the view's width, a height in its upper half (the chase camera looks down a little)
     camF.set(0, 0, -1).applyQuaternion(camera.quaternion);
     const yaw = Math.atan2(camF.x, -camF.z) + (rnd() * 2 - 1) * (opt.spread ?? 0.8) * Math.min(1, camera.aspect) * 0.62;
-    const vf = camera.fov * Math.PI / 360, c0 = Math.asin(Math.max(-1, Math.min(1, camF.y)));
-    // in the view's upper part, and always over what hides the sky ahead (opt.half: a picture's half height, as an angle)
-    let pitch = opt.ndc !== undefined ? c0 + Math.atan(opt.ndc * Math.tan(vf)) : c0 + vf * ((opt.lo ?? 0.05) + rnd() * (opt.hi ?? 0.7));
-    const ground = P.pos.y - Math.max(terrain(P.pos.x, P.pos.z), 0) < 30;   // (on foot, swimming, in the boat: houses and trees round about)
-    pitch = Math.max(pitch, S.block + (opt.half || 0) + 0.05, ground ? (opt.elevG || 0.24) : (opt.elev || 0.12));
-    pitch = Math.min(pitch, c0 + Math.atan((opt.cap ?? 0.85) * Math.tan(vf)));   // (but in the picture: the year under the bar at the top of the screen)
+    const vf = camera.fov * Math.PI / 360, c0 = Math.asin(Math.max(-1, Math.min(1, camF.y))), pitch = opt.ndc !== undefined ? c0 + Math.atan(opt.ndc * Math.tan(vf)) : c0 + vf * ((opt.lo ?? 0.05) + rnd() * (opt.hi ?? 0.7));
     const d = (opt.near || 260) + rnd() * (opt.far || 380);
     const x = camera.position.x + Math.sin(yaw) * d, z = camera.position.z - Math.cos(yaw) * d;
     const gy = Math.max(terrain(x, z), 0);
-    const y = Math.min(Math.max(gy + (opt.minH || 40), camera.position.y + d * Math.tan(pitch)), gy + 900);
+    const y = Math.min(Math.max(gy + (opt.minH || 70), camera.position.y + d * Math.tan(pitch)), gy + 650);
     const B = new THREE.Vector3(x, y, z), L = new THREE.Vector3(x + (rnd() - 0.5) * 30, gy + 1, z + (rnd() - 0.5) * 30);
     const kind = opt.kind || pick(['peony', 'peony', 'peony', 'chrys', 'chrys', 'willow', 'ring', 'glitter', 'palm', opt.hearts ? 'heart' : 'peony', opt.ducks ? 'duck' : 'chrys']);
-    const T = opt.T || 1.3 + rnd() * 0.9, tb = slot(S.t + T);
+    const T = 1.3 + rnd() * 0.9, tb = slot(S.t + T);
     rocket(L, B, kind, tb, { T: tb - S.t, R: (opt.R || 55) * (0.8 + 0.45 * rnd()) * (d / 450) ** 0.5, ...opt.o });
   }
   // ---- sound: soft, low, late (the light comes at once, the sound at 343 m/s)
@@ -325,9 +310,8 @@ export function createNewYear(ctx) {
   // ---- what the player sees: the big numbers of the countdown, then "Happy New Year!"
   const css = document.createElement('style');
   css.textContent = `
-#nyBig { position: absolute; left: 0; right: 0; top: 17%; text-align: center; white-space: nowrap; color: #fff3d6; font: 900 min(13vmin, 5.2em, 9.5vw)/1 system-ui, sans-serif; text-shadow: 0 0 .25em #ffb04a99, 0 .04em .1em #000a; pointer-events: none; z-index: 5; opacity: 0; transition: opacity .35s; font-variant-numeric: tabular-nums; }
+#nyBig { position: absolute; left: 0; right: 0; top: 17%; text-align: center; color: #fff3d6; font: 900 min(13vmin, 5.2em)/1 system-ui, sans-serif; text-shadow: 0 0 .25em #ffb04a99, 0 .04em .1em #000a; pointer-events: none; z-index: 5; opacity: 0; transition: opacity .35s; font-variant-numeric: tabular-nums; }
 #nyBig.on { opacity: .92; }
-@media (max-aspect-ratio: 4/5) { #nyBig { top: 30%; } }
 html.nybig #toast { visibility: hidden; }
 html.nyhush #arrow, html.nyhush #arrowD { opacity: 0 !important; }
 body:not(.g) #nyBig, body.scene #nyBig { display: none; }
@@ -389,9 +373,7 @@ body:not(.g) #nyBig, body.scene #nyBig { display: none; }
       if (X) {
         if (S.liftOn > 0.05 && Math.abs(X.pitch) < 0.01) { S.noLift = true; S.liftOn = 0; S.lift = 0; }
         const on = !S.noLift && onEarth && !under && P.speed < 4 && (S.phase === 'show' || S.phase === 'count' || S.phase === 'finale' || (S.phase === 'after' && S.finT < 20));
-        if ((S.blockT -= dt) <= 0) { S.blockT = 0.5; camF.set(0, 0, -1).applyQuaternion(camera.quaternion); S.block = blockAt(Math.atan2(camF.x, -camF.z)); }
-        const air = P.mode === 'fly' || P.mode === 'jet', fin = S.phase === 'count' || S.phase === 'finale' || S.phase === 'after';
-        const tgt = on ? (air ? 0.14 : fin ? 0.44 : 0.3) + Math.min(0.2, Math.max(0, S.block - 0.12)) : 0;
+        const tgt = on ? (P.mode === 'fly' || P.mode === 'jet' ? 0.12 : 0.26) : 0;
         S.lift += (tgt - S.lift) * Math.min(1, dt * 0.8);
         if (Math.abs(S.lift - S.liftOn) > 1e-4) { X.pitch += S.lift - S.liftOn; S.liftOn = S.lift; }
       } }
@@ -401,12 +383,11 @@ body:not(.g) #nyBig, body.scene #nyBig { display: none; }
         const f = S.fin;
         if (S.finT >= f.next) {
           const st = f.step++;
-          // (the year once "Happy New Year!" has gone: launched at 2.6 s, it bursts at about 4.1 s; alone for a moment)
-          if (st === 7) showBurst({ kind: 'year', near: 520, far: 20, spread: 0, ndc: 0.38, cap: 0.42, half: 0.15, elev: 0.28, elevG: 0.5, T: 1.5, minH: 95, R: 38, o: { light: 1.2 } });
-          else if (st === 12) showBurst({ kind: 'duck', near: 300, far: 60, spread: 0.3, lo: 0.25, hi: 0.25, R: 60 });
+          if (st === 2) showBurst({ kind: 'year', near: 480, far: 20, spread: 0, ndc: 0.04, minH: 95, R: 40, o: { light: 1.2 } });
+          else if (st === 9) showBurst({ kind: 'duck', near: 300, far: 60, spread: 0.3, lo: 0.25, hi: 0.25, R: 60 });
           else if (st === 14 || st === 15) showBurst({ kind: 'heart', near: 280, far: 120, spread: 0.6, R: 55, o: { c1: st === 14 ? 'pink' : 'red' } });
           else if (st >= 30) showBurst({ kind: 'willow', near: 240, far: 260, spread: 1.0, R: 75 });
-          else if (st < 6 || st > 9) showBurst({ near: 240, far: 320, spread: 0.9, R: 62 });
+          else if (st !== 3 && st !== 4) showBurst({ near: 240, far: 320, spread: 0.9, R: 62 });   // (the year alone for a moment)
           f.next += (st >= 30 ? 0.42 : 0.36) / k;
           if (st >= 36) S.phase = 'after';
         }
@@ -448,7 +429,7 @@ body:not(.g) #nyBig, body.scene #nyBig { display: none; }
 
   const api = {
     update, post, duckLight, start, midnight, S, stars, lanterns, burst, showBurst, due,
-    stats: () => ({ block: +S.block.toFixed(3), lift: +S.lift.toFixed(3), phase: S.phase, showT: +S.showT.toFixed(1), clock: +S.clock.toFixed(1), finT: +S.finT.toFixed(1), launched: S.launched, shown: S.shown, minGap: S.minGap === undefined ? null : +S.minGap.toFixed(3), year: S.year, ny: save.ny || 0, lights: lit.length, big: bigEl.classList.contains('on') ? bigEl.textContent : '' }),
+    stats: () => ({ phase: S.phase, showT: +S.showT.toFixed(1), clock: +S.clock.toFixed(1), finT: +S.finT.toFixed(1), launched: S.launched, shown: S.shown, minGap: S.minGap === undefined ? null : +S.minGap.toFixed(3), year: S.year, ny: save.ny || 0, lights: lit.length, big: bigEl.classList.contains('on') ? bigEl.textContent : '' }),
   };
   NY.api = api;
   return api;
