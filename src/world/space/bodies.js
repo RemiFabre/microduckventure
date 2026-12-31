@@ -99,7 +99,7 @@ uniform vec4 uGlow;     // rgb, strength: cracks and the floor of hollows shine 
 uniform vec4 uAir;      // rgb, strength: a thin shell of air
 uniform vec4 uLook;     // x = stripes along the latitudes, y = how many, z = gloss, w = painted craters
 uniform vec4 uFloor;    // rgb = what the floor of a hollow does to the ground's colour
-uniform vec4 uMeadow;   // x = flowers in the grass, y = 1: the lake is a pond of water, z = the pond's radius (m)
+uniform vec4 uMeadow;   // x = flowers in the grass, y = 1: the lake is a pond of water, z = the pond's radius (m), w = 1: a bare dark volcano, no streams of lava
 uniform vec4 uSky;      // rgb, strength: the light of the world's own sky (Lake Wampo's)
 uniform vec4 uPond;     // rgb = the pond's water (w = 0: the Nest's own); w = 1: white sand round it
 uniform vec4 uIsle;     // a bar of sand in the pond (x = 0: none): half sizes along and across, cos and sin of its turn
@@ -112,6 +112,7 @@ uniform vec3 uLampDir;
 // level above the ground, w = the bowl ball's radius (its axis and a direction across it: rivers.js); the two balls' centres
 // from the world's centre, each as a multiple of 64 m and the rest
 uniform vec4 uVol;
+uniform float uCone;     // 0: the mound is a ball; else a cone: 1 + (its sides' run / their rise) squared, and its tip in place of the ball's centre
 uniform vec3 uMndH, uMndL, uCrtH, uCrtL;
 ${LAKE_GLSL}
 // ---- a lake to go down into (Lake Wampo; uSea.x > 0). The lake's own axes: x along uVolE, y along uVolM, z across,
@@ -172,9 +173,19 @@ void main() {
   float tfl = -1.; vec3 nfl = vec3(0.), oL = vec3(0.), dL = vec3(0.); bool inW = false;   // the lake to go down into: the floor behind the water, the ray in the lake's axes, the camera in the water
   if (uVol.y > 0. && !inside) {
     vec3 dm = (uPh - uMndH) + (uPl - uMndL);
-    float bm = dot(dm, rdu), hm = bm * bm - dot(dm, dm) + uVol.y * uVol.y;
-    if (hm > 0.) {
-      float sq = sqrt(hm), ta = max(-bm - sq, 0.), tb = -bm + sq;
+    float bm = dot(dm, rdu), hm = bm * bm - dot(dm, dm) + uVol.y * uVol.y, ta = 0., tb = -1., am = 0., ar = 0.;
+    if (uCone > 0.) {
+      // C (q . m)^2 = q . q, q = dm + rdu t: in through one side and out through the other, or, on a steep way, down into it for good (up: out of it for good)
+      am = dot(dm, uVolM); ar = dot(rdu, uVolM);
+      float A = uCone * ar * ar - 1., B = uCone * am * ar - bm, C = uCone * am * am - dot(dm, dm), h = B * B - A * C;
+      if (h > 0.) {
+        float w = B < 0. ? sqrt(h) - B : -sqrt(h) - B, r1 = w / (abs(A) < 1e-7 ? 1e-7 : A), r2 = C / (abs(w) < 1e-7 ? 1e-7 : w), lo = min(r1, r2), hi = max(r1, r2);
+        if (A < 0.) { ta = max(lo, 0.); tb = hi; } else if (ar < 0.) { ta = max(hi, 0.); tb = 1e20; } else { ta = 0.; tb = lo; }
+        // only the part that stands on the ground, not the cone above the tip or under the world
+        float s = am + ar * ta; if (s > .01 || s < -1.1 * uVol.x / sqrt(uCone - 1.)) tb = -1.;
+      }
+    } else if (hm > 0.) { float sq = sqrt(hm); ta = max(-bm - sq, 0.); tb = -bm + sq; }
+    {
       if (tb > 0.) {
         vec3 dk2 = (uPh - uCrtH) + (uPl - uCrtL);
         float bc = dot(dk2, rdu), hc = bc * bc - dot(dk2, dk2) + uVol.w * uVol.w, ca = 1e30, cb = -1e30;
@@ -203,7 +214,7 @@ void main() {
               inW = true;
             }
           }
-        } else { tv = ta; nv = (dm + rdu * ta) / uVol.y; }
+        } else { tv = ta; nv = uCone > 0. ? normalize(dm + rdu * ta - uVolM * (uCone * (am + ar * ta))) : (dm + rdu * ta) / uVol.y; }
       }
     }
   }
@@ -371,6 +382,8 @@ void main() {
         float th = atan(p2.y, p2.x);
         vec4 s1 = texture(uMap, vec2(th / TAU * 16., ra * .00011));
         float afar = ss(1500., 30000., t), line = ss(.05, 0., abs(s1.g - .5)) * ss(.2, .55, s1.a) * ss(60., 400., ra);
+        line *= 1. - uMeadow.w;
+        if (uMeadow.w > .5 && onV) alb = mix(alb, vec3(.105, .08, .072) * tex, ss(40., 190., length(uPh + (uPl + rdu * t)) - r + 90. * (dt.b - .5)));
         if (uRiv.x > .5 && uRiv.x < 1.5) { rv = riverAt(th, ra, ra, 160. + 3. * t * pix / max(dot(nrm, -rdu), .12)); line *= ss(30., 160., rv.x); }   // a river (below) stands alone: no thin stream beside it
         em += uGlow.rgb * (2.4 * line * ss(3.2 * uVol.x, .8 * uVol.x, ra) * (onV ? 1.5 : 1.) * (1. + 2. * afar)
                            + .9 * afar * exp(-ra * ra / (uVol.x * uVol.x * .35)));
@@ -436,8 +449,8 @@ void main() {
             }
           } else if (lava > .5) {
             vec2 fl = p2 * (1. / 520.) + vec2(uTime * .0035, 0.);
-            float cr1 = texture(uMap, fl).b * .65 + texture(uMap, p2 * (1. / 110.) + .3).g * .35;
-            float isle = ss(46., 24., ra);                                        // a dry island in the middle
+            float cr1 = texture(uMap, fl).b * .65 + texture(uMap, p2 * (1. / 110.) + .3).g * .35 - .12 * uMeadow.w;
+            float isle = ss(46., 24., ra) * (1. - uMeadow.w);                                        // a dry island in the middle
             float crust = max(ss(.33, .47, cr1), isle);
             float hot = .55 + .6 * texture(uMap, p2 * (1. / 37.) + vec2(0., uTime * .01)).a;
             float fp = max(t * pix, .02) * 1.5 / max(dot(n, -rdu), .12), kp = 1. - ss(1.2, 4., fp);
@@ -768,7 +781,7 @@ export function createBodies({ Q }, U, L) {
       m.set(V.mx, V.my, V.mz); e.crossVectors(m, new THREE.Vector3(0.3, 0.2, 0.93)).normalize(); u.set(V.foot, V.Rm, V.lake - r, V.Rc);
       [V.Dm, V.Dc].forEach((D, i) => { const c = m.clone().multiplyScalar(D), h = hl[i][0].set(Math.round(c.x / 64) * 64, Math.round(c.y / 64) * 64, Math.round(c.z / 64) * 64); hl[i][1].copy(c).sub(h); });
     }
-    return { uVol: { value: u }, uVolM: { value: m }, uVolE: { value: e }, uMndH: { value: hl[0][0] }, uMndL: { value: hl[0][1] }, uCrtH: { value: hl[1][0] }, uCrtL: { value: hl[1][1] },
+    return { uVol: { value: u }, uCone: { value: V && V.C ? V.C : 0 }, uVolM: { value: m }, uVolE: { value: e }, uMndH: { value: hl[0][0] }, uMndL: { value: hl[0][1] }, uCrtH: { value: hl[1][0] }, uCrtL: { value: hl[1][1] },
       uRiv: { value: riv ? (riv.u = new THREE.Vector4(riv.water ? 2 : 0, riv.th0, riv.lakeR, riv.rim)) : new THREE.Vector4() }, ...riverUniforms(riv, THREE.Vector4) };
   };
   const world = (wd) => {
@@ -780,7 +793,7 @@ export function createBodies({ Q }, U, L) {
       uShineK: { value: RE / (RE + Math.max(wd.c.y, 0)) },
       uTint: { value: v4(k.tint, 0) }, uTint2: { value: v4((k.tint2 || [0, 0, 0]).slice(0, 3).concat(k.snow || 0), 0) }, uCap: { value: v4(k.cap || [0, 0, 0, 2], 2) }, uGlow: { value: v4(k.glow, 0) },
       uAir: { value: v4(k.air, 0) }, uLook: { value: v4(k.bands || [0, 0, 0, 1], 1) }, uFloor: { value: v4(k.floor || [0.75, 0.75, 0.75], 0) },
-      uMeadow: { value: new THREE.Vector4(k.meadow ? k.meadow[0] : 0, k.meadow ? k.meadow[1] : 0, Lt.volc ? lakeRadius(Lt.volc) : 1, 0) },
+      uMeadow: { value: new THREE.Vector4(k.meadow ? k.meadow[0] : 0, k.meadow ? k.meadow[1] : 0, Lt.volc ? lakeRadius(Lt.volc) : 1, (k.meadow && k.meadow[2]) || 0) },
       uCrA: { value: new THREE.Vector4(...Lt.A) }, uCrB: { value: new THREE.Vector4(...Lt.B) }, uCrQ: { value: new THREE.Vector4(...Lt.Q) }, uSeed: { value: Lt.seed }, ...volcU(Lt.volc, wd.r, Lt.riv) } }), -21);
     items[items.length - 1].mesh = m; byId[wd.id] = m.material.uniforms; itemOf[wd.id] = items[items.length - 1];
   };

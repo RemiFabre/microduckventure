@@ -84,7 +84,7 @@ void main() { fragColor = vec4(vec3(1., .47, .12) * (5.5 * vI * exp(-dot(vUv, vU
 // V: { footU: the middle of the lake in the universe (the plume's foot), axisU: up (unit), height, r0, r1, lakeR: the lake's
 // radius, embers: how many }; F: the frame
 export function createPlume(U, F, V) {
-  const V3 = THREE.Vector3;
+  const V3 = THREE.Vector3, fade = V.fade || [4000, 9000];   // fade: gone nearer to the axis than the first, whole past the second (m)
   const q = new Float32Array((NP + 1) * 4), idx = [];
   for (let i = 0; i <= NP; i++) { q[i * 4] = q[i * 4 + 2] = i / NP; q[i * 4 + 1] = -1; q[i * 4 + 3] = 1; }
   for (let i = 0; i < NP; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
@@ -125,7 +125,7 @@ export function createPlume(U, F, V) {
       F.dirToGame(uEAxis.value.copy(V.axisU)); F.dirToGame(uE1.value.copy(e1U)); F.dirToGame(uE2.value.copy(e2U));
     }
     // gone within 4 km of the axis (from there it would be a wall of light), and when looked at along it
-    const amount = ss(4000, 9000, perp) * ss(0.985, 0.9, Math.abs(t) / Math.max(dist, 1)) * ss(1.2e6, 5e5, dist);
+    const amount = ss(fade[0], fade[1], perp) * ss(0.985, 0.9, Math.abs(t) / Math.max(dist, 1)) * ss(1.2e6, 5e5, dist);
     mesh.visible = amount > 0.004; if (!mesh.visible) return;
     F.toGame(b.copy(V.footU)).sub(camera.position); uBase.value.copy(b);
     F.dirToGame(uAxis.value.copy(V.axisU));

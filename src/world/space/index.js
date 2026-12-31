@@ -22,6 +22,7 @@ import { createFauna, MINIS } from './fauna.js';
 import { createWampo, SHELL, DOG_SIZE } from './wampo.js';
 import { pondFrame } from './ponds.js';
 import { reachyBalls } from './reachy.js';
+import { createFernwood } from './fernwood.js';
 
 const sstep = (a, b, x) => { x = (x - a) / (b - a); x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
 const wrapE = (v) => v - EARTH_W * Math.floor((v + EARTH_W * 0.5) / EARTH_W);   // into one period of the Earth, around 0
@@ -67,7 +68,7 @@ export function createSpace(ctx) {
   // ---- the worlds the duck can land on (common.js, layout): balls with hollows, in the universe's coordinates
   // g: gravity next to the Earth's (the jump); air: 0 = none (wings find nothing to push on; stars from the ground)
   const worlds = L.worlds.map((B, i) => {
-    const wd = { id: B.id, name: B.name, c: B.c, r: B.r, g: B.g, air: 0, lat: B.lat, look: B.look, locked: !!B.locked, pace: B.pace || 1, body: bodies[i], hIn: Math.min(Math.max(B.r, 16000), 120000), alt: 1e9, cg: B.c.clone() };   // hIn: the game's coordinates become this world's below that height (16 km at least: the game needs the room to slow the duck down)
+    const wd = { id: B.id, name: B.name, c: B.c, r: B.r, g: B.g, air: 0, lat: B.lat, look: B.look, site: B.site, locked: !!B.locked, pace: B.pace || 1, body: bodies[i], hIn: Math.min(Math.max(B.r, 16000), 120000), alt: 1e9, cg: B.c.clone() };   // hIn: the game's coordinates become this world's below that height (16 km at least: the game needs the room to slow the duck down)
     wd.hOut = wd.hIn * 1.25;
     // the ground as the game's flat-world code wants it: the height at (x, z), slopes left in terrain.js's O
     wd.ground = createGround(wd, F, THREE.Vector3);
@@ -90,7 +91,7 @@ export function createSpace(ctx) {
   // on a world is a surprise: its words say it only once the duck has been there (two hints: before, after).
   { const H = { moon: GIANTS ? ['grey plains, a ring of rocks', 'a rover to drive'] : ['a star waits', 'a rover, a star'], bramble: 'everything is too big', moon2: ['red dust, wide plains', 'a car to drive'], pebble: ['a tiny world', 'a tiny world, a scooter'],
       cheese: ['a moon full of holes', 'a train to ride'], snow: 'ice, and something hums',
-      ember: 'a volcano', bonbon: 'a sweet as big as a planet', nest: 'your ducklings', giant: 'rings of rocks', hole: 'no way back?', reachy: 'it sleeps', wampo: 'the lake, at last' };
+      ember: 'a volcano', bonbon: 'a sweet as big as a planet', nest: 'your ducklings', fernwood: ['ferns, and big footprints', 'a long-neck to ride'], giant: 'rings of rocks', hole: 'no way back?', reachy: 'it sleeps', wampo: 'the lake, at last' };
     for (const p of places) { const h = H[p.id] || ''; if (typeof h === 'string') p.hint = h; else Object.defineProperty(p, 'hint', { get: () => (p.found ? h[1] : h[0]), enumerable: true, configurable: true }); } }
   // "nothing out here", for the game's HUD: true once the duck has flown 8 s more than 3,000 km from every place and
   // towards none of them (none within 50 degrees of its way), with the nearest place to land on (home or a world).
@@ -200,6 +201,9 @@ export function createSpace(ctx) {
   // the creatures of the worlds, and the star whales (fauna.js): they keep clear of the toys, the rail and the reactor
   const fauna = createFauna(U, F, worlds, L, { vehicles: veh.list, keep: [{ u: reactorU, r: 30 }] });
   group.add(fauna.group);
+  // Fernwood: its plants, sky, smoke, creatures and the long-neck to ride (fernwood.js)
+  const fernwood = brambleSrc ? createFernwood({ U, F, L, worlds, wd: worlds.find((w) => w.id === 'fernwood'), src: brambleSrc, bodies, lite: ctx.Q.tier > 1 }) : null;
+  if (fernwood) group.add(fernwood.group);
   // ---- Lake Wampo and its giant (wampo.js): made when a player first comes within 2,600 km of the giant, not before.
   // The lake's world is one of the worlds from the start (its ground, its place), but it is not drawn from that far.
   const wampoW = worlds.find((w) => w.id === 'wampo'), wampoP = places.find((p) => p.id === 'wampo'), reachyP = places.find((p) => p.id === 'reachy');
@@ -222,7 +226,7 @@ export function createSpace(ctx) {
     // The creatures of the other worlds (fauna.js), shaped like the game's own creatures so that its list and its
     // album take them: list = [{ id, name, rarity, how, icon }]; near = the ids seen this frame (close, in the
     // picture, nothing in between); inView(camera, W, H) = [{ c, px, py, ph }], those standing well in a picture.
-    fauna: fauna.api,
+    fauna: fernwood ? fernwood.join(fauna.api) : fauna.api, fernwood,
     // Lake Wampo: the game sets wampo.open (all the gems are found). Until then its world is wrapped in solid cloud and
     // has no light and no name; the giant sleeps. wampo.awake, wampo.clear (0..1): how far the giant has woken, how far
     // the cloud has opened. spots.wampo: the beach (a walker's place, facing the sleeper), spots.wampoDog: over its back; spots.wampoOver: 22 km over the lake.
@@ -297,6 +301,7 @@ export function createSpace(ctx) {
     F.warped(q, t);
     rocks.warped(q, t);
     veh.warped(q, t);
+    if (fernwood) fernwood.warped(q, t);
     handOver();
     U.uFQ.value.set(F.q.x, F.q.y, F.q.z, F.q.w);
   }
@@ -482,6 +487,7 @@ export function createSpace(ctx) {
     veh.update(dt, camera, cur, vehE, api.driven);
     fauna.update(dt, camera, camU, pU, P, nw, nd, time);
     if (bramble) bramble.update(dt, camera, cur, P);
+    if (fernwood) fernwood.update(dt, camera, camU, pU, P, cur, nw, nd, time);
     if (minis) minis.update(dt, camera, camU, pU, P, nw, nd, time);
     if (dbg.frame) dbg.frame(dt);
     if (warming) { rocks.warm(); dust.mesh.visible = true; fauna.warm(); }

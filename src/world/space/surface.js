@@ -66,10 +66,16 @@ export function carve(a, q, r, out) {
   return out;
 }
 
+// (o.cone: straight sides instead of a ball's, h: the height its tip would have; the bowl cuts the tip off. V.C = 0: a ball,
+// else 1 + (the sides' run / their rise) squared, and Dm is the tip's distance from the world's centre)
 export function volcano(r, m, o) {
+  if (o.cone) {
+    const Dm = r + o.h, K = r * Math.sin(o.foot / r) / (Dm - r * Math.cos(o.foot / r));
+    return { mx: m.x, my: m.y, mz: m.z, C: 1 + K * K, Dm, Rm: 1, Dc: r + o.bottom + o.bowl, Rc: o.bowl, lake: r + o.bottom + o.lake, floor: r + o.bottom + o.lake, cmin: Math.cos(1.1 * o.foot / r), foot: o.foot };
+  }
   const Dr = (2 * r * o.h + o.h * o.h) / (2 * (r + o.h - r * Math.cos(o.foot / r)));
   const Rm = o.round ? r + o.h - Dr : (o.foot * o.foot + o.h * o.h) / (2 * o.h), Dm = r + o.h - Rm, Dc = r + o.bottom + o.bowl;
-  return { mx: m.x, my: m.y, mz: m.z, Dm, Rm, Dc, Rc: o.bowl, lake: r + o.bottom + o.lake, floor: o.deep ? 0 : r + o.bottom + o.lake - (o.sink || 0),   // (deep: the bowl's own wall is the ground under the water: a lake to go down into)
+  return { mx: m.x, my: m.y, mz: m.z, Dm, Rm, C: 0, Dc, Rc: o.bowl, lake: r + o.bottom + o.lake, floor: o.deep ? 0 : r + o.bottom + o.lake - (o.sink || 0),   // (deep: the bowl's own wall is the ground under the water: a lake to go down into)
      cmin: Math.cos(1.1 * o.foot / r), foot: o.foot };
 }
 // the radius of its lake (metres): where the lake's level meets the bowl
@@ -80,8 +86,9 @@ export function lakeRadius(V) {
 // the volcano's surface along the unit direction (x, y, z), or 0 where it has none
 export function volcanoR(x, y, z, V) {
   const ca = x * V.mx + y * V.my + z * V.mz; if (ca < V.cmin) return 0;
-  const b = V.Dm * ca, h = b * b - V.Dm * V.Dm + V.Rm * V.Rm; if (h <= 0) return 0;
-  let rho = b + Math.sqrt(h);
+  let rho;
+  if (V.C) { const K = Math.sqrt(V.C - 1); rho = K * V.Dm / (Math.sqrt(Math.max(0, 1 - ca * ca)) + K * ca); if (rho < V.Dm - V.foot / K) return 0; }
+  else { const b = V.Dm * ca, h = b * b - V.Dm * V.Dm + V.Rm * V.Rm; if (h <= 0) return 0; rho = b + Math.sqrt(h); }
   const bc = V.Dc * ca, hc = bc * bc - V.Dc * V.Dc + V.Rc * V.Rc;
   if (hc > 0) { const sq = Math.sqrt(hc); if (rho > bc - sq && rho < bc + sq) rho = Math.max(bc - sq, V.floor); }   // in the bowl: its wall, or the lake
   return rho;
@@ -90,7 +97,8 @@ export function volcanoR(x, y, z, V) {
 // how far from the world's centre the ground is, along the unit direction (x, y, z): r, less in a hollow, more
 // on a volcano
 export function radiusAt(x, y, z, r, Lt) {
-  const b = radiusBase(x, y, z, r, Lt);
+  let b = radiusBase(x, y, z, r, Lt);
+  if (Lt.land) { const h = Lt.land(x, y, z); if (h > 0 && r + h > b) b = r + h; }   // (hills of its own: Fernwood's, fern_places.js)
   if (Lt.volc) { const v = volcanoR(x, y, z, Lt.volc); if (v > b) return v; }
   return b;
 }
@@ -109,7 +117,7 @@ function radiusBase(x, y, z, r, Lt) {
 // wd: { r, lat, cg (the world's centre in the game's coordinates, live) }, F: the frame. The returned function
 // answers like the game's terrain(): the height at (x, z), with terrain.js's O filled (height, slope x, slope z, 1, 0).
 export function createGround(wd, F, V3) {
-  const v = new V3(), c = new V3(), CV = {};
+  const v = new V3(), c = new V3(), q = new V3(), CV = {};
   return function ground(x, z) {
     const r = wd.r, cg = wd.cg, dx = x - cg.x, dz = z - cg.z, s2 = r * r - dx * dx - dz * dz, s = Math.sqrt(s2 > 1 ? s2 : 1);
     TO[0] = cg.y + s; TO[1] = -dx / s; TO[2] = -dz / s; TO[3] = 1; TO[4] = 0;
@@ -128,13 +136,29 @@ export function createGround(wd, F, V3) {
         break;
       }
     }
+    const land = wd.lat.land;
+    if (land) {
+      // hills given by their height along each direction from the world's middle: the height over (x, z), and its slopes
+      const up = (ax, az) => {
+        let h = 0;
+        for (let k = 0; k < 2; k++) { const R = r + h, y = Math.sqrt(Math.max(R * R - ax * ax - az * az, 1)); F.dirToUniverse(v.set(ax, y, az)).multiplyScalar(1 / R); h = Math.max(0, land(v.x, v.y, v.z)); if (!k && !h) return 0; }
+        return h;
+      };
+      const at = (h, ax, az) => cg.y + Math.sqrt(Math.max((r + h) * (r + h) - ax * ax - az * az, 1)), h = up(dx, dz), y = h > 0 ? at(h, dx, dz) : -1e30;
+      if (y > TO[0]) { TO[0] = y; TO[1] = (at(up(dx + 0.4, dz), dx + 0.4, dz) - y) / 0.4; TO[2] = (at(up(dx, dz + 0.4), dx, dz + 0.4) - y) / 0.4; }
+    }
     const V = wd.lat.volc;
     if (V) {
       // the volcano, cut by the same upright line: the mound's top side, the bowl's bottom side, the lake
       F.dirToGame(c.set(V.mx * V.Dm, V.my * V.Dm, V.mz * V.Dm)).add(cg);
-      let ex = x - c.x, ez = z - c.z, hh = V.Rm * V.Rm - ex * ex - ez * ez;
-      if (hh > 1) {
-        let sq = Math.sqrt(hh), y = c.y + sq, sx = -ex / sq, sz = -ez / sq;
+      let ex = x - c.x, ez = z - c.z, hh = V.Rm * V.Rm - ex * ex - ez * ez, sq = 0, y = -1e30, sx = 0, sz = 0;
+      if (V.C) {
+        // the cone's side, where the upright line meets it: C (q . m)^2 = q . q, q counted from the tip
+        F.dirToGame(q.set(V.mx, V.my, V.mz));
+        const e = ex * q.x + ez * q.z, A = V.C * q.y * q.y - 1, B = V.C * e * q.y, h = B * B - A * (V.C * e * e - ex * ex - ez * ez);
+        if (q.y > 0.9 && A > 0.05 && h > 0) { const d = -(B + Math.sqrt(h)) / A, s = V.C * (e + d * q.y), k = s * q.y - d; y = c.y + d; sx = (ex - s * q.x) / k; sz = (ez - s * q.z) / k; }
+      } else if (hh > 1) { sq = Math.sqrt(hh); y = c.y + sq; sx = -ex / sq; sz = -ez / sq; }
+      {
         if (y > TO[0]) {
           F.dirToGame(c.set(V.mx * V.Dc, V.my * V.Dc, V.mz * V.Dc)).add(cg);
           ex = x - c.x; ez = z - c.z; hh = V.Rc * V.Rc - ex * ex - ez * ez;

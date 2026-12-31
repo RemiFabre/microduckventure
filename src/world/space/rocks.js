@@ -192,6 +192,7 @@ export function createRocks({ Q }, U, L, bodies, F) {
       const rad = size(a3, a1);
       // none on a volcano's mound or a pond's hill (they would sit inside it)
       if (VL && mx * VL.mx + my * VL.my + mz * VL.mz > Math.cos((VL.foot + rad) / r)) continue;
+      if (wd.lat.land && wd.lat.land(mx, my, mz) > 0.02) continue;   // nor inside a hill
       if (wd.lat.riv && onRiver(wd.lat.riv, mx, my, mz, rad + 3)) continue;   // nor in a river of lava
       // none on a rail (wd.railN: the plane of a rail that goes round the world, index.js)
       if (wd.railN && Math.abs(mx * wd.railN.x + my * wd.railN.y + mz * wd.railN.z) * r < rad + 3.5) continue;

@@ -42,6 +42,7 @@ import { createLab } from './lab/index.js'; // LAB: the experiments (src/lab/)
 import { createRides } from './game/rides.js'; // FROM LAB: the waterspout and comet surfing (from the lab)
 import { createPettingRoom, applyLook, lookStore as lookShop } from '#petting';
 import { sin, cos, min, max, exp, damp, clamp, hypot, atan2, PI, sstep, round } from './core/math.js';
+import { createFernGame } from './game/fernwood.js';
 import { createTelemetry, shareOn, setShare, telBlocked } from './core/telemetry.js';
 
 const $ = (id) => document.getElementById(id);
@@ -570,6 +571,8 @@ async function boot() {
     reactor() { return overWorld(space.reactorWorld || 'snow', () => overSpot(space.spots.reactor, space.reactorWorld || 'snow', 110)) ? 'The reactor' : ''; },
     star() { return overWorld(space.goalWorld || 'moon', () => overSpot(space.goal, space.goalWorld || 'moon', space.bramble ? 14 : 110)) ? (space.bramble ? 'The Amount gem' : 'The star') : ''; },
     nest() { return goNest(); },
+    fernwood() { return fern.visit('start'); }, longneck() { return fern.visit('ride'); }, fernvolcano() { return fern.visit('rim'); },
+    ...Object.fromEntries(['falls', 'lookout', 'grove', 'canyon', 'tar', 'bones', 'greattree', 'trex', 'herd'].map((k) => ['fern' + k, () => fern.visit(k)])),
     // (placed again a few frames later: the lake's own frame settles round the duck as it arrives, its water's level the game's y = 0)
     wampo() { wampoTest = true; space.wampo.open = true; const put = () => overSpot(space.spots.wampo, 'wampo', 40);
       return overWorld('wampo', () => { put(); goWait = { n: 0, f: () => { put(); goWait = { n: 0, f: () => (put(), true) }; return true; } }; }) ? 'Lake Wampo' : ''; },
@@ -887,6 +890,9 @@ async function boot() {
     // until the first step: say how to move (one line, then it never comes back)
     if (!firstMove && !save.got.palms && !DV.pilot) toast(touchUI() ? 'Thumb in the circle, bottom left, to walk' : `Arrows or ${wasd()} to walk`, touchUI() ? 'Slide it left or right to turn · follow the arrow' : 'Left and right turn · Shift runs · Space jumps', 9000);
   };
+  // Fernwood, the prehistoric world: where a new game starts, and the long-neck to ride (game/fernwood.js)
+  const fern = createFernGame({ P, player, space, save, store, audio, buzz, toast, toastLater, touch: () => touchUI(), isMenu: () => menu || inRoom, tp: (U) => tp(U), hold, face, wait: (f) => { goWait = { n: 0, f }; },
+    unlock, applyParts: () => applyParts(), showRide: () => showRide(), feathers: (say) => feathers(say), go: $('go') });
   $('menuBtn').onclick = () => ui(true);
   // up and down reversed, for hands used to a plane's stick (push forward to dive): in the options, or I
   const showInv = () => { $('invNo').className = save.invY ? '' : 'on'; $('invYes').className = save.invY ? 'on' : ''; };
@@ -1170,7 +1176,7 @@ async function boot() {
     // (which world, not only whether there is one: from a world straight to another, by a test shortcut or between
     // two near moons, the ground and the gravity must follow)
     if ((space.world || null) !== wasAway) { wasAway = space.world || null; if (wasAway) tel.ev('enter', 'world:' + wasAway.id); setGround(away ? space.world.ground : null); P.dry = away; P.grav = away ? space.world.g : 1; quest.away = away; rings.mesh.visible = !away; boat.group.visible = ramps.group.visible = false; life.group.visible = !away; spray.mesh.visible = !away; }
-    carsNear(I);
+    carsNear(I); fern.frame(I, dt);
     petDog(I);
     if (P.veh && P.sizeT > 1.5) stepOut();
     if (PIT && !away && P.mode === 'walk' && P.size < 1.5 && save.gems.pressure) {
@@ -1284,12 +1290,13 @@ async function boot() {
       const done = Math.abs(lap.d) / P.veh.rail.length; lap.pct = min(100, Math.floor(done * 100));
       if (!save.gems.time) { if (done >= 1) gems.give('time'); else if (done > 0.5 && !lap.said) { lap.said = 1; toast('Half a lap', 'Keep going: something waits at the end', 2600); } }
     } else if (lap.car) { lap.car = null; lap.pct = -1; }
-    if (!homeSet && perf.n > 3) settleHome();
+    if (!homeSet && !away && perf.n > 3) settleHome();
     if (!away && Math.abs(time - hudSent) > 0.5) { hudSent = time; const R = hudRects(); rings.setHud(RING_HUD.map((id) => R.find((r) => r[4] === id)).filter(Boolean), innerWidth, innerHeight); }
     if (!away) { rings.update(dt, P, camera, qs.goal, space.guide); spray.update(dt, P); ramps.update(dt, camera, P, env); }
     if (!away || P.sky || space.world.sea) boat.update(dt, P, env, time); else boat.group.visible = false; // (the boat sails among the stars too)
     lab.update(dt, camera, away); // LAB (after the boat: the comet surf leans the boat the game has just placed)
     labRides.update(dt, camera, away); // FROM LAB (after the boat: the comet surf leans the boat the game has just placed)
+    fern.look(dt);
 
     // post: exposure by depth, speed blur towards where we are heading, a flash on big moments
     const ek = clamp((-camera.position.y - 8) / 26, 0, 1);
@@ -1520,7 +1527,7 @@ async function boot() {
     }
     // (at the wheel it hops, like the boat; on the train it stops it)
     // (flying under the edge of space it climbs: the stick goes ahead and comes down, player.js)
-    const jl = petNear() ? 'Pet' : P.mode === 'walk' ? 'Jump' : P.mode === 'boat' || (P.mode === 'drive' && P.veh && !P.veh.rail) ? 'Hop' : (P.mode === 'fly' || P.mode === 'jet') && P.pos.y < 12000 && !P.sky && !P.drop ? 'Up' : 'Stop';
+    const jl = petNear() ? 'Pet' : P.veh && P.veh.act ? P.veh.act : P.mode === 'walk' ? 'Jump' : P.mode === 'boat' || (P.mode === 'drive' && P.veh && !P.veh.rail) ? 'Hop' : (P.mode === 'fly' || P.mode === 'jet') && P.pos.y < 12000 && !P.sky && !P.drop ? 'Up' : 'Stop';
     if (jl !== jumpShown) { jumpShown = jl; jumpBtn.textContent = jl; }
     const s = input.state.stick;
     if (s.on && !menu) { stick.style.opacity = 1; stick.style.transform = `translate(${s.x0}px,${s.y0}px)`; stickDot.style.transform = `translate(${clamp(s.x - s.x0, -s.r, s.r)}px,${clamp(s.y - s.y0, -s.r, s.r)}px)`; }
@@ -1692,6 +1699,7 @@ async function boot() {
     if (ah > 0) { player.place(ax, az, Math.max(terrain(ax, az), 0) + ah); player.setMode(P.can.fly ? 'fly' : 'swim'); P.vel.set(0, 0, 0); } else { player.place(ax, az); player.setMode('walk'); P.grounded = true; }
     P.cam.yaw = P.yaw;
   }
+  if (!['start', 'goto', 'at', 'pilot', 'noguide'].some((k) => params.has(k)) && !/#race=/.test(location.hash)) { const fresh = !saves.hasProgress(save); if (fresh) guide.skip(); fern.begin(fresh); }
   if (params.has('play') || (switched && switched.ok)) $('go').click();
   else if (switched) slots.failed(switched);
   if (menu && !saves.hasPic() && saves.current()) setTimeout(() => { if (menu && !inRoom) { snap(); slots.render(); } }, 1500); // a game from before the pictures

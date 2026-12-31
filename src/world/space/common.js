@@ -4,6 +4,7 @@ import { makeNoiseTextures, WORLD } from '../terrain.js';
 import { lattice, volcano, radiusAt, lakeRadius } from './surface.js';
 import { rivers, riverPoint, WATER } from './rivers.js';
 import { pondFrame, pondSD } from './ponds.js';
+import { fernWorld } from './fern_world.js';
 import { GIANTS } from '../../game/giants.js';
 
 export const OUT = /* glsl */`layout(location = 0) out highp vec4 fragColor;`;
@@ -86,6 +87,7 @@ export function layout() {
   if (GIANTS) { const c = at(-38, 62, 26), r = 600;
     worlds.push({ id: 'bramble', name: 'Bramble', c, r, g: 0.3, lat: lattice(r, { seed: 11, dens1: 46, dens2: 0, q0: 0.035, q1: 0.06 }),
       look: { tint: [0.19, 0.48, 0.11, 0.7], tint2: [1.25, 1.3, 0.55], air: [0.55, 0.85, 1, 0.55], bands: [0, 0, 0, 0], floor: [0.85, 1.05, 0.7], stoneTint: [0.6, 0.58, 0.55], rocks: [24, 14], meadow: [1, 1] } }); }
+  worlds.push(fernWorld(at, S));   // Fernwood, the prehistoric world (fern_world.js)
   // The giant Reachy Mini and the small world it watches over, Lake Wampo (the place that opens
   // when all the gems are found). The giant stands upright on the side of the sky away from the sun, 4,400 km out,
   // facing the sun's side (home's); 1 mm of the real robot is 1 km (reachy.js). The world floats 300 km in front of

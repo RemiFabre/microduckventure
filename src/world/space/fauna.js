@@ -9,7 +9,7 @@ import { damp, clamp, sstep } from '../../core/math.js';
 const { sin, cos, abs, hypot, sqrt, atan2, floor, min, max, PI } = Math, TAU = 2 * PI;
 const HEAD = 1, LEG_A = 2, LEG_B = 3, ARM = 4, TAIL = 5, FLUKE = 6, FIN = 7, DOT = 9;   // moving parts: how each moves is in the vertex shader
 const FL = 14, FM = 15;                 // floats per vertex: the modeller's (position, normal, colour, pivot, part, glow), and mine (+ the slot)
-const CELL = 110;
+const CUBE = 110;
 const BLACK = [0.015, 0.015, 0.02], WHITE = [0.95, 0.95, 0.95];
 
 // ---------------------------------------------------------------- the cast
@@ -18,7 +18,7 @@ const BLACK = [0.015, 0.015, 0.02], WHITE = [0.95, 0.95, 0.95];
 // to here; go / run: metres a second; step: radians of leg per metre; leg: how far the legs swing; hop: how high it
 // bounds; shy: it runs when the duck is nearer than this (0: it only steps aside); turn: how far its head turns;
 // tall: the model's height (for the album's frame; a low, long one: about half its length); seen: it counts as seen
-// from this near
+// from this near. (fly: it stays this high in the air; roam: how far it goes from its group's middle: fern_fauna.js)
 export const FAUNA = [
   { id: 'cheesemouse', name: 'Cheese mouse', rarity: 'common', how: 'Nibbles its way across the Cheese Moon', world: 'cheese', slots: 5, share: 0.3, n: [2, 4],
     size: 1.5, r: 0.45, far: 130, go: 1.5, run: 6.5, step: 5.5, leg: 0.55, shy: 5, turn: 1, tall: 0.56, seen: 30,
@@ -265,15 +265,18 @@ void main() {
 
 // ---------------------------------------------------------------- the module
 // worlds: the worlds to land on ({ id, c, r, lat }); L: the layout (the Ring Moon's ring); opt.vehicles: the toys
-// parked on the worlds ({ uPos, wd, rail }); opt.keep: [{ u, r }] places of the universe to stay clear of
+// parked on the worlds ({ uPos, wd, rail }); opt.keep: [{ u, r }] places of the universe to stay clear of;
+// opt.cast, opt.models, opt.cell: another cast than the one above, with several kinds on a world (Fernwood's);
+// opt.salt: another draw of who lives where; opt.avoid(n): true where nobody may stand (Fernwood's water);
+// opt.herds: [{ id, n0, count }] groups that are always there (n0: which way from their world's middle)
 export function createFauna(U, F, worlds, L, opt = {}) {
+  const CAST = opt.cast || FAUNA, SHAPES = opt.models || MODELS, CELL = opt.cell || CUBE;
   const V3 = THREE.Vector3, vehicles = opt.vehicles || [], keep = opt.keep || [];
   const h01 = (a, b, c, s) => hashu(a + s * 7919, b, c) / 4294967296;
-  const CAST = opt.cast || FAUNA;
-  const byWorld = {}; CAST.forEach((c, k) => { c.k = k; if (c.world) byWorld[c.world] = c; });
+  const byWorld = {}; CAST.forEach((c, k) => { c.k = k; if (c.world) (byWorld[c.world] ||= []).push(c); });
 
   // ---- meshes: a copy of its kind's mesh in every slot, the slot's number on each vertex
-  const src = CAST.map((c) => { const m = modeller(); MODELS[c.id](m); return m.D; });
+  const src = CAST.map((c) => { const m = modeller(); SHAPES[c.id](m); return m.D; });
   const pool = []; let nv = 0;
   CAST.forEach((c, k) => { for (let s = 0; s < c.slots; s++) { pool.push({ slot: pool.length, k, c, first: nv }); nv += src[k].length / FL; } });
   const N = pool.length, data = new Float32Array(nv * FM);
@@ -310,8 +313,8 @@ export function createFauna(U, F, worlds, L, opt = {}) {
     return out;
   }
   function fits(wd, n, pr) {
-    if (pr.slope > 0.5) return false;
-    const V = wd.lat.volc, sc = byWorld[wd.id];
+    if (pr.slope > 0.5 || (opt.avoid && opt.avoid(n))) return false;
+    const V = wd.lat.volc, sc = byWorld[wd.id] && byWorld[wd.id][0];
     if (sc && sc.shore) {
       // a kind of the lake's shore: only on its beach
       if (!V) return false;
@@ -332,13 +335,14 @@ export function createFauna(U, F, worlds, L, opt = {}) {
   // ---- the groups near the duck
   const groups = new Map(), pl = new V3(), pUd = new V3();
   let curW = null, s0 = 1e9, s1 = 1e9, s2 = 1e9, stamp = 0;
-  const salt = (wd) => worlds.indexOf(wd) + 1;
+  const salt = (wd) => worlds.indexOf(wd) + 1 + (opt.salt || 0);
   // what lives in the cube (i, j, k) of world wd: a group, or null
-  function cube(wd, c, i, j, k) {
+  function cube(wd, cs, i, j, k) {
     const x = (i + 0.5) * CELL, y = (j + 0.5) * CELL, z = (k + 0.5) * CELL, d = hypot(x, y, z);
     if (d < 1 || abs(d - wd.r) > 2.5 * CELL + 0.02 * wd.r) return null;
     const nx = x / d, ny = y / d, nz = z / d, s = salt(wd);
-    if (h01(i, j, k, s) >= c.share || abs(d - radiusAt(nx, ny, nz, wd.r, wd.lat)) > CELL * 0.5) return null;
+    let c = null, h = h01(i, j, k, s); for (const e of cs) { if (h < e.share) { c = e; break; } h -= e.share; }   // which kind, if any
+    if (!c || abs(d - radiusAt(nx, ny, nz, wd.r, wd.lat)) > CELL * 0.5) return null;
     // the group's middle: somewhere in the cube's patch of ground
     const n0 = new V3(nx, ny, nz); t1.crossVectors(n0, abs(ny) < 0.9 ? AY : AX).normalize(); t2.crossVectors(n0, t1);
     n0.addScaledVector(t1, (h01(i, j, k, s + 31) - 0.5) * 0.6 * CELL / wd.r).addScaledVector(t2, (h01(i, j, k, s + 37) - 0.5) * 0.6 * CELL / wd.r).normalize();
@@ -351,20 +355,23 @@ export function createFauna(U, F, worlds, L, opt = {}) {
       t1.set(n0.x - V.mx * ca, n0.y - V.my * ca, n0.z - V.mz * ca).normalize();
       n0.set(V.mx, V.my, V.mz).multiplyScalar(cos(th)).addScaledVector(t1, sin(th)).normalize();
     }
-    return { n0, count: c.n[0] + floor(h01(i, j, k, s + 11) * (c.n[1] - c.n[0] + 0.999)), seed: h01(i, j, k, s + 23), live: 0, stamp: 0, i, j, k };
+    return { n0, c, count: c.n[0] + floor(h01(i, j, k, s + 11) * (c.n[1] - c.n[0] + 0.999)), seed: h01(i, j, k, s + 23), live: 0, stamp: 0, i, j, k };
   }
-  function scan(wd, c) {
+  // (first in the list: they have their slots before the groups met by chance)
+  const herds = (opt.herds || []).map((h, i) => ({ c: CAST.find((e) => e.id === h.id), n0: h.n0, count: h.count, seed: (0.37 + 0.618 * i) % 1, live: 0, stamp: 0, i, j: 7, k: 3 }));
+  function scan(wd, cs) {
     const ci = floor(pl.x / CELL), cj = floor(pl.y / CELL), ck = floor(pl.z / CELL);
     if (ci === s0 && cj === s1 && ck === s2) return;
     s0 = ci; s1 = cj; s2 = ck; stamp++;
-    if (c.single) {
+    herds.forEach((e, i) => { if (e.c.world !== wd.id) return; e.stamp = stamp; if (!groups.has('herd' + i)) groups.set('herd' + i, e); });
+    if (cs[0].single) {
       let e = groups.get('one');
-      if (!e) { e = { n0: new V3(0.36, 0.48, 0.8).normalize(), count: 1, seed: 0.37, live: 0, stamp: 0, i: 0, j: 0, k: 0 }; groups.set('one', e); }
+      if (!e) { e = { c: cs[0], n0: new V3(0.36, 0.48, 0.8).normalize(), count: 1, seed: 0.37, live: 0, stamp: 0, i: 0, j: 0, k: 0 }; groups.set('one', e); }
       e.stamp = stamp; return;
     }
     for (let dk = -1; dk <= 1; dk++) for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
       const i = ci + di, j = cj + dj, k = ck + dk, key = i + ',' + j + ',' + k; let e = groups.get(key);
-      if (e === undefined) { e = cube(wd, c, i, j, k); groups.set(key, e); }
+      if (e === undefined) { e = cube(wd, cs, i, j, k); groups.set(key, e); }
       if (e) e.stamp = stamp;
     }
     for (const [key, e] of groups) if (!e || e.stamp !== stamp) { if (e && e.live) for (const o of walkers) if (o.on && o.g === e) drop(o); groups.delete(key); }
@@ -399,7 +406,7 @@ export function createFauna(U, F, worlds, L, opt = {}) {
     v.copy(o.u).sub(pU); const d = v.length(); o.dist = d;                                   // from the duck to it
     tang(a, v, o.n); const dl = a.length(); if (dl > 1e-3) a.multiplyScalar(1 / dl);         // the way that leads away from the duck
     const room = big ? 0.9 * P.size + 6 : c.shy, flee = room > 0 && d < room && (big || (P.speed || 0) > 1.2 || d < c.shy * 0.5);
-    const hd = o.n.distanceTo(o.n0) * wd.r, limit = big ? 60 : 26;
+    const hd = o.n.distanceTo(o.n0) * wd.r, limit = c.roam || (big ? 60 : 26);
     let want = 0, turned = false;
     if (c.still) {
       // it stands on its base: it turns to face the duck that comes near, else another way now and then
@@ -413,9 +420,9 @@ export function createFauna(U, F, worlds, L, opt = {}) {
     else {
       tang(b, o.t, o.n); const e = o.t.distanceTo(o.n) * wd.r;
       if (e < 0.4) {
-        const an = Math.random() * TAU, rr = (5 + 4 * c.r) * sqrt(Math.random()) * (c.single ? 6 : 1);
+        const an = Math.random() * TAU, rr = (c.roam || (5 + 4 * c.r) * (c.single ? 6 : 1)) * sqrt(Math.random());
         t1.crossVectors(o.n0, abs(o.n0.y) < 0.9 ? AY : AX).normalize(); t2.crossVectors(o.n0, t1);
-        o.t.copy(o.n0).addScaledVector(t1, cos(an) * rr / wd.r).addScaledVector(t2, sin(an) * rr / wd.r).normalize(); o.wait = 1.5 + 6 * Math.random();
+        o.t.copy(o.n0).addScaledVector(t1, cos(an) * rr / wd.r).addScaledVector(t2, sin(an) * rr / wd.r).normalize(); o.wait = c.fly ? 0 : 1.5 + 6 * Math.random();
       } else { want = c.go * (hd > limit * 0.6 ? 1.6 : 1); b.normalize(); turned = true; }
     }
     o.sp = damp(o.sp, want, want > o.sp ? 4 : 6, dt);
@@ -427,7 +434,7 @@ export function createFauna(U, F, worlds, L, opt = {}) {
     tang(o.h, o.h, o.n); if (o.h.lengthSq() < 1e-8) o.h.crossVectors(o.n, abs(o.n.y) < 0.9 ? AY : AX); o.h.normalize();
     // a step; out of the duck's way when it comes too close
     let step = o.sp * dt; b.copy(o.h);
-    if (!big && !c.still && d < c.r + 0.55 && dl > 1e-3) { const push = min(c.r + 0.55 - d, 6 * dt); b.multiplyScalar(step).addScaledVector(a, push); step = b.length(); if (step > 1e-6) b.multiplyScalar(1 / step); }
+    if (!big && !c.still && !c.fly && d < c.r + 0.55 && dl > 1e-3) { const push = min(c.r + 0.55 - d, 6 * dt); b.multiplyScalar(step).addScaledVector(a, push); step = b.length(); if (step > 1e-6) b.multiplyScalar(1 / step); }
     if (step > 1e-5) {
       a.copy(o.n).addScaledVector(b, step / wd.r).normalize(); probe(wd, a, PR);
       if (fits(wd, a, PR)) { o.n.copy(a); o.R = PR.R; o.up.copy(PR.up); } else { o.sp = 0; o.t.copy(o.n0); o.wait = 0.8; }
@@ -438,7 +445,7 @@ export function createFauna(U, F, worlds, L, opt = {}) {
     if (d < 20 && d > 0.5) {
       tang(a, v, o.n).negate(); const an = atan2(a.dot(b.crossVectors(o.n, o.h)), a.dot(o.h));
       t = abs(an) < 2.4 ? clamp(an, -c.turn, c.turn) : 0;
-      nod = clamp((c.tall * c.size + v.dot(o.n)) / max(d, 3), -0.5, 0.3);
+      nod = clamp((c.tall * c.size + (c.fly || 0) + v.dot(o.n)) / max(d, 3), -0.5, 0.3);
     } else if ((o.glT -= dt) < 0) { o.glT = 1 + 3 * Math.random(); o.glance = (Math.random() - 0.5) * 1.6 * c.turn; }
     o.look = damp(o.look, t, 4, dt); o.nod = damp(o.nod, nod, 4, dt);
   }
@@ -459,8 +466,10 @@ export function createFauna(U, F, worlds, L, opt = {}) {
   }
   function pose(o, camU) {
     const c = o.c, st = sin(o.ph), size = c.size * (0.9 + 0.2 * o.seed) * sstep(c.far, c.far * 0.88, o.dist);
+    // (a flyer: its height, and a slow rise and fall)
+    const up = c.fly ? c.fly * (0.85 + 0.3 * o.seed) + 0.12 * c.size * sin(o.ph * (c.step > 5 ? 0.09 : 0.7) + 9 * o.seed) : (c.hop || 0) * abs(st) * o.amp;
     // (mark: the radius of its shadow; a whale has none)
-    put(o, camU, size, o.ph, c.leg * o.amp, o.look, o.nod, c.hop ? -0.3 * cos(o.ph) * st * o.amp : 0, (c.hop || 0) * abs(st) * o.amp, 1.75 * c.r * size / c.size);
+    put(o, camU, size, o.ph, c.leg * o.amp, o.look, o.nod, c.hop ? -0.3 * cos(o.ph) * st * o.amp : 0, up, 1.75 * c.r * size / c.size);
   }
 
   // ---- the star whales: slow circles, far from any ground
@@ -527,7 +536,7 @@ export function createFauna(U, F, worlds, L, opt = {}) {
     near.length = 0;
     for (const o of pool) {
       if (!o.on || A[o.slot * 4 + 3] <= 0 || o.dist > o.c.seen || near.includes(o.c.id)) continue;
-      const hi = o.c.world ? 0.6 * o.c.tall * o.c.size : 0;
+      const hi = o.c.world ? 0.6 * o.c.tall * o.c.size + (o.c.fly ? o.lift : 0) : 0;
       pa.copy(camera.position).add(o.rel).addScaledVector(o.upG, hi);
       v.copy(pa).applyMatrix4(camera.matrixWorldInverse); if (v.z > -0.5) continue;
       v.applyMatrix4(camera.projectionMatrix); if (abs(v.x) > 0.85 || abs(v.y) > 0.85) continue;
@@ -542,15 +551,15 @@ export function createFauna(U, F, worlds, L, opt = {}) {
   function update(dt, camera, camU, pU, P, nw, nd, time) {
     lastCamU.copy(camU); nearW = nd < 20000 ? nw : null;
     // the walkers: on the world under the duck, when it is low over it and not racing past
-    const c = nw && nd < 900 ? byWorld[nw.id] : null, wd = c ? nw : null;
+    const cs = nw && nd < 900 ? byWorld[nw.id] : null, wd = cs ? nw : null;
     if (wd !== curW) { clear(); curW = wd; }
     if (wd) {
-      pl.copy(pU).sub(wd.c); scan(wd, c);
-      if ((P.speed || 0) < 260) for (const e of groups.values()) if (e && !e.live && !e.bare && pUd.copy(e.n0).multiplyScalar(e.R || (e.R = radiusAt(e.n0.x, e.n0.y, e.n0.z, wd.r, wd.lat))).distanceTo(pl) < c.far) settle(wd, c, e);   // (from the ground there: on a rise 200 m high the ball's own radius was out of reach)
+      pl.copy(pU).sub(wd.c); scan(wd, cs);
+      if ((P.speed || 0) < 260) for (const e of groups.values()) if (e && !e.live && !e.bare && pUd.copy(e.n0).multiplyScalar(e.R || (e.R = radiusAt(e.n0.x, e.n0.y, e.n0.z, wd.r, wd.lat))).distanceTo(pl) < e.c.far) settle(wd, e.c, e);   // (from the ground there: on a rise 200 m high the ball's own radius was out of reach)
       for (const o of walkers) {
         if (!o.on) continue;
         move(o, dt, P, pU);
-        if (o.dist > c.far + 40) { drop(o); continue; }
+        if (o.dist > o.c.far + 40) { drop(o); continue; }
         pose(o, camU);
       }
     }
@@ -581,7 +590,7 @@ export function createFauna(U, F, worlds, L, opt = {}) {
     const ci = floor(p.x / CELL), cj = floor(p.y / CELL), ck = floor(p.z / CELL); let best = null;
     for (let ringN = 0; ringN <= 14 && !(best && best.dist < (ringN - 1) * CELL); ringN++) for (let dk = -ringN; dk <= ringN; dk++) for (let dj = -ringN; dj <= ringN; dj++) for (let di = -ringN; di <= ringN; di++) {
       if (max(abs(di), abs(dj), abs(dk)) !== ringN) continue;
-      const e = cube(wd, c, ci + di, cj + dj, ck + dk); if (!e) continue;
+      const e = cube(wd, byWorld[wd.id], ci + di, cj + dj, ck + dk); if (!e || e.c !== c) continue;
       const u = e.n0.clone().multiplyScalar(radiusAt(e.n0.x, e.n0.y, e.n0.z, wd.r, wd.lat)), d = u.distanceTo(p);
       if (!best || d < best.dist) best = { u: u.add(wd.c), n: e.count, dist: d };
     }
