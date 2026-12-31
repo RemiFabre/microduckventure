@@ -43,6 +43,7 @@ import { createSpray } from './game/spray.js';
 import { createBoat } from './game/boat.js';
 import { createRamps } from './game/ramps.js';
 import { createLab } from './lab/index.js'; // LAB: the experiments (src/lab/)
+import { createSki } from './version/ski.js'; // version: ski
 import { createRides } from './game/rides.js'; // FROM LAB: the waterspout and comet surfing (from the lab)
 import { createPettingRoom, applyLook, lookStore as lookShop } from '#petting';
 import { sin, cos, min, max, exp, damp, clamp, hypot, atan2, PI, sstep, round } from './core/math.js';
@@ -408,6 +409,7 @@ async function boot() {
   labRides = createRides({ scene, P, player, boat, duck, storm, space, camera, save, audio, toast, buzz, flash, G, applyParts: () => applyParts(), moorBoat: () => moorBoat(), touchUI: () => touchUI() });
   // LAB: the experiments (waterspout, comet surfing, manta, stunt park, sky sea, ghost race) and the jump menu
   lab = createLab({ scene, P, player, quest, boat, rings, ramps, life, duck, createDuck, lookShop, isMenu: () => menu, audio, toast, buzz, flash, terrain, G, space, camera, save, storm, rides: labRides, goto: (id) => go(id), applyParts: () => applyParts(), moorBoat: () => moorBoat(), start: (st) => start(st), touchUI: () => touchUI(), $, ui: (m) => ui(m), play: () => $('go').click(), skipGuide: () => guide.skip() });
+  const ski = createSki({ scene, player, duck, toast, save, store, touchUI, audio, rings, gems }); ski.lab(lab); // version: ski
   gems.put('current', { x: storm.home.x, z: storm.home.z, y: storm.home.y + 10, zone: 3000, beamH: -430, mag: 60, r: 5 });
   const findSummit = () => {
     if (space.world) { setTimeout(findSummit, 5000); return; }
@@ -832,7 +834,7 @@ async function boot() {
   }
   // the mini guide of a new game (walk, jump, the feet, the gears, the leap, the room): a newcomer only, once; never in
   // a test that starts the duck somewhere else
-  const guide = createGuide({ scene, camera, P, save, store, keys: () => wasd(), touch: () => touchUI(), busy: () => menu || inRoom || postcard.isOpen() || intro.on, away: () => !!space.world,
+  const guide = createGuide({ scene, camera, P, save, store, keys: () => wasd(), touch: () => touchUI(), busy: () => menu || inRoom || postcard.isOpen() || intro.on || ski.holdsGuide(), away: () => !!space.world, // version: ski
     fresh: !saves.hasProgress(save) && !['start', 'goto', 'at', 'pilot', 'noguide'].some((k) => params.has(k)),
     onRing() { audio.ring(rings.note(1), 0); flash.v = max(flash.v, 0.22); buzz(8); }, hideToast() { $('toast').classList.remove('on'); toast.box = null; } });
   HUD_IDS.push('guide'); // (the goal's arrow steps off its line too)
@@ -904,7 +906,9 @@ async function boot() {
   let menu = true, hudStats = params.has('stats'), played = false; // played: the first Dive in is behind us (the menu is then a pause)
   const ui = (m) => { if (inRoom) return; if (m && !menu) { snapSoon(); remember(); saves.touch(); slots.render(); showTricks(); } menu = m; if (!m) played = true; body.className = (m ? 'm' : 'g') + (body.classList.contains('t') ? ' t' : ''); };
   let firstMove = false;
+  let skiDived = false; // version: ski
   $('go').onclick = () => {
+    if (!skiDived && !saves.hasProgress(save) && !['start', 'goto', 'at', 'pilot', 'noguide'].some((k) => params.has(k))) { skiDived = true; ski.dive(); } // version: ski
     if (soundOn) audio.start(); ui(false); $('go').textContent = 'Resume'; if (!save.seen) { save.seen = 1; store(save); }
     // until the first step: say how to move (one line, then it never comes back)
     const tip = () => { if (!firstMove && !save.got.palms && !DV.pilot) toast(touchUI() ? 'Thumb in the circle, bottom left, to walk' : `Arrows or ${wasd()} to walk`, touchUI() ? 'Slide it left or right to turn · follow the arrow' : 'Left and right turn · Shift runs · Space jumps', 9000); };
@@ -1243,6 +1247,7 @@ async function boot() {
     // (its water is round: the game's frame turns with it every 120 m (space/index.js) and the duck kept its heading in space,
     // so a level swim came up through the surface in 7 s at these speeds: in the lake the heading turns with the water)
     if (P.lakeSwim && P.mode === 'swim') P.pitch -= Math.hypot(P.vel.x, P.vel.z) / space.world.r * dt;
+    ski.pre(dt, I); // version: ski
     player.update(dt, I);
     if (P.brk && I === input.state) input.dropGear(); // a brake brings the phone's stick back to the cruise
     guide.update(dt, I);
@@ -1274,8 +1279,9 @@ async function boot() {
       modeWas = P.mode; sailWas = sail;
     }
     if (boatItem && !boatItem.got && boat.chainTop.y > -100) { boatItem.pos.x = boat.chainTop.x; boatItem.pos.z = boat.chainTop.z; }
-    const upright = sail || P.mode === 'drive';
+    const upright = sail || P.mode === 'drive' || !!P.ski; // version: ski
     duck.animate({ onStep, mode: upright ? 'walk' : P.mode === 'climb' ? 'swim' : P.mode, size: P.size, grounded: P.mode === 'drive' ? true : P.grounded, gait: upright ? 0 : clamp(hypot(P.vel.x, P.vel.z) / P.top, 0, 1), dist: hypot(P.vel.x, P.vel.z) * dt / (5 * P.size), speed: P.speed / 4 / Math.pow(P.size, 0.36), moving: P.moving, boost: P.boost, turn: P.turn, climb: P.climb, dt });
+    ski.post(dt); // version: ski
 
     // the world's light on the duck (the same formulas as the shaders)
     const y = away ? 1 : P.pos.y, sunV = G.uSun.value; // (on another world: no sea, daylight)
@@ -1352,6 +1358,7 @@ async function boot() {
     gl.fx.blurX = clamp(v3.x * 0.5 + 0.5, 0.25, 0.75); gl.fx.blurY = clamp(v3.y * 0.5 + 0.5, 0.25, 0.75);
     flash.v = damp(flash.v, 0, 6, dt); gl.fx.flash = flash.v * flash.v * 0.6;
     gl.fx.bloom = under ? 1 : 0.7; gl.fx.lift.value = under ? 1 : 0;
+    ski.look(gl.fx); // version: ski
     labRides.post(gl.fx); // FROM LAB: the storm's mood (grey, dark, pale, lit by the lightning), after the game's own settings
     gl.frame(scene, camera);
 
@@ -1707,6 +1714,7 @@ async function boot() {
   const DV = window.DV;
   DV.guide = guide; DV.light = light; DV.lookShop = lookShop; DV.boatCam = BOAT_CAM; // (the boat's camera, for the tests' frames)
   // tests and clips: DV.time(21) sets the local time where the duck is; DV.time(21, true) holds it there
+  DV.ski = ski; // version: ski
   DV.daynight = daynight; DV.time = (h, hold) => { daynight.hold(); daynight.set(h, save.secs || 0, P.pos.x); if (hold) daynight.hold(h); return daynight.hour; };
   DV.motes = motes; DV.fireflies = fireflies; DV.lanterns = lanterns; // sea pass
   DV.intro = intro;

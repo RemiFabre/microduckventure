@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { ihash, floor, cos, sin, hypot, PI } from '../core/math.js';
 import { biome, BIOME_SHAPE } from './land/biome.js';
+import { skiCut, SKI_TERRAIN_GLSL } from '../version/ski_course.js'; // version: ski
 
 export const WORLD = 65536, HALFW = WORLD / 2, SEAM = 2048;
 export const wrapW = (v) => v - WORLD * Math.floor((v + HALFW) / WORLD);
@@ -123,7 +124,7 @@ export function terrain(x, z) {
   x = wrapW(x); z = wrapW(z);
   shapeAt(x, z);
   const ax = HALFW - Math.abs(x), az = HALFW - Math.abs(z);
-  if (ax >= SEAM && az >= SEAM) { core(x, z); return cutPit(x, z); }
+  if (ax >= SEAM && az >= SEAM) { core(x, z); cutPit(x, z); return skiCut(x, z, O); } // version: ski
   // the seam: this side and the image from the other side, half and half at the edge
   const tx = ax < SEAM ? ax / SEAM : 1, tz = az < SEAM ? az / SEAM : 1;
   const wx = 0.5 + 0.5 * tx * tx * (3 - 2 * tx), wz = 0.5 + 0.5 * tz * tz * (3 - 2 * tz);
@@ -310,11 +311,12 @@ void pitCut(vec2 pw, inout TerrainOut o) {
   o.h -= ${PIT.steps.map(([a, b, m]) => `${f(m)} * (1. - ss_(${f(a)}, ${f(b)}, d))`).join(' + ')};
   o.g += (${PIT.steps.map(([a, b, m]) => `${f(m)} * dss_(${f(a)}, ${f(b)}, d)`).join(' + ')}) / max(d, 1e-6) * v;
 }
+${SKI_TERRAIN_GLSL /* version: ski */}
 // the terrain with a shape handed in (the terrain's own shaders work the shape out per vertex and pass it down)
 TerrainOut terrainDS(vec2 pw0, vec2 sh, vec4 ds) {
   vec2 pw = wrapW(pw0), a = ${f(HALFW)} - abs(pw);
   TerrainOut o = terrainCore(pw, sh, ds);
-  if (a.x >= ${f(SEAM)} && a.y >= ${f(SEAM)}) { pitCut(pw, o); return o; }
+  if (a.x >= ${f(SEAM)} && a.y >= ${f(SEAM)}) { pitCut(pw, o); skiCut(pw, o); return o; } ${'' /* version: ski */}
   // the seam: this side and the image from the other side, half and half at the edge
   vec2 t = clamp(a / ${f(SEAM)}, 0., 1.), w = .5 + .5 * t * t * (3. - 2. * t), dw = -sign(pw) * 3. * t * (1. - t) / ${f(SEAM)};
   vec2 q = pw - sign(pw) * ${f(WORLD)};

@@ -3,6 +3,7 @@ export const BIOME = { R0: 4500, R1: 7000, E0: 0.66, E1: 0.76 };
 export const TROPICAL = 0, MOUNTAIN = 1, SNOW = 2, DESERT = 3;
 export const BIOME_SHAPE = { relief: [1, 3.5, 2, 0.5], land: [0, 0.06, 0.04, 0.16], snowLine: 150 };
 
+import { SKI_COLOUR_GLSL } from '../../version/ski_course.js'; // version: ski
 const ss = (a, b, x) => { x = (x - a) / (b - a); x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
 const B4 = new Float64Array(4), KW = 2 * Math.PI / W, RW = W / (2 * Math.PI);
 // fills o[0..3] (tropical, mountain, snow, desert) and returns o; with no o, a shared array (read it at once)
@@ -46,6 +47,7 @@ vec4 biomeW(vec2 pw) {
 // The colour of dry land, per biome. alb = the rock colour the terrain shader already made, p = world position,
 // slope = 1 - normal.y, B = the mid-scale detail sample (b height, a mottling), big = the slow mottling (0..1).
 // Tropical is exactly what the terrain shader did before: beach, grass, bare rock where steep.
+${SKI_COLOUR_GLSL /* version: ski */}
 vec3 landCol(vec3 alb, vec3 p, float slope, vec4 B, float big) {
   vec4 w = biomeW(p.xz);
   float n = B.a - .5, lit = .6 + .6 * B.b;
@@ -81,6 +83,6 @@ vec3 landCol(vec3 alb, vec3 p, float slope, vec4 B, float big) {
     d = mix(d, red, bss_(.16, .36, slope));
     c += d * w.w;
   }
-  return c;
+  return skiSnow(c, p); ${'' /* version: ski */}
 }
 `;

@@ -1,0 +1,15 @@
+{
+  "name": "Ski Run",
+  "line": "A downhill ski race down the snowy mountain: 16 gates, a timer and medals to win.",
+  "text": "Take the skis from the rack by the start hut and race down a groomed piste under the snowy summit. Carve gentle turns to keep your speed, tuck on the straights, pop off the kickers and dodge the trees and rocks; every missed gate costs 3 seconds. Your best time is kept, and gold takes a near-perfect run.",
+  "try": "A new game starts on foot by the skis: walk to the rack and press Space (JUMP on a phone), then push through the start gate.",
+  "changes": [
+    "A 700 m piste cut into the mountain under the snowy summit, with orange nets along it",
+    "16 gates, trees, rocks, a mogul field and two kickers",
+    "Ski physics: carving keeps speed, hard turns skid, a tuck is faster, a timed pop jumps far",
+    "A timer, your best time kept, and bronze, silver and gold medals",
+    "Lab places: the skis, the start gate, the first kicker, the mogul field"
+  ],
+  "author": "the game's makers",
+  "base": "main"
+}
