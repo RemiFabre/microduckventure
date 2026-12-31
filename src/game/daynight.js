@@ -7,6 +7,16 @@ import { WORLD } from '../world/terrain.js';
 // minutes for a day (a night of 4.5 to 9); ours is played in shorter visits, and the first evening should come
 // within the first visit.
 export const DAY_S = 720;
+// How much travel changes the hour and the latitude: the clock's Earth is SPREAD periods of the world round (20: about
+// 1,311 km). An hour of local time is 55 km east or west, a degree of latitude 3.6 km north or south. A long flight
+// shifts the hour by an hour or two; travel never runs the clock backwards at the game's speeds (flying west would
+// need about 6,500 km/h).
+export const SPREAD = 20;
+// The latitude swings between LAT_MAX south and LAT_MAX north (sin(lat) = sin(LAT_MAX) sin(phase), the phase turning
+// once per SPREAD periods): no polar day and no polar night anywhere. At 55 degrees in January the night is 7 hours
+// and its sun 12 degrees under the horizon at midnight (full night); the day is 7 hours and its sun 12 degrees up.
+// From the start (50 south) the far south (55) is about 75 km away, the far north about 580 km.
+const LAT_MAX = 55;
 const START_H = 18.5;
 const LAT0 = -50;                // degrees: the start's latitude (z = 0)
 const DECL = -23 * Math.PI / 180;  // the sun's declination in early January
@@ -15,7 +25,9 @@ const sat = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const ss = (a, b, x) => { const t = sat((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const SUNC0 = [1.7, 1.6, 1.45];
 
-export function createDayNight() {
+// laps: [x, z], the whole periods the duck went round in x and in z (the game keeps it in the save and counts the
+// world's wraps into it); its place on the clock's Earth is x + laps[0] * WORLD, z + laps[1] * WORLD
+export function createDayNight(laps = [0, 0]) {
   const sunT = new THREE.Vector3(), lightE = new THREE.Vector3(), v = new THREE.Vector3();
   const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), e3 = new THREE.Vector3();
   const U = {
@@ -26,8 +38,11 @@ export function createDayNight() {
   try { const t = new URLSearchParams(location.search).get('time'); if (t !== null && isFinite(+t)) st.offset = ((+t - START_H) % 24 + 24) % 24; } catch (e) { /* no page */ }
 
   let uw = 0;   // under water, eased
-  const latAt = (z) => Math.asin(Math.sin(LAT0 * D2R - TAU * z / WORLD));
-  const lonAt = (x) => TAU * x / WORLD;
+  const R = WORLD * SPREAD;
+  const SM = Math.sin(LAT_MAX * D2R), PH0 = Math.asin(Math.sin(LAT0 * D2R) / SM);
+  const latAt = (z) => Math.asin(SM * Math.sin(PH0 - TAU * z / R));
+  const lonAt = (x) => TAU * x / R;
+  const ux = (x) => x + (laps[0] || 0) * WORLD, uz = (z) => z + (laps[1] || 0) * WORLD;   // (the place on the clock's Earth)
   // the local time (hours) at x, for a clock of `secs`
   const hourAt = (secs, x) => { const h = START_H + st.offset + secs * 24 / DAY_S + lonAt(x) / TAU * 24; return ((h % 24) + 24) % 24; };
   // the sun's direction at (x, z) for a clock of `secs`, in the game's axes (x east, y up, -z north)
@@ -45,6 +60,7 @@ export function createDayNight() {
   // above the Earth (the light hands over to space's sun from 30 to 60 km); under: how deep the camera is under water
   // (metres; 0 out of it)
   function update(secs, x, z, away, alt, under) {
+    x = ux(x); z = uz(z);
     if (st.hold !== null) st.offset += ((st.hold - hourAt(secs, x)) % 24 + 36) % 24 - 12;   // (a held time: the clock stands still there)
     st.hour = hourAt(secs, x); st.lat = latAt(z) / D2R;
     sunAt(secs, x, z, sunT);
@@ -92,10 +108,10 @@ export function createDayNight() {
     G.uStarM.value.set(e1.x, e2.x, e3.x, e1.y, e2.y, e3.y, e1.z, e2.z, e3.z);
   }
   return {
-    update, sunAt, hourAt, nightHours, st, DAY_S,
+    update, sunAt, hourAt, nightHours, st, DAY_S, SPREAD, laps,
     get hour() { return st.hour; },
     // set the local time where the duck is now (hours); hold(h) keeps it there, hold(null) lets the clock run again
-    set(h, secs, x) { st.offset += ((h - hourAt(secs, x)) % 24 + 36) % 24 - 12; },
+    set(h, secs, x) { st.offset += ((h - hourAt(secs, ux(x))) % 24 + 36) % 24 - 12; },
     hold(h) { st.hold = h === undefined ? null : h; },
   };
 }
