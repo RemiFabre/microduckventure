@@ -210,9 +210,8 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
       const brk = ((P.mode === 'swim' || P.mode === 'fly' || P.mode === 'jet' || rail) && I.brake && !upB) || ((P.mode === 'boat' || P.mode === 'drive') && !I.boost && I.y < -0.45 && fvA > 0.5);
       P.brk = brk;
       if (I.boost && !brk) {
-        // the phone's stick says its gear itself (I.sg: each quick new press of the stick is one more, input.js), with
-        // the same timing as Shift's; Shift and the others are counted here
-        if (!P.lgOn) { P.lgOn = true; if (geared && !inSpace && !I.gear) { const g = I.sg > 0 ? min(3, I.sg) : P.lgT < 0.6 && P.lg < 3 ? P.lg + 1 : P.lg, up = g > P.lg; P.lg = g; events.onShift?.(P.lg, up); } }
+        const sgFly = I.sg > 0 && (P.mode === 'fly' || P.mode === 'jet') && pos.y < 12000 && !P.sky && !P.drop ? 1 : 0;
+        if (!P.lgOn) { P.lgOn = true; if (geared && !inSpace && !I.gear) { const g = I.sg > 0 ? min(3, I.sg + sgFly) : P.lgT < 0.6 && P.lg < 3 ? P.lg + 1 : P.lg, up = g > P.lg; P.lg = g; events.onShift?.(P.lg, up); } }
         P.lgT = 0;
       } else { P.lgOn = false; P.lgT += dt; if (P.lgT > GEAR_FORGET || brk) P.lg = 1; }
       if (inSpace) P.lg = 3; // (coming down from space with the boost held, the full boost holds)
