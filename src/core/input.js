@@ -91,6 +91,9 @@ export function createInput(el, opts = {}) {
   const letGo = () => { keys.clear(); ptr = -1; S.stick.on = false; lvl = 1; liftAt = -1e9; wasTap = false; btnBrake = 0; btnBoost = 0; mouseBoost = 0; };
   addEventListener('blur', letGo); document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
   const K = (...c) => (c.some((k) => keys.has(k)) ? 1 : 0);
+  // two opposite keys held: the one pressed last wins (Down backs up even with Up still held; the held keys keep the
+  // order they were pressed in)
+  const axis = (pos, neg) => { let p = -1, n = -1, i = 0; for (const k of keys) { if (pos.includes(k)) p = i; else if (neg.includes(k)) n = i; i++; } return p === n ? 0 : p > n ? 1 : -1; };
 
   // smoothed keyboard axes so a key press eases in like a stick
   let kx = 0, ky = 0;
@@ -115,7 +118,7 @@ export function createInput(el, opts = {}) {
     S.lvl = S.stick.on && S.stick.thumb ? lvl : 0; S.sg = S.lvl >= 2 ? S.lvl - 1 : 0; S.stick.lvl = lvl;
     // (up: the level shown is 1; the next touch within RETAP takes the one above the last)
     S.stick.wait = false;
-    const tx = K('ArrowRight', 'KeyD') - K('ArrowLeft', 'KeyA'), ty = K('ArrowUp', 'KeyW') - K('ArrowDown', 'KeyS');
+    const tx = axis(['ArrowRight', 'KeyD'], ['ArrowLeft', 'KeyA']), ty = axis(['ArrowUp', 'KeyW'], ['ArrowDown', 'KeyS']);
     const k = 1 - Math.exp(-dt * 9); kx += (tx - kx) * k; ky += (ty - ky) * k;
     if (abs(kx) > 0.01 || abs(ky) > 0.01) { x += kx; y += ky; }
     if (tx || ty || K('ShiftLeft', 'ShiftRight')) go = 1;
