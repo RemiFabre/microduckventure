@@ -558,7 +558,7 @@ async function boot() {
   function go(id) {
     let name = '';
     if (P.veh) { try { stepOut(); } catch (e) { console.warn('goto', id, e); } }
-    { const pp = space.wampo && space.wampo.pet; if (pp && pp.on) { try { pp.stop(); } catch (e) { console.warn('goto', id, e); } } }
+    { const pp = space.wampo && space.wampo.pet; if (pp && pp.on) { try { pp.stop(); } catch (e) { console.warn('goto', id, e); } } if (space.scene === 'pet') space.scene = null; }   // (and its scene: away from the lake nothing clears it, and the game's words stayed hidden)
     try {
       const v = (space.vehicles || []).find((c) => c.id === id), w = (space.places || []).find((p) => p.id === id && p.id !== 'home' && p.id !== 'hole');
       if (GO[id]) name = GO[id]();
