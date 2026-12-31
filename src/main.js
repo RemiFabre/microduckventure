@@ -1311,7 +1311,7 @@ async function boot() {
     ducklings.update(dt, P, env, camera, away);
     nest.update(dt, P, space.world); nestTick(dt);
     tricks.update(dt, { dry: away, terrain });
-    creatures.update(dt, camera, { away, quiet: menu || intro.on });
+    creatures.update(dt, camera, { away, quiet: menu || intro.on, isNight: daynight.st.night > 0.5 });
     if (space.fauna) { if (!faunaIn && space.fauna.list) { faunaIn = true; creatures.extend(space.fauna.list); } if (!menu && !intro.on && space.fauna.near) for (const id of space.fauna.near) creatures.hit(id); }
     gems.update(dt, camera, P, away); storm.update(dt, camera, P, away); secret.frame(); miles(dt); if (!menu) save.secs = (save.secs || 0) + dt;
     // the Time gem: one full lap on the Cheese Moon's train (it goes faster and faster while the boost is held)
