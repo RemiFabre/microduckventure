@@ -32,7 +32,7 @@ import { createLand } from './world/land/index.js';
 import * as realWalk from './world/land/gait.js';
 import { createSpace } from './world/space/index.js';
 import { loadDuckAsset, createDuck, makePartIcon } from './duck/duck.js';
-import { createPlayer, SPEED, GIANT, BOAT_CAM } from './game/player.js';
+import { createPlayer, SPEED, GIANT } from './game/player.js';
 import { createQuest, PARTS } from './game/quest.js';
 import { INV_KEY, INTRO_KEY } from './core/settings.js';
 import { createIntro, INTRO_AWAY } from './game/intro.js';
@@ -570,10 +570,8 @@ async function boot() {
     const wd = (space.worlds || []).find((w) => w.id === worldId); if (!wd || !spot) return false;
     unlock(4); space.toLocal(tw.copy(wd.c)); tv.copy(spot).sub(tw).normalize(); // the way up there
     tw.set(1, 0, 0).addScaledVector(tv, -tv.x).normalize(); // a way along the ground
-    tv.multiplyScalar(h).addScaledVector(tw, h * 2.2).add(spot);
-    // (level, facing it, h up and 2.2 h to the side: the spot shows about a quarter of the way down the picture. Nose
-    // down, 0.8 h to the side, the duck flew ahead into the ground at its cruising pace, which looked like sinking)
-    player.place(tv.x, tv.z, tv.y); hold('jet'); P.yaw = P.cam.yaw = face(spot.x, spot.z); return true;
+    tv.multiplyScalar(h).addScaledVector(tw, h * 0.8).add(spot);
+    player.place(tv.x, tv.z, tv.y); hold('jet'); P.yaw = P.cam.yaw = face(spot.x, spot.z); P.pitch = -0.9; return true; // (looking down at it: 0.8 h to the side, h up)
   };
   const GO = {
     spout() { const s = storm.home; unlock(2); save.ride = 2; save.sky = 0; store(save); applyParts(); onEarth(s.x, 2, s.z, () => labRides.toSpout()); return 'The waterspout'; }, // FROM LAB
@@ -995,9 +993,12 @@ async function boot() {
   addEventListener('keydown', (e) => { if (e.code === 'Escape') { const p = ['about', 'opts', 'games'].find((id) => $(id).classList.contains('on')); if (p) panel(p, false); } });
 
   let inRoom = false, room = null;
-  // ---- the sonar (src/game/sonar.js, after "Sonar Trails", a player's version): key P or its button, in the sea only
+  // ---- the sonar (src/game/sonar.js, after "Sonar Trails", a player's version): key P or its button, in the sea only.
+  // can(): 2 in the sea (under water, swimming, or in the boat: its height over the water under it, swells and all), 1
+  // out of it for a moment (a leap, a beach: a ring already out runs on), 0 gone from the sea (flying, space, a room, a menu)
   const sonar = createSonar({ scene, P, life, audio, btn: $('sonar'), sound: () => soundOn, saw: (id) => creatures.hit(id),
-    can: () => !menu && !inRoom && !intro.on && !space.world && !space.scene && !journal.isOpen() && !postcard.isOpen() && !P.dry && P.pos.y < (P.mode === 'boat' ? 2 : 0.6) && P.mode !== 'fly' && P.mode !== 'jet' && terrain(P.pos.x, P.pos.z) < -1.5 });
+    can: () => menu || inRoom || intro.on || space.world || space.scene || P.dry || P.sky || P.mode === 'fly' || P.mode === 'jet' ? 0
+      : !journal.isOpen() && !postcard.isOpen() && P.pos.y < (P.mode === 'boat' ? P.water + 4 : 0.6) && terrain(P.pos.x, P.pos.z) < -1.5 ? 2 : 1 });
   const lookStore = { get() { try { return JSON.parse(sget('duckventure.look.v1') || 'null'); } catch { return null; } } };
   const roomCtx = { THREE, renderer, canvas, createDuck, lookStore, lightUniforms, audio: { context: () => audio.context(), get out() { return audio.out; } }, quality: { tier: Q.roomTier }, ui: $('ui'), requestExit: () => exitRoom() };
   const roomSize = () => { const s = gl.st, k = Math.min(1, Math.sqrt((Q.soft ? Math.max(s.W * s.H, 3e5) : Q.cls >= 5 ? 1280 * 720 : Q.mob ? 1600 * 900 : 2560 * 1440) / (s.DW * s.DH))); const w = Math.max(2, Math.round(s.DW * k)), h = Math.max(2, Math.round(s.DH * k)); renderer.setSize(w, h, false); return [w, h]; };
@@ -1713,7 +1714,7 @@ async function boot() {
     perfGet() { const n = min(perf.n, 4096), a = Array.from(perf.list.subarray(0, n)).sort((x, y) => x - y); return { n, avg: perf.sum / max(perf.n, 1), p50: a[n >> 1], p99: a[min(n - 1, Math.floor(n * 0.99))], max: perf.max }; } };
 
   const DV = window.DV;
-  DV.guide = guide; DV.light = light; DV.lookShop = lookShop; DV.boatCam = BOAT_CAM; // (the boat's camera, for the tests' frames)
+  DV.guide = guide; DV.light = light; DV.lookShop = lookShop;
   // tests and clips: DV.time(21) sets the local time where the duck is; DV.time(21, true) holds it there
   DV.daynight = daynight; DV.time = (h, hold) => { daynight.hold(); daynight.set(h, save.secs || 0, P.pos.x); if (hold) daynight.hold(h); return daynight.hour; };
   DV.motes = motes; DV.fireflies = fireflies; DV.lanterns = lanterns; // sea pass

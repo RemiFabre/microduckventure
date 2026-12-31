@@ -193,17 +193,8 @@ export function createRamps({ scene, Q, P, clear = [], on = {} }) {
   let clock = 0, ox = 0, oz = 0, lx = 0, lz = 0, nextNode = 0, seenAt = -9; // ox, oz: how far the world has been wrapped under the waves
   const moored = { x: 0, z: 0, on: false };                                   // where the player last left the boat
   const open = (x, z, d) => terrain(x, z) < -d;
-  const pinned = new Set(), AIM = 35 * PI / 180;
-  function face(r, mx, mz, px, pz) {
-    const bx = r.x - px, bz = r.z - pz; if (hypot(bx, bz) < 30 || pinned.has(mx * 65536 + mz) || ihash(mx, mz, 97) < 0.2) return;
-    const b = atan2(bx, -bz), off = (ihash(mx, mz, 98) * 2 - 1) * AIM;
-    for (const a of [b + off, b]) { // (the planks and a long way past the lip must be open water: else straight along the line, else its own)
-      const dx = sin(a), dz = -cos(a); let ok = true;
-      for (let k = -60; ok && k <= 180; k += 30) ok = open(r.x + dx * k, r.z + dz * k, 3);
-      if (ok) { r.dx = dx; r.dz = dz; return; }
-    }
-  }
-  function lay(px, pz, fixed = false) {
+  // each slot stands in the copy of its cell nearest the boat; looked at again only when that copy changes
+  function lay(px, pz) {
     for (let i = 0; i < NS; i++) {
       const r = ramps[i], bx = (r.cx + 0.5) * CELL, bz = (r.cz + 0.5) * CELL, kx = Math.round((px - bx) / PERIOD), kz = Math.round((pz - bz) / PERIOD);
       if (kx === r.kx && kz === r.kz) continue;
@@ -214,7 +205,7 @@ export function createRamps({ scene, Q, P, clear = [], on = {} }) {
         const x = X + (ihash(mx, mz, 71 + t) - 0.5) * 0.7 * CELL, z = Z + (ihash(mx, mz, 81 + t) - 0.5) * 0.7 * CELL, a = ihash(mx, mz, 91 + t) * TAU, dx = sin(a), dz = -cos(a);
         let ok = clear.every((q) => hypot(q.x - x, q.z - z) > 60);
         for (let k = -60; ok && k <= 180; k += 30) ok = open(x + dx * k, z + dz * k, 3);
-        if (ok) { r.on = true; r.x = x; r.z = z; r.dx = dx; r.dz = dz; r.cell = mx * 65536 + mz; if (!fixed) face(r, mx, mz, px, pz); }
+        if (ok) { r.on = true; r.x = x; r.z = z; r.dx = dx; r.dz = dz; }
       }
     }
   }
@@ -387,14 +378,6 @@ export function createRamps({ scene, Q, P, clear = [], on = {} }) {
   }
   // the ramp nearest a place (for what the game hangs over one): the slots are laid as if the boat were there; the
   // next frame lays them round the boat again
-  // (laid with their cells' own facings, the one found kept so for good; the next frame lays the others round the boat
-  // again, facing the player)
-  function near(x, z) {
-    for (const r of ramps) r.kx = 1 << 30; lay(x, z, true);
-    let best = null, bd = 1e30; for (const r of ramps) if (r.on) { const d = hypot(r.x - x, r.z - z); if (d < bd) { bd = d; best = r; } }
-    if (best) pinned.add(best.cell); const out = best ? { x: best.x, z: best.z, dx: best.dx, dz: best.dz, d: bd } : null;
-    for (const r of ramps) r.kx = 1 << 30;
-    return out;
-  }
+  function near(x, z) { lay(x, z); let best = null, bd = 1e30; for (const r of ramps) if (r.on) { const d = hypot(r.x - x, r.z - z); if (d < bd) { bd = d; best = r; } } return best ? { x: best.x, z: best.z, dx: best.dx, dz: best.dz, d: bd } : null; }
   return { lend, group, update, ride, swellAt, hit, near, ramps, swells, WAVE: { SH, FRONT, BACK, HALF, PACE, DX, DZ, WAY }, frame: () => ({ ox, oz }), st, stats: () => stats, SIZE: { L, W, LIP }, get clock() { return clock; } };
 }
