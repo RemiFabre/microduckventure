@@ -110,7 +110,7 @@ const F_RAYS = (n) => HEAD + GLSL_COMMON + /* glsl */`
 uniform sampler2D tDepth;
 uniform vec3 uCR, uCU, uCF;
 uniform vec2 uNF;
-uniform float uRays;
+uniform float uRays, uWL; // uWL: mip levels coarser for the shafts' pattern on the light rungs
 uniform int uN;     // steps (the quality's), at most ${n}
 uniform vec4 uDS;   // the depth's drawn corner (as s in the bloom)
 void main() {
@@ -127,7 +127,7 @@ void main() {
     if (i >= uN) break;
     float t = (float(i) + j) * dt; vec3 p = uCam + rd * t;
     vec2 q = p.xz - uSun.xz * (p.y / uSun.y);
-    float pat = ss(.85, 1.45, textureLod(uWaterTex, q / 27., 2.5).r) * ss(.72, 1.3, textureLod(uWaterTex, q.yx / 11. + .3, 2.).r); // wider shafts // sea pass
+    float pat = ss(.85, 1.45, textureLod(uWaterTex, q / 27., 2.5 + uWL).r) * ss(.72, 1.3, textureLod(uWaterTex, q.yx / 11. + .3, 2. + uWL).r); // wider shafts // sea pass
     float mist = textureLod(uDetailTex, p.xz * .006 + p.y * .013, 3.).a; // sea pass: clouds of fine silt where the shafts show more, as Abyssal Garden's mist
     acc += exp(-SIG * t + KD * (p.y / uSun.y)) * (.02 + pat * 9.) * (1. - .8 * kelpShade(p)) * (.55 + 1.5 * mist * mist); // sea pass: the kelp's shade
   }
@@ -247,7 +247,7 @@ export function createGL(canvas, Q) {
   let sceneRT = null, raysRT = null, bloom = [], veilRT = null, dynFast = null;
   const samplesWarm = new Set(); // (the MSAA levels whose pipelines are built: warmSamples below)
   const NB = Q.tier > 1 ? 4 : 5;
-  const mRays = mat(F_RAYS(Q.RAYN), { ...G, tDepth: { value: null }, uCR: { value: new THREE.Vector3() }, uCU: { value: new THREE.Vector3() }, uCF: { value: new THREE.Vector3() }, uNF: { value: new THREE.Vector2(0.2, 500) }, uRays: { value: 0.54 }, uN: { value: Q.RAYN }, uDS: { value: new THREE.Vector4(1, 1, 1, 1) } });
+  const mRays = mat(F_RAYS(Q.RAYN), { ...G, tDepth: { value: null }, uCR: { value: new THREE.Vector3() }, uCU: { value: new THREE.Vector3() }, uCF: { value: new THREE.Vector3() }, uWL: { value: 0 }, uNF: { value: new THREE.Vector2(0.2, 500) }, uRays: { value: 0.54 }, uN: { value: Q.RAYN }, uDS: { value: new THREE.Vector4(1, 1, 1, 1) } });
   const mDown0 = mat(F_DOWN0, { t: { value: null }, e: { value: new THREE.Vector2() }, s: { value: new THREE.Vector4(1, 1, 1, 1) } });
   const mDown = mat(F_DOWN, { t: { value: null }, e: { value: new THREE.Vector2() }, s: { value: new THREE.Vector4(1, 1, 1, 1) } });
   const mUp = mat(F_DOWN, { t: { value: null }, e: { value: new THREE.Vector2() }, s: { value: new THREE.Vector4(1, 1, 1, 1) } }, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, transparent: true });
@@ -297,6 +297,7 @@ export function createGL(canvas, Q) {
     st.px = R.px; st.pix = max(PIXMIN, st.top * R.px); st.det = R.det; st.water = R.water;
     st.aa = look ? look.aa : min(Q.AA, R.aa); st.rays = min(Q.RAYN, look ? look.rays : R.rays); st.nb = min(NB, look ? look.bloom : R.bloom);
     mRays.uniforms.uN.value = st.rays; G.uDet.value = st.det;
+    mRays.uniforms.uWL.value = !look && r >= 4 ? Math.log2(Q.WATER / 256) : 0;
     if (sceneRT) resize();
   }
   // what Auto learnt on this device, kept for the next visit (a step lighter scenery when it lived on the lowest rungs)

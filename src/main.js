@@ -300,7 +300,11 @@ async function boot() {
   const telPerf = () => {
     try {
       const g = gl.quality(), f = g.frames(60000), rate = 1000 / hz;
-      return { r: g.rung, hz: TEL_HZ.reduce((a, b) => (Math.abs(b - rate) < Math.abs(a - rate) ? b : a)), late: f.n >= 60 ? Math.round((1000 * f.slow) / f.n) : undefined };
+      // and what holds a slow picture back: drawing in software (graphics acceleration off), Auto's guess of the
+      // graphics chip's class (0 the strongest, 6 unknown or software), and the GPU's own time per frame where the browser
+      // measures it (Chromium): at the lowest rung, a third of the frames late at a GPU time of a few ms is the processor
+      return { r: g.rung, hz: TEL_HZ.reduce((a, b) => (Math.abs(b - rate) < Math.abs(a - rate) ? b : a)), late: f.n >= 60 ? Math.round((1000 * f.slow) / f.n) : undefined,
+        sw: Q.soft ? 1 : 0, cls: Q.cls, gms: g.gpuMs > 0 && g.clock ? Math.min(999, Math.round(g.gpuMs)) : undefined };
     } catch (e) { return {}; }
   };
   const tel = createTelemetry({ build: BUILD_TIME, version: document.documentElement.dataset.version || 'main',
