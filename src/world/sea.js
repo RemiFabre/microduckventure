@@ -364,6 +364,12 @@ export function createSea(ctx) {
 
   const M = Q.soft ? 48 : Q.tier > 1 ? 96 : Q.tier ? 128 : 160, S0 = Q.tier > 1 ? 1.5 : 1.25, NL = 12;
   const gFull = clipmapGeometry(M, false), gRing = clipmapGeometry(M, true);
+  // the lowest rungs of Auto (draw distance 0.5 or less, 30 % of the pixels or fewer) draw every level with half the
+  // grid: each level keeps its cells and reaches half as far (from higher up, the finest level drawn is the next one),
+  // and the twelve still reach the 82 km the full grid draws. No rung touched the terrain before: its vertices, worked
+  // out in the shader, were half of the GPU time left at the lowest rung on the Earth (0.31 of 0.54 ms at home, a
+  // phone's picture at rung 12 on a fast Mac)
+  const MC = M / 2; let gFullC = null, gRingC = null;
   const levels = [], uPit = { value: new THREE.Vector3(PIT.x, PIT.z, PIT.top) };
   for (let l = 0; l < NL; l++) {
     const m = worldMaterial({ vert: V_TERRAIN, frag: F_TERRAIN, uniforms: { uPit, uLevel: { value: new THREE.Vector4(S0 * 2 ** l, 0, 0, M / 2) } }, defines: Q.tier < 2 ? { FLORA: 1 } : {} }); // sea pass: the plants' patches on the floor, not on Low
@@ -537,13 +543,15 @@ export function createSea(ctx) {
     // the finest levels are dropped and the first one drawn fills its middle
     const reach = under ? G.uFar.value * 1.05 : 60000;
     const alt = cp.y - terrain(cp.x, cp.z);
-    const first = under ? 0 : max(0, min(NL - 4, floor(Math.log2(max(alt, 1) / (M * S0 * 0.35)))));
+    const coarse = !Q.soft && G.uDet.value <= 0.5, Mn = coarse ? MC : M;
+    if (coarse && !gFullC) { gFullC = clipmapGeometry(MC, false); gRingC = clipmapGeometry(MC, true); }
+    const first = under ? 0 : max(0, min(NL - 4, floor(Math.log2(max(alt, 1) / (Mn * S0 * 0.35)))));
     for (let l = 0; l < NL; l++) {
       const s = S0 * 2 ** l, mesh = levels[l], u = mesh.material.uniforms.uLevel.value;
-      const inner = l > first ? (M / 4 - 2) * s : 0;
+      const inner = l > first ? (Mn / 4 - 2) * s : 0;
       mesh.visible = l >= first && inner < reach;
-      mesh.geometry = l === first ? gFull : gRing;
-      u.y = Math.round(cp.x / (2 * s)) * 2 * s; u.z = Math.round(cp.z / (2 * s)) * 2 * s;
+      mesh.geometry = l === first ? (coarse ? gFullC : gFull) : (coarse ? gRingC : gRing);
+      u.y = Math.round(cp.x / (2 * s)) * 2 * s; u.z = Math.round(cp.z / (2 * s)) * 2 * s; u.w = Mn / 2;
     }
     surfBelow.visible = under; surfAbove.visible = !under;
     snow.visible = under; pitGlow.visible = under && hypot(cp.x - PIT.x, cp.z - PIT.z) < 260;
