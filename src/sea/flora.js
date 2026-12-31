@@ -136,7 +136,7 @@ void main() {
   // a faint glow, brightest at the tips (the carpets, the feathers)
   c += vCol * vK.y * (.012 + 1.6 * dot(am + E * .25, vec3(.1, .5, .5))) * (.25 + .75 * vUv.y * vUv.y);
   c += vCol * vK.y * (.02 + ss(.78, 1., vUv.y) * .1) * (1. + 5. * uNk.z); // a faint glow of their own, brightest at the tips (much more at night)
-  fragColor = fin(applyMedium(c, vWp) + sonar(vWp, 0.) * .5);
+  fragColor = fin(applyMedium(c, vWp));
 }`;
 
 export function createFlora(ctx) {
