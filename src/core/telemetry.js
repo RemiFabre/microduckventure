@@ -32,10 +32,6 @@ export function createTelemetry({ build = '', version = 'main', state = () => ({
   const sid = rid();
   const t0 = performance.now();
   let play = 0, evs = [], area = 'menu', lastBeat = -1e9, errs = 0, num = 0;
-  // when a collector last took one of this page's own heartbeats (0: not since the page opened or the tab came back).
-  // The collector counts a page for 120 s after its heartbeat and drops it at /end, so until then the page counts
-  // itself in the number it shows: whoever looks at the first screen is always in it
-  let countedAt = 0;
   const areas = {}, vehs = {};
   addEventListener('error', () => { errs++; });
   const dev = (() => { try { const touch = matchMedia('(pointer: coarse)').matches, m = Math.min(screen.width, screen.height); return touch ? (m < 600 ? 'phone' : 'tablet') : 'computer'; } catch (e) { return 'computer'; } })();
@@ -71,7 +67,6 @@ export function createTelemetry({ build = '', version = 'main', state = () => ({
       for (const r of due) {
         let a = await send(TEL_BASE, r); if (a === 'fail') a = await send(TEL_BACKUP, r);
         if (a === 'ok' || a === 'drop') { done.add(r.b); if (a === 'drop') errs++; } else later[r.b] = Math.min(30 * 60000, 60000 * 2 ** r.n);
-        if (a === 'ok' && r.p === '/hb' && r.b.includes('"sid":"' + sid + '"')) countedAt = Date.now();
       }
       // (read again: another tab, or the page's next record, may have changed it meanwhile)
       writeOut(readOut().filter((r) => !done.has(r.b)).map((r) => (later[r.b] ? { ...r, n: r.n + 1, at: Date.now() + later[r.b] } : r)));
@@ -80,13 +75,12 @@ export function createTelemetry({ build = '', version = 'main', state = () => ({
   function askLive() {
     if (off()) { live(-1); return; }
     try {
-      const self = () => (countedAt && Date.now() - countedAt < 110000 ? 0 : 1);
-      fetch(TEL_BASE + '/live', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => live(j && Number.isFinite(j.now) ? Math.max(1, j.now + self()) : -1)).catch(() => live(-1));
+      fetch(TEL_BASE + '/live', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => live(j && Number.isFinite(j.now) ? j.now : -1)).catch(() => live(-1));
     } catch (e) { live(-1); }
   }
   // the way out (a summary of the visit): phones rarely fire pagehide, so a hidden tab counts too. keepalive lets the
   // request finish after the page has gone; if its answer never comes, the outbox sends it again next visit
-  const end = () => { countedAt = 0; if (secs() > 5) queue('/end'); };
+  const end = () => { if (secs() > 5) queue('/end'); };
   addEventListener('pagehide', end);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') end(); });
   return {
