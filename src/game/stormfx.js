@@ -102,8 +102,9 @@ export function createStormFx({ scene, P, storm, spout, audio, flash, G }) {
       // and the waves stay readable, like the moonlit sea; the lightning still lights everything up)
       const n = GU.uNk ? GU.uNk.value.z : 0, kd = k * (1 - 0.75 * n);
       fx.exposure *= (1 - 0.58 * kd) * (1 + 2.4 * st.lit);
-      fx.tint.set(1 - 0.2 * k, 1 - 0.13 * k, 1 - 0.03 * k);           // a cold grey-blue
-      if (fx.sat) fx.sat.value = 0.93 - 0.72 * k * (1 - 0.4 * n);      // the colours drain away
+      const kc = k * (1 - 0.8 * n);
+      fx.tint.set(1 - 0.2 * kc, 1 - 0.13 * kc, 1 - 0.03 * kc);        // a cold grey-blue
+      if (fx.sat) fx.sat.value = 0.93 - 0.72 * kc;                     // the colours drain away
       fx.vignette = st.v0 + 0.38 * kd; fx.bloom = fx.bloom * (1 - 0.3 * k);
     },
   };
