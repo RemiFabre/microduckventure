@@ -261,30 +261,38 @@ void main() {
   fragColor = fin(applyMedium(c, vWp));
 }`;
 // the lighthouses' beams at night: two cones of light from the lamp, turning slowly (one instance per lighthouse,
-// read from the lighthouses' own list). Added light, seen from both sides: the thicker the light the camera looks
-// through, the brighter, so the beam reads as a shaft in the air.
+// read from the lighthouses' own list). Added light, soft as light in the air (F_BEAM).
 const BEAM_L = 560, BEAM_R0 = 1.1, BEAM_R1 = 24;
 const V_BEAM = /* glsl */`
 ${GLSL_COMMON}
 in vec4 iA; in vec4 iB;
-out float vU; out vec3 vN; out vec3 vWp;
+out vec3 vWp; flat out vec3 vA; flat out vec3 vD; flat out float vS;
 void main() {
   float seed = fract(iB.y + .001), u = abs(position.x), a = uTime * .5 + seed * 6.2832 + (position.x < 0. ? 3.14159 : 0.);
   vec3 d = normalize(vec3(cos(a), -.012, sin(a))), e1 = normalize(vec3(0., 1., 0.) - d * d.y), e2 = cross(d, e1);
-  float r = mix(${BEAM_R0.toFixed(1)}, ${BEAM_R1.toFixed(1)}, u) * iA.w;
+  float r = mix(${BEAM_R0.toFixed(1)}, ${BEAM_R1.toFixed(1)}, u) * iA.w * 1.6;   // (the cone is drawn wider than the light: its edge fades to nothing inside it)
   vec3 lamp = iA.xyz + vec3(0., 32.7 * iA.w, 0.);
   vWp = lamp + d * (u * ${BEAM_L.toFixed(1)} * iA.w) + (e1 * position.y + e2 * position.z) * r;
-  vN = normalize(e1 * position.y + e2 * position.z - d * ${((BEAM_R1 - BEAM_R0) / BEAM_L).toFixed(4)});
-  vU = u;
+  vA = lamp; vD = d; vS = iA.w;
   gl_Position = projectionMatrix * viewMatrix * vec4(bend(vWp), 1.);
 }`;
+// light in the air, not a surface: for the ray through this pixel, how close it passes to the beam's axis, against the
+// beam's width there (a soft round profile), how far along the beam that is (it fades out, and near the lamp too),
+// and how long the ray runs inside it (looking along the beam is brighter, within limits).
 const F_BEAM = /* glsl */`
 ${GLSL_COMMON}${OUT}
-in float vU; in vec3 vN; in vec3 vWp;
+in vec3 vWp; flat in vec3 vA; flat in vec3 vD; flat in float vS;
 void main() {
-  vec3 v = uCam - vWp; float dist = length(v), f = abs(dot(normalize(vN), v / dist));
-  float I = pow(1. - vU, 1.6) * ss(0., .03, vU) * pow(f, 1.3) * uNk.w * .85 * exp(-dist / 5000.) * ss(.5, 4., dist);
-  fragColor = vec4(vec3(1., .9, .66) * I, 0.);
+  vec3 rd = normalize(vWp - uCam), w0 = uCam - vA;
+  if (dot(vWp - vA - vD * dot(vWp - vA, vD), rd) < 0.) discard;   // (the cone's far side only, from outside or inside: each pixel counts once)
+  float b = dot(rd, vD), dd = dot(rd, w0), e = dot(vD, w0), den = max(1. - b * b, 1e-4);
+  float t = max((b * e - dd) / den, 0.), L = ${BEAM_L.toFixed(1)} * vS, sa = clamp((e - b * dd) / den, 0., L);
+  vec3 q = uCam + rd * t - (vA + vD * sa);
+  float r = mix(${BEAM_R0.toFixed(1)}, ${BEAM_R1.toFixed(1)}, sa / L) * vS, h = length(q) / r, k = sa / L;
+  float dist = length(vA + vD * sa - uCam);
+  float I = exp(-h * h * 2.4) * pow(1. - k, 1.5) * ss(2., 40. * vS, sa) * min(1. / sqrt(den), 3.) * (2.5 / (2.5 + r * .08));
+  I *= uNk.w * .16 * exp(-dist / 5000.) * ss(1., 8., dist);
+  fragColor = vec4(vec3(1., .9, .68) * I, 0.);
 }`;
 function beamGeometry() {
   const P = [], I = [], SIDES = 10;
