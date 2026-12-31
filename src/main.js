@@ -173,7 +173,7 @@ async function boot() {
   const placeEls = new Map(), NEST_PL = { id: '_kids' }, LAKE_PL = { id: '_lake' }, faceV = new THREE.Vector3();
   const HUD_IDS = ['toast', 'verHud', 'goal', 'gems', 'snd', 'menuBtn', 'shot', 'jrn', 'nest', 'sizeBtn', 'ride', 'rideOff', 'look', 'jump', 'stickRest', 'gearTip', 'spd', 'gearM', 'stick', 'labSmoke', 'labPill'];
   const hudBox = { t: -1, r: [] }, RING_HUD = ['ride', 'rideOff', 'gems', 'goal', 'nest', 'sizeBtn', 'gearTip']; let hudSent = -1;
-  let lakeBox = null;
+  let lakeBox = null, nestBox = null;
   const hudRects = () => {
     if (Math.abs(time - hudBox.t) < 0.5) return hudBox.r;
     hudBox.t = time; hudBox.r.length = 0;
@@ -1415,7 +1415,8 @@ async function boot() {
       const lakeCall = !menu && !space.scene && space.wampo.open && !save.dog && !lakeNear; // (the lake just opened: its name and arrow stand at any height, down at home too; near it, the pointer below)
       const gid = space.guide && space.guide.id, lab = [];
       if (goalAim.has && arrow.style.opacity !== '0') lab.push({ b: [goalAim.x - 90 * hu, goalAim.y - 48 * hu, goalAim.x + 90 * hu, goalAim.y + 48 * hu], e: null, txt: '', n: 0 });
-      if (lakeBox) lab.push({ b: lakeBox, e: null, txt: '', n: 0 }); // (the lake's pointer is the way on: other names give way to it)
+      if (lakeBox) lab.push({ b: lakeBox, e: null, txt: '', n: 0 });
+      if (nestBox) lab.push({ b: nestBox, e: null, txt: '', n: 0 });
       const hit = (b) => lab.find((q) => b[2] > q.b[0] - 6 && b[0] < q.b[2] + 6 && b[3] > q.b[1] - 4 && b[1] < q.b[3] + 4);
       const hide = (e) => { if (e.on) { e.style.opacity = 0; e.on = false; } };
       // the world the duck is heading straight for (within about 16 degrees) is named first, with the guide's: its
@@ -1468,13 +1469,14 @@ async function boot() {
       for (const q of lab) if (q.e) { const t = q.n ? q.txt + ' + ' + q.n + ' more' : q.txt; if (q.e.txt !== t) { q.e.txt = t; q.e.lastChild.textContent = t; } }
       {
         const e = placeEl(NEST_PL), c = away && space.world.id === nest.world && nest.count && !menu ? nest.centre() : null, d = c ? P.pos.distanceTo(c) : 0;
-        if (!c || d < 45) { if (e.on) { e.style.opacity = 0; e.on = false; } }
+        if (!c || d < 45) { nestBox = null; if (e.on) { e.style.opacity = 0; e.on = false; } }
         else {
           const behind = aim(c, e), nx = aimX, ny = aimY, on = !behind && Math.abs(nx) < 0.86 && Math.abs(ny) < 0.8, m = max(Math.abs(nx) / 0.86, Math.abs(ny) / 0.7, 1e-3), ex = on ? nx : nx / m, ey = on ? ny : ny / m;
           const px = (ex * 0.5 + 0.5) * innerWidth, py = (-ey * 0.5 + 0.5) * innerHeight, left = px > innerWidth * 0.6;
           const txt = `Your ${nest.count === 1 ? 'duckling' : nest.count + ' ducklings'} · ${d < 1000 ? round(d) + ' m' : (d / 1000).toFixed(1) + ' km'}`;
-          if (onHud(px, py, txt.length, left)) { if (e.on) { e.style.opacity = 0; e.on = false; } }
+          if (onHud(px, py, txt.length, left)) { nestBox = null; if (e.on) { e.style.opacity = 0; e.on = false; } }
           else {
+            nestBox = labelBox(px, py, txt.length, left);
             e.style.transform = `translate(${px.toFixed(1)}px,${py.toFixed(1)}px)`; e.firstChild.style.transform = `rotate(${(on ? PI : atan2(nx, ny)).toFixed(3)}rad)`;
             if (!e.nw) { e.nw = true; e.classList.add('nw'); }
             if (e.txt !== txt) { e.txt = txt; e.lastChild.textContent = txt; }
