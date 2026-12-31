@@ -424,9 +424,10 @@ body.t #stickRest { display: block; }
 }
 /* a small line, on the menu only, for whoever wants the real robot; plain text links, away from every button */
 #real { position: absolute; left: 0; right: 0; bottom: calc(max(.7em, env(safe-area-inset-bottom)) + 1.9em); margin: 0; text-align: center; font: 500 calc(12 * var(--u))/1.3 system-ui, sans-serif; color: #cfe9f5; opacity: .72; }
-#real a { color: inherit; text-decoration: underline; text-underline-offset: 2px; padding: .3em .15em; white-space: nowrap; }/* the game's code on GitHub, a white button as in Abyssal Garden's menu: open source, and a star is one click away */
+#real a { color: inherit; text-decoration: underline; text-underline-offset: 2px; padding: .3em .15em; }
+/* the game's code on GitHub, a white button as in Abyssal Garden's menu: open source, and a star is one click away */
 #real { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .35em 1em; opacity: 1; }
-#real > span { opacity: .72; line-height: 1.8; } /* (two lines of links on a small phone: their tap boxes no longer share a band) */
+#real > span { opacity: .72; }
 #real a#gh { display: inline-flex; align-items: center; gap: .45em; padding: .4em .9em; border-radius: .45em; background: #fff; color: #03222d; text-decoration: none; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; box-shadow: inset 0 -.15em #0003, 0 .2em .8em #0007; }
 #real a#gh:hover { filter: brightness(1.1); }
 #gh svg { width: 1.35em; height: 1.35em; fill: currentColor; }
