@@ -545,8 +545,8 @@ async function boot() {
     // (placed again a few frames later: the lake's own frame settles round the duck as it arrives, its water's level the game's y = 0)
     wampo() { wampoTest = true; space.wampo.open = true; const put = () => overSpot(space.spots.wampo, 'wampo', 40);
       return overWorld('wampo', () => { put(); goWait = { n: 0, f: () => { put(); goWait = { n: 0, f: () => (put(), true) }; return true; } }; }) ? 'Lake Wampo' : ''; },
-    // beside the sleeper, on its back: to try the hand that strokes it
-    wampoDog() { wampoTest = true; space.wampo.open = true; const put = () => overSpot(space.spots.wampoDog, 'wampo', 500);
+    wampoDog() { wampoTest = true; space.wampo.open = true; const put = () => { if (!overSpot(space.spots.wampoDog, 'wampo', 500)) return false;
+        if (touchUI()) { player.place(P.pos.x, P.pos.z); hold('walk'); } return true; };
       return overWorld('wampo', () => { put(); goWait = { n: 0, f: () => { put(); goWait = { n: 0, f: () => (put(), true) }; return true; } }; }) ? 'The sleeping dog' : ''; },
     // Lake Wampo's secret: on the big dog's head, a few steps from the golden bone by its right ear (placed again as the lake settles)
     wampoEar() { wampoTest = true; space.wampo.open = true; const put = () => { const s = space.spots.wampoSecret; if (s.x > 1e11) return overSpot(space.spots.wampo, 'wampo', 40);
@@ -1295,7 +1295,7 @@ async function boot() {
       const tip = g && g.far && P.mode === 'walk' && P.can.fly && !away ? (touchUI() ? (P.size > 1.5 ? ' · JUMP twice to take off' : ' · JUMP to take off') + ', then hold UP to climb' : (P.size > 1.5 ? ' · Space twice to take off' : ' · Space to take off') + ', then press Shift three times, hold it, and climb')
         : g && g.far && P.mode === 'fly' && P.pos.y < 12000 && !away ? (touchUI() ? ' · hold UP to climb, tap the stick to go faster' : ' · press Shift three times, hold it, and climb')
         : g && g.far && (P.mode === 'swim' || P.mode === 'boat') && save.got.wings && P.pos.y < 12000 && !away ? (touchUI() ? ' · change to the wings (the arrows top left) to fly there' : ' · key 4 for the wings, to fly there')
-        : g && away && P.mode === 'walk' && P.can.fly && space.world.id !== (g.id === 'reactor' ? (space.reactorWorld || 'moon') : g.id === 'giant' && space.bramble ? 'bramble' : '') ? (touchUI() ? ' · JUMP' : ' · Space') + (P.size > 1.5 ? ' twice' : '') + ' to take off'
+        : g && away && P.mode === 'walk' && P.can.fly && space.world.id !== (g.id === 'reactor' ? (space.reactorWorld || 'moon') : g.id === 'giant' && space.bramble ? 'bramble' : '') ? (petNear() ? ' · step away from the dog, then ' : ' · ') + (touchUI() ? 'JUMP' : 'Space') + (P.size > 1.5 ? ' twice' : '') + ' to take off'
         : g && g.id === 'home' && (P.mode === 'fly' || P.mode === 'jet') && qs.dist < 4000 ? ' · come down to the ground to land'
         : g && g.id === 'home' && P.size < 1.5 ? (touchUI() ? ' · as a giant: the size button' : ' · as a giant: key G')
         : g && g.id === 'home' && P.mode === 'walk' && qs.dist > 400 ? (touchUI() ? ' · tap the stick to run' : ' · hold Shift to run') : '';
@@ -1368,8 +1368,7 @@ async function boot() {
         // (and while they would be written over the goal's line or a button: on a phone held sideways the beacon's "19 m"
         // sat on the end of "... sea floor · 20 m"; the goal's line already says how far)
         const onHudD = !onToast && hudRects().some((b) => lx + 30 * hu > b[0] && lx - 30 * hu < b[2] && ly + 8 * hu > b[1] && ly - 8 * hu < b[3]);
-        const onLake = !!lakeBox && lx + 30 * hu > lakeBox[0] - 6 && lx - 30 * hu < lakeBox[2] + 6 && ly + 8 * hu > lakeBox[1] - 4 && ly - 8 * hu < lakeBox[3] + 4;
-        arrowD.style.opacity = onToast || onHudD || onLake ? 0 : dim; arrowD.style.transform = `translate(${(px + ox).toFixed(1)}px,${(py + oy).toFixed(1)}px)`;
+        arrowD.style.opacity = onToast || onHudD ? 0 : dim; arrowD.style.transform = `translate(${(px + ox).toFixed(1)}px,${(py + oy).toFixed(1)}px)`;
       }
       if (arrow.style.opacity === '0') arrowD.style.opacity = 0;
     } else { arrow.style.opacity = 0; arrowD.style.opacity = 0; goalAim.has = false; }
