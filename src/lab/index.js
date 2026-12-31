@@ -270,8 +270,9 @@ export function createLab(ctx) {
     // (each card once a game: they came again at every world, Lake Wampo's arrival too)
     if (flying && zoneWas && zone !== zoneWas && now - zoneT > 4 && !ctx.save[zone === 'space' ? 'toldJetCard' : 'toldAirCard']) {
       zoneT = now; ctx.save[zone === 'space' ? 'toldJetCard' : 'toldAirCard'] = 1;
-      zoneCard = zone === 'space' ? ['Jetpack', 'Out of the air: space speed · more gears: ' + (ctx.touchUI() ? 'press the stick' : 'Shift'), 2400]
-        : ['Back in the air', 'Slower near a planet · the wings take over as you slow · ' + (ctx.touchUI() ? 'press the stick' : 'Shift') + ' rockets', 2600];
+      // (on a phone a gear is a tap on the stick, as every other line says it: "press" read as a push, which shifts nothing)
+      zoneCard = zone === 'space' ? ['Jetpack', 'Out of the air: space speed · more gears: ' + (ctx.touchUI() ? 'tap the stick' : 'Shift'), 2400]
+        : ['Back in the air', 'Slower near a planet · the wings take over as you slow · ' + (ctx.touchUI() ? 'tap the stick: rockets' : 'Shift: rockets'), 2600];
     }
     if (flying) zoneWas = zone;
     // (the game's own cards come at the same moments, Mach 1 and escape speed on the way up: this one waits for the
