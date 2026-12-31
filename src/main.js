@@ -18,6 +18,7 @@ import { createSecret } from './game/secret.js';
 import { createPostcard } from './game/postcard.js';
 import { createTricks } from './game/tricks.js';
 import { createCreatures } from './game/creatures.js';
+import { createSonar, SEA } from './game/sonar.js';
 import { createJournal } from './game/journal.js';
 import { createStorm } from './game/storm.js';
 import { createDucklings } from './game/ducklings.js';
@@ -515,6 +516,7 @@ async function boot() {
   const showCreatures = () => { const n = `${creatures.count} of ${creatures.total}`; $('creaturesBtn').textContent = 'Creatures · ' + n; $('creaturesBtn').style.display = creatures.count ? '' : 'none'; $('creaturesN').textContent = n + (creatures.photos ? ' · ' + creatures.photos + ' in your album' : ''); $('creaturesList').innerHTML = creatures.html();
     const intro = $('creaturesIntro'); if (intro) intro.textContent = (creatures.extra.length ? "They live on the Earth's lands and on the other worlds." : "They live on the Earth's lands.") + ' Come close to one to add it to the list; take a postcard of it (the camera button) for your album.'; };
   const creatures = createCreatures({ scene, P, save, store, on: { change: () => showCreatures(), first(c, n, total) { tel.ev('creature', c.id); toastLater('New creature: ' + c.name, n + ' of ' + total + ' · ' + c.rarity + ' · it is in your journal', 3000); } } });
+  creatures.extend(SEA); // (the sea's, noted by the sonar: src/game/sonar.js)
   if (params.get('creatures') === 'all') for (const c of creatures.list) creatures.hit(c.id, true); // (tests: all of them seen, without the words)
   showCreatures();
   $('creaturesBtn').onclick = () => { $('creatures').classList.add('on'); $('creatures').scrollTop = 0; }; $('creaturesClose').onclick = () => $('creatures').classList.remove('on');
@@ -991,6 +993,9 @@ async function boot() {
   addEventListener('keydown', (e) => { if (e.code === 'Escape') { const p = ['about', 'opts', 'games'].find((id) => $(id).classList.contains('on')); if (p) panel(p, false); } });
 
   let inRoom = false, room = null;
+  // ---- the sonar (src/game/sonar.js, after "Sonar Trails", a player's version): key P or its button, in the sea only
+  const sonar = createSonar({ scene, P, life, audio, btn: $('sonar'), sound: () => soundOn, saw: (id) => creatures.hit(id),
+    can: () => !menu && !inRoom && !intro.on && !space.world && !space.scene && !journal.isOpen() && !postcard.isOpen() && !P.dry && P.pos.y < (P.mode === 'boat' ? 2 : 0.6) && P.mode !== 'fly' && P.mode !== 'jet' && terrain(P.pos.x, P.pos.z) < -1.5 });
   const lookStore = { get() { try { return JSON.parse(sget('duckventure.look.v1') || 'null'); } catch { return null; } } };
   const roomCtx = { THREE, renderer, canvas, createDuck, lookStore, lightUniforms, audio: { context: () => audio.context(), get out() { return audio.out; } }, quality: { tier: Q.roomTier }, ui: $('ui'), requestExit: () => exitRoom() };
   const roomSize = () => { const s = gl.st, k = Math.min(1, Math.sqrt((Q.soft ? Math.max(s.W * s.H, 3e5) : Q.cls >= 5 ? 1280 * 720 : Q.mob ? 1600 * 900 : 2560 * 1440) / (s.DW * s.DH))); const w = Math.max(2, Math.round(s.DW * k)), h = Math.max(2, Math.round(s.DH * k)); renderer.setSize(w, h, false); return [w, h]; };
@@ -1300,6 +1305,7 @@ async function boot() {
     camVel.copy(camera.position).sub(lastCam).multiplyScalar(1 / dt); if (camVel.lengthSq() > 1e6) camVel.set(0, 0, 0); lastCam.copy(camera.position);
     G.uDuck.value.set(P.pos.x, P.pos.y, P.pos.z, 0.95 * P.size); G.uDuckVel.value.copy(P.vel);
     const under = camera.position.y < 0 && !away;
+    sonar.update(dt);
     { const cy = camera.position.y; camera.near = under ? 0.25 : max(clamp(0.25 + (cy - 20) * 0.01, 0.25, 1.5), 0.2 * P.size); camera.far = under ? 420 : cy > 9000 || away ? 4e6 : 70000 + cy * 4; camera.updateProjectionMatrix(); }
     if (!away) { sea.update(dt, camera, camVel); life.update(dt, camera, P); flora.update(dt, camera, P, env); } else flora.group.visible = false; // sea pass
     if (dress && dress.update) dress.update(dt, G.uTime.value, 0);

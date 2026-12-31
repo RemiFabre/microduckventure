@@ -120,7 +120,7 @@ void main() {
     float sp = mix(ss(.62, .95, C.b * .55 + B.a * .45 + .22 * sin(uTime * 2.3 + hgt * 47.)), .55, ss(60., 300., dist)); // (far: the sparks' mean, a soft line)
     bio = vec3(.08, .7, 1.) * edge * (.18 + 1.6 * sp * lap) * uNk.z * mix(.7, 1., ss(900., 60., dist));
   }
-  fragColor = fin(applyMedium(c, p) * (1. - .45 * ring) * (1. - .3 * pk) + gw + bio); // sea pass
+  fragColor = fin(applyMedium(c, p) * (1. - .45 * ring) * (1. - .3 * pk) + gw + bio + sonar(p, 0.) * .6); // sea pass
 }`;
 
 // ---------------------------------------------------------------- the glow that rises from the pit: what shows it from afar
