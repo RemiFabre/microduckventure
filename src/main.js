@@ -545,8 +545,8 @@ async function boot() {
     // (placed again a few frames later: the lake's own frame settles round the duck as it arrives, its water's level the game's y = 0)
     wampo() { wampoTest = true; space.wampo.open = true; const put = () => overSpot(space.spots.wampo, 'wampo', 40);
       return overWorld('wampo', () => { put(); goWait = { n: 0, f: () => { put(); goWait = { n: 0, f: () => (put(), true) }; return true; } }; }) ? 'Lake Wampo' : ''; },
-    // beside the sleeper, on its back: to try the hand that strokes it
-    wampoDog() { wampoTest = true; space.wampo.open = true; const put = () => overSpot(space.spots.wampoDog, 'wampo', 500);
+    wampoDog() { wampoTest = true; space.wampo.open = true; const put = () => { if (!overSpot(space.spots.wampoDog, 'wampo', 500)) return false;
+        if (touchUI()) { player.place(P.pos.x, P.pos.z); hold('walk'); } return true; };
       return overWorld('wampo', () => { put(); goWait = { n: 0, f: () => { put(); goWait = { n: 0, f: () => (put(), true) }; return true; } }; }) ? 'The sleeping dog' : ''; },
     // Lake Wampo's secret: on the big dog's head, a few steps from the golden bone by its right ear (placed again as the lake settles)
     wampoEar() { wampoTest = true; space.wampo.open = true; const put = () => { const s = space.spots.wampoSecret; if (s.x > 1e11) return overSpot(space.spots.wampo, 'wampo', 40);
