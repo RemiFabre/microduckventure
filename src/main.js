@@ -679,7 +679,8 @@ async function boot() {
     showRide(); audio.chirp(); toast('On foot', touchUI() ? 'JUMP beside it to drive again' : 'Space beside it to drive again', 1800);
   }
   let petSaid = false, petAir = false, petWas = false; const petHold = new THREE.Vector3(), petVel = new THREE.Vector3();
-  const petNear = () => { const p = space.wampo.pet; return !!p && p.near && !p.on && !menu; };
+  const petAirOff = () => touchUI() && (P.mode === 'fly' || P.mode === 'jet') && P.pos.y - Math.max(terrain(P.pos.x, P.pos.z), P.dry ? -1e9 : 0) > 10 * P.size;
+  const petNear = () => { const p = space.wampo.pet; return !!p && p.near && !p.on && !menu && !petAirOff(); };
   function petDog(I) {
     const p = space.wampo.pet; if (!p) return;
     if (p.on) {
@@ -687,7 +688,7 @@ async function boot() {
       I.jump = 0; I.brake = 0; I.x = 0; I.y = 0; I.go = 0; I.boost = 0;
       return;
     }
-    if (!p.near) { petSaid = false; return; }
+    if (!p.near || petAirOff()) { petSaid = false; return; }
     if (!petSaid) { petSaid = true; toast('The sleeping dog', touchUI() ? 'PET to stroke it' : 'Space to pet it', 3200); }
     if (I.jump) {
       I.jump = 0; I.brake = 0; petAir = P.mode === 'fly' || P.mode === 'jet'; petHold.copy(P.pos); petVel.copy(P.vel);
@@ -1257,7 +1258,7 @@ async function boot() {
     const onRailFx = P.mode === 'drive' && P.veh && P.veh.rail, railFx = onRailFx ? clamp(Math.log(max(P.speed, 60) / 60) / Math.log(40), 0, 1) : 0;
     if (onRailFx) P.veh.boost = clamp((P.railT || 0) / 4, 0, 1) * (0.45 + 0.55 * railFx);
     // a small station: the train has stopped at its platform (player.js), the game names it once
-    if (P.station !== lastStation) { lastStation = P.station; if (lastStation && P.mode === 'drive') toast(lastStation.name, touchUI() ? 'A small station · push the stick to go on, or change vehicle to step off' : 'A small station · Up to go on, keys 1 to 5 to step off', 2600); } // ("thumb up" read as "lift the thumb")
+    if (P.station !== lastStation) { lastStation = P.station; if (lastStation && P.mode === 'drive') toast(lastStation.name, touchUI() ? 'A small station · thumb up to go on, or change vehicle to step off' : 'A small station · Up to go on, keys 1 to 5 to step off', 2600); }
     const sf = (onRailFx ? railFx * railFx : P.mode === 'drive' ? sstep(8, 45, P.speed) : sstep(0.25, 1, P.speed / P.top)) * (1 - (P.calm || 0)); // (at a wheel: the real speed, as in player.js; none in a calm moment, the black hole's rim)
     gl.fx.exposure = expo; gl.fx.blur = (0.018 * sf + 0.034 * P.boost * sf) * (P.mode === 'walk' ? 0 : 1);
     const rushT = menu || P.mode === 'walk' ? 0 : sf * P.boost * (P.mode === 'drive' ? 0.45 : 0.55) + 0.3 * max(0, P.gear - 1) * sf + (onRailFx ? 0.75 * railFx * railFx : 0);
@@ -1289,8 +1290,7 @@ async function boot() {
       // name the nearest world to land on instead of the goal, until the duck turns towards a world
       const bey = space.beyond && space.beyond.on && !away ? space.beyond : null; DV.beyond = bey;
       const tip = g && g.far && P.mode === 'walk' && P.can.fly && !away ? (touchUI() ? (P.size > 1.5 ? ' · JUMP twice to take off' : ' · JUMP to take off') + ', then hold UP to climb' : (P.size > 1.5 ? ' · Space twice to take off' : ' · Space to take off') + ', then press Shift three times, hold it, and climb')
-        : g && g.far && P.mode === 'fly' && P.pos.y < 12000 && !away ? (touchUI() ? ' · hold UP to climb, tap the stick to go faster' : ' · press Shift three times, hold it, and climb')
-        : g && g.far && (P.mode === 'swim' || P.mode === 'boat') && save.got.wings && P.pos.y < 12000 && !away ? (touchUI() ? ' · change to the wings (the arrows top left) to fly there' : ' · key 4 for the wings, to fly there')
+        : g && g.far && P.mode !== 'jet' && P.mode !== 'drive' && P.mode !== 'walk' && P.pos.y < 12000 && !away ? (touchUI() ? ' · hold UP to climb, tap the stick to go faster' : ' · press Shift three times, hold it, and climb')
         : g && away && P.mode === 'walk' && P.can.fly && space.world.id !== (g.id === 'reactor' ? (space.reactorWorld || 'moon') : g.id === 'giant' && space.bramble ? 'bramble' : '') ? (touchUI() ? ' · JUMP' : ' · Space') + (P.size > 1.5 ? ' twice' : '') + ' to take off'
         : g && g.id === 'home' && (P.mode === 'fly' || P.mode === 'jet') && qs.dist < 4000 ? ' · come down to the ground to land'
         : g && g.id === 'home' && P.size < 1.5 ? (touchUI() ? ' · as a giant: the size button' : ' · as a giant: key G')
