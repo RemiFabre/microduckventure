@@ -1,6 +1,6 @@
 // Postcards: a picture of the game as it is, without the buttons, made into a card to send to a friend.
-// The card shows in a small panel with Save picture and Close; on a phone that can share files, Share comes first and
-// opens the share sheet with the card and the link (from its own tap; the panel closes once the card is shared).
+// On a phone the share sheet opens with the card and the link; everywhere else, and whenever sharing is refused
+// (a page inside a frame may not be allowed to share), the card shows in a small panel with Save picture and Close.
 // The panel and its styles are made here, on the first card.
 
 // The one public address of the game: on the card and in the shared text.
@@ -20,7 +20,7 @@ const CSS = `
 #postcard img { display: block; width: min(92vw, 860px, (100dvh - 9.5em) * 4 / 3); height: auto; border-radius: 6px; box-shadow: 0 1.2em 3.5em #000a; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
 #postcard div { display: flex; gap: .7em; }
 #postcard button { min-height: 44px; padding: .7em 1.5em; border-radius: 999px; font-size: .9em; letter-spacing: .05em; background: #ffffff22; color: #e8fbff; box-shadow: inset 0 0 0 1.5px #ffffff66; }
-#postcard button.pri { background: linear-gradient(#ffe9a8, #ff9d1e); color: #03222d; box-shadow: none; }`;
+#postcard button:first-child { background: linear-gradient(#ffe9a8, #ff9d1e); color: #03222d; box-shadow: none; }`;
 
 const canvasOf = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
@@ -117,16 +117,16 @@ function fileLater(card) {
  * take() makes the card and sends or shows it; it never throws.
  */
 export function createPostcard({ getPicture, getPictureLater, getFacts, touch, link = GAME_LINK, onCard = null }) {
-  let panel = null, img = null, url = '', shareBtn = null, saveBtn = null, pending = null;
+  let panel = null, img = null, url = '';
   const isOpen = () => !!panel && panel.classList.contains('on');
-  const close = () => { pending = null; panel.classList.remove('on'); const old = url; url = ''; img.removeAttribute('src'); setTimeout(() => URL.revokeObjectURL(old), 30e3); }; // (a download may still be reading it)
+  const close = () => { panel.classList.remove('on'); const old = url; url = ''; img.removeAttribute('src'); setTimeout(() => URL.revokeObjectURL(old), 30e3); }; // (a download may still be reading it)
   const save = () => { const a = document.createElement('a'); a.href = url; a.download = FILE; document.body.append(a); a.click(); a.remove(); };
   function build() {
     const css = document.createElement('style'); css.textContent = CSS; document.head.append(css);
     panel = document.createElement('div'); panel.id = 'postcard'; panel.tabIndex = -1; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Your postcard');
     img = document.createElement('img');
-    const row = document.createElement('div'), button = (text, fn) => { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; row.append(b); return b; };
-    shareBtn = button('Share', share); shareBtn.hidden = true; saveBtn = button('Save picture', save); saveBtn.className = 'pri'; button('Close', close);
+    const row = document.createElement('div'), button = (text, fn) => { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; row.append(b); };
+    button('Save picture', save); button('Close', close);
     const hint = document.createElement('p'); hint.textContent = touch && touch() ? 'A postcard: the camera button takes one anywhere' : 'A postcard: the camera button, or key C, takes one anywhere';
     hint.style.cssText = 'margin:.6em 0 0;color:#e8f6fb;font:600 max(11px,.8em)/1.3 system-ui,sans-serif;opacity:.85;text-align:center';
     panel.append(img, hint, row); document.body.append(panel);
@@ -134,14 +134,8 @@ export function createPostcard({ getPicture, getPictureLater, getFacts, touch, l
     // the keys are the panel's while it is open (Escape would open the game's menu behind it)
     addEventListener('keydown', (e) => { if (!isOpen()) return; e.stopImmediatePropagation(); if (e.code === 'Escape') { e.preventDefault(); close(); } }, true);
   }
-  async function share() {
-    const p = pending; if (!p) return;
-    const text = `Greetings from ${p.facts.place}! Come and play MicroDuckventure:`, all = { files: [p.file], text, url: link };
-    try { await navigator.share(navigator.canShare(all) ? all : { files: [p.file], text: `${text} ${link}` }); if (pending === p) close(); } catch {} // (refused or closed: the card stays, to save)
-  }
-  function show(file, facts, canShare = false) {
+  function show(file, facts) {
     if (!panel) build();
-    pending = canShare ? { file, facts } : null; shareBtn.hidden = !canShare; shareBtn.classList.toggle('pri', canShare); saveBtn.classList.toggle('pri', !canShare);
     if (url) URL.revokeObjectURL(url);
     url = URL.createObjectURL(file); img.src = url; img.alt = `Postcard from ${facts.place}: ${facts.lines.join(', ')}`;
     panel.classList.add('on'); panel.focus({ preventScroll: true });
@@ -164,8 +158,14 @@ export function createPostcard({ getPicture, getPictureLater, getFacts, touch, l
       } catch (e) { console.warn('no postcard', e); return; }
       try { file = share ? fileOf(card) : await fileLater(card); } catch (e) { console.warn('no postcard', e); return; }
     } finally { busy = false; }
-    let can = false; try { can = share && navigator.canShare({ files: [file] }); } catch {}
-    show(file, facts, can);
+    try {
+      if (share && navigator.canShare({ files: [file] })) {
+        const text = `Greetings from ${facts.place}! Come and play MicroDuckventure:`, all = { files: [file], text, url: link };
+        await navigator.share(navigator.canShare(all) ? all : { files: [file], text: `${text} ${link}` });
+        return;
+      }
+    } catch {} // refused, blocked in a frame, or closed: the card is still there to save
+    show(file, facts);
   }
   return { take, isOpen, isBusy: () => busy }; // (busy: from the click until the card shows)
 }
