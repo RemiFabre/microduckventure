@@ -14,8 +14,7 @@ const STAND = 0.117 * DUCK_SCALE;            // trunk height above the soles
 const R = 0.7;                               // collision radius while swimming or flying
 // speeds in m/s: [cruise, boost]. The jetpack's speeds grow with altitude (thin air, then none).
 export const SPEED = { walk: [6.2, 16], swim: [15, 46], boat: [24, 62], fly: [48, 165], jet: [150, 600] };
-export const FLOAT = 0.705;
-export const BOAT_CAM = { dist: 8.2, up: 3.3, pitch: -0.03 };
+export const FLOAT = 0.705;                  // the trunk's height above the water when the duck stands in its boat (deck 0.12 above the water)
 export const jetGain = (alt) => min(1 + max(alt, 0) / 2500, 40);
 export const GEARS = [0.4, 0.7, 1];
 export const FLY_GEARS = [0, 0.45, 1.3], WORLD_JET = [0.8, 1.25, 2], CALM = 25, CRUISE = 15;
@@ -561,13 +560,13 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
       C.pitch = damp(C.pitch, big ? -0.3 : -0.2, 3, dt);
     } else {
       let d = P.yaw - C.yaw; d = atan2(sin(d), cos(d)); C.yaw += d * min(1, dt * (4.5 + 3 * sf));
-      const ct = P.mode === 'drive' ? -0.24 : P.mode === 'boat' ? (P.sky ? -0.13 : BOAT_CAM.pitch) : (P.path && P.path.out) ? -0.2 : P.mode === 'climb' ? 0.22 : P.pitch * 0.85 - 0.1
+      const ct = P.mode === 'drive' ? -0.24 : P.mode === 'boat' ? -0.13 : (P.path && P.path.out) ? -0.2 : P.mode === 'climb' ? 0.22 : P.pitch * 0.85 - 0.1
         + (P.loops ? Math.sign(P.pitch) * 0.15 * PI * max(0, abs(P.pitch) - 1.55) / (PI - 1.55) : 0); // LAB loops: past the vertical, it catches the duck's pitch up (pi - 0.1 upside down)
       if (P.loops) C.pitch = wrapPi(C.pitch + damp(0, wrapPi(ct - C.pitch), 4 + 2 * sf, dt)); else // LAB loops: the short way round
       C.pitch = damp(C.pitch, ct, 4 + 2 * sf, dt);
     }
     const boat = P.mode === 'boat' || P.mode === 'climb' || P.sky, drive = P.mode === 'drive' && P.veh, long = drive ? 3.2 + 0.9 * ((P.veh.size && P.veh.size.behind) || 2) : 0;
-    const baseDist = (walk ? 4.6 : drive ? 4.4 + long : P.sky ? 9 : P.mode === 'boat' ? BOAT_CAM.dist : boat ? 5.6 : P.mode === 'swim' ? 3.9 : P.mode === 'fly' ? 4.5 : 5.0) * (portrait ? 1.12 : 1) * S;
+    const baseDist = (walk ? 4.6 : drive ? 4.4 + long : P.sky ? 9 : boat ? 5.6 : P.mode === 'swim' ? 3.9 : P.mode === 'fly' ? 4.5 : 5.0) * (portrait ? 1.12 : 1) * S;
     // as the view opens with speed the camera moves in, so the duck keeps its size while the world stretches past
     C.dist = damp(C.dist, baseDist * (walk ? 1 : 1 - 0.3 * sf), 3, dt);
     C.lag = damp(min(C.lag, 2.4), 0, 2.4, dt) * still;
@@ -581,7 +580,7 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
     if (P.loops) { camUp(cyw, cpt, wo); cu.set(0, 1, 0).lerp(wo, sstep(1.5, 1.7, abs(cpt))).normalize(); } else cu.set(0, 1, 0);
     C.look.copy(pos); C.look.addScaledVector(cu, (walk ? 0.55 : drive ? 1.3 : 0.25) * S); // (LAB: cu was +y)
     C.look.addScaledVector(v, (1.2 + 2.5 * sf) * S);
-    want.copy(pos).addScaledVector(v, -(C.dist * X.dist + C.lag * S)); want.addScaledVector(cu, ((walk ? 1.5 : drive ? 2.4 + 0.12 * long : P.mode === 'boat' && !P.sky ? BOAT_CAM.up : boat ? 1.7 : 0.9) + 0.4 * sf + X.up) * S); // (LAB: cu was +y)
+    want.copy(pos).addScaledVector(v, -(C.dist * X.dist + C.lag * S)); want.addScaledVector(cu, ((walk ? 1.5 : drive ? 2.4 + 0.12 * long : boat ? 1.7 : 0.9) + 0.4 * sf + X.up) * S); // (LAB: cu was +y)
     const A = C.aim; if (A.k > 0) {
       let d = A.yaw + X.yaw - cyw; d = atan2(sin(d), cos(d)); const ay = cyw + d * A.k, ap = cpt + (A.pitch + X.pitch - cpt) * A.k, cp = cos(ap);
       v.set(sin(ay) * cp, sin(ap), -cos(ay) * cp); camUp(ay, ap, wo);
