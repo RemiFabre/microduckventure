@@ -3,16 +3,17 @@
 // the same shape on the CPU (collisions, the skis) and on the GPU (the terrain's vertex shader, its colour).
 //
 // The course's frame: s metres down the run from the start gate (0) to the end of the run-out, t metres to the right of
-// its middle line. Its height: flat at the start, steepest in the middle, flat again at the bottom (F below), so a
-// skier pushes out of the start gate, runs fast in the middle and slows down in the run-out after the finish.
+// its middle line. Its height: gentle at the start, steepest in the middle, gentle again at the bottom, then flat (the
+// run-out after the finish); flat above the start gate too, where the hut and the skis are.
 // Within W of the middle line the ground is the piste's; from W to W + WB it blends back into the mountain.
 // No imports: terrain.js and biome.js read it.
 // ============================================================================
 
 export const COURSE = {
-  ax: 6562, az: 24981.6,          // the start gate's middle (found once with the terrain as it is: under the summit)
-  ux: 0.991445, uz: -0.130526,    // down the run
-  L: 700, top: 348.7, drop: 129.6, // the length of the slope, the height at the start, how far it goes down
+  ax: 6612, az: 25068.2,          // the start gate's middle (found once with the terrain as it is: under the summit)
+  ux: 0.965926, uz: -0.258819,    // down the run
+  L: 700, top: 341.4, drop: 123.1, // the length of the slope, the height at the start, how far it goes down
+  k: 0.6,                          // how much steeper the middle is than the ends (0: one even slope)
   W: 26, WB: 28,                   // half the piste's width, then the blend back into the mountain
   before: 45, after: 90,           // flat ground above the start gate (the hut, the skis) and below the slope (run-out)
 };
@@ -24,8 +25,8 @@ const dss = (a, b, x) => { x = (x - a) / (b - a); return x <= 0 || x >= 1 ? 0 : 
 export function toCourse(x, z, o = [0, 0]) { const dx = x - C.ax, dz = z - C.az; o[0] = dx * C.ux + dz * C.uz; o[1] = dx * rx + dz * rz; return o; }
 export function fromCourse(s, t, o = [0, 0]) { o[0] = C.ax + C.ux * s + rx * t; o[1] = C.az + C.uz * s + rz * t; return o; }
 // the piste's height at s, and its slope (metres down per metre along the run, >= 0)
-export function pisteH(s) { const x = s <= 0 ? 0 : s >= C.L ? 1 : s / C.L; return C.top - C.drop * (x - Math.sin(TAU * x) / TAU); }
-export function pisteSlope(s) { if (s <= 0 || s >= C.L) return 0; return C.drop / C.L * (1 - Math.cos(TAU * s / C.L)); }
+export function pisteH(s) { const x = s <= 0 ? 0 : s >= C.L ? 1 : s / C.L; return C.top - C.drop * (x - C.k * Math.sin(TAU * x) / TAU); }
+export function pisteSlope(s) { if (s <= 0 || s >= C.L) return 0; return C.drop / C.L * (1 - C.k * Math.cos(TAU * s / C.L)); }
 // how much of the ground is the piste's (0..1) and its slopes along s and t
 function share(s, t) {
   const a = Math.abs(t), kt = 1 - ss(C.W, C.W + C.WB, a), ks = ss(-C.before - 30, -C.before, s) * (1 - ss(C.L + C.after, C.L + C.after + 30, s));
@@ -60,8 +61,8 @@ void skiCut(vec2 pw, inout TerrainOut o) {
   float ks = kt * (dss_(${f(-C.before - 30)}, ${f(-C.before)}, s) * b1 - b0 * dss_(${f(C.L + C.after)}, ${f(C.L + C.after + 30)}, s));
   float kr = -dss_(${f(C.W)}, ${f(C.W + C.WB)}, a) * sign(t) * b0 * b1;
   float x = clamp(s / ${f(C.L)}, 0., 1.);
-  float hp = ${f(C.top)} - ${f(C.drop)} * (x - sin(${f(TAU)} * x) / ${f(TAU)});
-  float gs = (s <= 0. || s >= ${f(C.L)}) ? 0. : -${f(C.drop / C.L)} * (1. - cos(${f(TAU)} * x));
+  float hp = ${f(C.top)} - ${f(C.drop)} * (x - ${f(C.k)} * sin(${f(TAU)} * x) / ${f(TAU)});
+  float gs = (s <= 0. || s >= ${f(C.L)}) ? 0. : -${f(C.drop / C.L)} * (1. - ${f(C.k)} * cos(${f(TAU)} * x));
   vec2 u = vec2(${f(C.ux)}, ${f(C.uz)}), r = vec2(${f(rx)}, ${f(rz)});
   float d = hp - o.h;
   o.g += (gs * u - o.g) * k + d * (ks * u + kr * r);

@@ -12,7 +12,7 @@ mkdirSync(out + '/loop', { recursive: true }); mkdirSync(out + '/before', { recu
 const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const HIDE = '#hud, #ui, .hud, #toast, #guide, #guideArrow, #stick, #jump, #look, #goal, #gems, #snd, #menuBtn, #shot, #ride, #sizeBtn, #spd, #gearTip, #verHud, #nest, #stickRest, #skiBar, #skiBtns, #skiTip, #skiCard, #labPill, #eyeBtn { visibility: hidden !important; }';
 // the course's frame (src/version/ski_course.js), for the cameras of the build without the version
-const CRS = { ax: 6562, az: 24981.6, ux: 0.991445, uz: -0.130526 };
+const CRS = { ax: 6612, az: 25068.2, ux: 0.965926, uz: -0.258819 };
 
 async function open(f, w, h, ski = true) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, reducedMotion: 'no-preference' });
@@ -78,10 +78,11 @@ if ((what === 'before' || what === 'all') && baseFile) {
     { n: '1_top', s: -12, t: 0, cam: [-8, 0, 5, 40] },
     { n: '2_mid', s: 300, t: 0, cam: [-16, -20, 9, 20] },
   ];
+  for (const c of cams) c.yaw = Math.atan2(CRS.ux, -CRS.uz);
   for (const [label, f, ski] of [['main', baseFile, false], ['ski', file, true]]) {
     const { ctx, page, errs } = await open(f, 1280, 720, ski);
     for (const c of cams) {
-      await page.evaluate((c) => { const D = window.DV; if (D.ski) D.ski.skisOff(); const p = __c(c.s, c.t); D.player.place(p[0], p[2]); D.P.yaw = Math.atan2(0.991445, 0.130526); D.pause(true); for (let i = 0; i < 20; i++) D.step(1 / 30); __cam(...c.cam); D.step(1 / 30); D.step(1 / 30); }, c);
+      await page.evaluate((c) => { const D = window.DV; if (D.ski) D.ski.skisOff(); const p = __c(c.s, c.t); D.player.place(p[0], p[2]); D.P.yaw = c.yaw; D.pause(true); for (let i = 0; i < 20; i++) D.step(1 / 30); __cam(...c.cam); D.step(1 / 30); D.step(1 / 30); }, c);
       await shot(page, `before/${c.n}_${label}`);
     }
     console.log('before', label, JSON.stringify(errs));

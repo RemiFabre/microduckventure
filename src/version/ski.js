@@ -24,7 +24,7 @@ const MISS = 3;                                   // seconds for a missed gate
 const BIG_AIR = 1;                                // seconds off for a popped jump landed clean
 // the medals: set on runs of the physics (tools/ski/sim.mjs): a careful clean run makes bronze, a good one silver,
 // gold needs tucks on the straights, early gentle turns and the kickers popped
-export const MEDALS = [{ id: 'gold', name: 'Gold', t: 53, css: '#ffd34d' }, { id: 'silver', name: 'Silver', t: 58, css: '#d8e2ec' }, { id: 'bronze', name: 'Bronze', t: 66, css: '#d9905a' }];
+export const MEDALS = [{ id: 'gold', name: 'Gold', t: 46, css: '#ffd34d' }, { id: 'silver', name: 'Silver', t: 50, css: '#d8e2ec' }, { id: 'bronze', name: 'Bronze', t: 57, css: '#d9905a' }];
 const fmt = (t) => (t >= 60 ? Math.floor(t / 60) + ':' + (t % 60).toFixed(2).padStart(5, '0') : t.toFixed(2) + ' s');
 
 export function createSki(ctx) {
@@ -366,5 +366,5 @@ body.skiing #goal,body.skiing #gems,body.skiing #arrow,body.skiing #arrowD,body.
     }
     list.prepend(box);
   }
-  return { pre, post, dive, toStart, holdsGuide, lab: addLab, R, get K() { return K; }, ground, LAYOUT, skisOff, MEDALS, toCourse, onKicker, rack };
+  return { pre, post, dive, toStart, holdsGuide, lab: addLab, R, get K() { return K; }, ground, LAYOUT, skisOff, MEDALS, toCourse, fromCourse, onKicker, rack, COURSE };
 }

@@ -57,7 +57,7 @@ await page.evaluate(() => {
     const next = R.next, gate = L.gates[next];
     let aimS, aimT;
     if (gate) { aimS = gate.s + (gate.s - s < bot.look ? 4 : 0); aimT = gate.t * bot.inside; if (s > gate.s - 6 && L.gates[next + 1]) { aimS = L.gates[next + 1].s; aimT = L.gates[next + 1].t * bot.inside; } } else { aimS = 760; aimT = 0; }
-    const ax = 6562 + 0.991445 * aimS + 0.130526 * aimT, az = 24981.6 - 0.130526 * aimS + 0.991445 * aimT;
+    const [ax, az] = S.fromCourse(aimS, aimT);
     const want = Math.atan2(ax - K.x, -(az - K.z)), err = wrap(want - K.yaw), v = Math.hypot(K.vx, K.vz);
     A.on = true; A.go = 1; A.cruise = 0; A.x = K.grounded ? Math.max(-1, Math.min(1, err * bot.gain)) : 0; A.y = v < 7 ? 1 : 0; A.boost = Math.abs(err) < bot.tuck && v > 7 ? 1 : 0;
     const kk = S.onKicker(s, tt); A.jump = bot.pop && kk && kk.toLip < 0.3 * v && kk.toLip > 0.2 ? 1 : 0;
