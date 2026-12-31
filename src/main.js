@@ -679,7 +679,8 @@ async function boot() {
     showRide(); audio.chirp(); toast('On foot', touchUI() ? 'JUMP beside it to drive again' : 'Space beside it to drive again', 1800);
   }
   let petSaid = false, petAir = false, petWas = false; const petHold = new THREE.Vector3(), petVel = new THREE.Vector3();
-  const petNear = () => { const p = space.wampo.pet; return !!p && p.near && !p.on && !menu; };
+  const petAirOff = () => touchUI() && (P.mode === 'fly' || P.mode === 'jet') && P.pos.y - Math.max(terrain(P.pos.x, P.pos.z), P.dry ? -1e9 : 0) > 10 * P.size;
+  const petNear = () => { const p = space.wampo.pet; return !!p && p.near && !p.on && !menu && !petAirOff(); };
   function petDog(I) {
     const p = space.wampo.pet; if (!p) return;
     if (p.on) {
@@ -687,7 +688,7 @@ async function boot() {
       I.jump = 0; I.brake = 0; I.x = 0; I.y = 0; I.go = 0; I.boost = 0;
       return;
     }
-    if (!p.near) { petSaid = false; return; }
+    if (!p.near || petAirOff()) { petSaid = false; return; }
     if (!petSaid) { petSaid = true; toast('The sleeping dog', touchUI() ? 'PET to stroke it' : 'Space to pet it', 3200); }
     if (I.jump) {
       I.jump = 0; I.brake = 0; petAir = P.mode === 'fly' || P.mode === 'jet'; petHold.copy(P.pos); petVel.copy(P.vel);
