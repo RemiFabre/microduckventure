@@ -26,6 +26,9 @@ export const G = {
   uSunC: { value: new THREE.Vector3(1, 1, 1) },       // the sun's disc: its colour and how much of it shows
   uMoonC: { value: new THREE.Vector3(0, 0, 0) },      // the moon's disc (along uSun at night)
   uStarM: { value: new THREE.Matrix3() },             // the stars' frame (daynight.js)
+  uHeadP: { value: new THREE.Vector4(0, -1e4, 0, 42) }, // the duck's head lamp (src/game/headlamp.js): where, its reach (m)
+  uHeadD: { value: new THREE.Vector4(0, 0, -1, 0.86) }, // where it points, the cos of its cone's half angle
+  uLamp: { value: 0 },                                // how much it is on: 0 by day, 1 in the dark
   uWaterTex: { value: null },   // r = caustic, ba = sea surface slope (animated, tiling)
   uDetailTex: { value: null },  // rg = slope, b = height, a = mottling (rock detail, tiling)
   uNoiseF: { value: null },
@@ -60,6 +63,7 @@ uniform float uTime;
 uniform vec3 uCam;
 uniform vec3 uSun;
 uniform vec3 uSun0, uSunT, uLc, uAmbK, uSunC, uMoonC; uniform vec4 uNk; uniform mat3 uStarM; // day and night (src/game/daynight.js)
+uniform vec4 uHeadP, uHeadD; uniform float uLamp; // the head lamp (src/game/headlamp.js)
 uniform sampler2D uWaterTex;
 uniform sampler2D uDetailTex;
 uniform vec4 uDuck;
@@ -152,11 +156,25 @@ vec3 sunE(float y) {
   if (y > 0.) return SUNC * 2.4;
   return SUNC * exp(KDL * (y / uSun.y)) * (.5 + .5 * sat(-y / 30.)); // sea pass
 }
-// ambient light on a normal n: the blue-green glow of the water, or the sky
+// the duck's head lamp, in the dark: a warm pool of light on whatever it points at (sea floor, plants, rocks, the
+// ground ahead), added to the ambient light below; no real light and no extra pass, a few instructions where it
+// reaches. Soft on land (a strong pool on the grass looked like a torch beam), fading through the water.
+const vec3 LAMPC = vec3(1.6, 1.45, 1.1);
+vec3 headLamp(vec3 p, vec3 n) {
+  if (uLamp <= 0.) return vec3(0.);
+  vec3 v = uHeadP.xyz - p; float d = length(v);
+  if (d > uHeadP.w) return vec3(0.);
+  vec3 L = v / max(d, 1e-3);
+  float cone = ss(uHeadD.w, mix(uHeadD.w, 1., .55), dot(-L, uHeadD.xyz));
+  float fall = ss(uHeadP.w, uHeadP.w * .45, d) / (1. + d * d * .012);
+  float wet = p.y < 0. ? exp(-d * .035) : .32;
+  return LAMPC * uLamp * (cone + .05 * ss(9., 0., d)) * fall * wet * (.3 + .7 * max(dot(n, L), 0.));
+}
+// ambient light on a normal n: the blue-green glow of the water, or the sky (and the head lamp's pool)
 vec3 amb(vec3 p, vec3 n, float sky) {
   float up = n.y * .5 + .5;
-  if (p.y > 0.) return mix(vec3(.30, .28, .24), vec3(.55, .75, 1.), up) * 1.5 * (.3 + .7 * sky) * uAmbK;
-  return (vec3(.22, .60, .80) * exp(KDL * p.y * 1.2) /* sea pass */ * (.3 + .7 * sky) * (.24 + .76 * up * up) * 1.3 * (.55 + .45 * sat(-p.y / 30.)) + vec3(.003, .010, .016)) * uAmbK;
+  if (p.y > 0.) return mix(vec3(.30, .28, .24), vec3(.55, .75, 1.), up) * 1.5 * (.3 + .7 * sky) * uAmbK + headLamp(p, n);
+  return headLamp(p, n) + (vec3(.22, .60, .80) * exp(KDL * p.y * 1.2) /* sea pass */ * (.3 + .7 * sky) * (.24 + .76 * up * up) * 1.3 * (.55 + .45 * sat(-p.y / 30.)) + vec3(.003, .010, .016)) * uAmbK;
 }
 // sea pass: how much kelp stands between a point under water and the sun (0..1): dark lanes in the light shafts and
 // dappled shade on the floor, as Abyssal Garden's shadow map gives (this world has none: a map of the columns stands in)

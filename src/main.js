@@ -9,6 +9,7 @@ import { G, lightUniforms, SUN0 } from './core/shaderlib.js';
 import { createDayNight } from './game/daynight.js';
 import { createFireflies } from './game/fireflies.js';
 import { createLanterns } from './game/lanterns.js';
+import { createHeadLamp } from './game/headlamp.js';
 import { createInput } from './core/input.js';
 import { createAudio } from './core/audio.js';
 import { makeNoiseTextures, chooseOrigin, terrain, O as TO, HALFW, wrapW, deltaW, setGround, pitDark, PIT } from './world/terrain.js';
@@ -97,6 +98,7 @@ async function boot() {
   await say('Growing kelp', 0.6);
   await loadDuckAsset();
   const duck = createDuck(); scene.add(duck.root);
+  const headLamp = createHeadLamp(wctx, duck);   // in the dark, a lamp on the duck's head turns on by itself
   duck.setGait(realWalk);
 
   // ---- sound (built on the first gesture)
@@ -1297,6 +1299,8 @@ async function boot() {
       hemi.groundColor.copy(hemi.color).multiplyScalar(0.35);
     } else { sun.color.setRGB(1.7 * 2.4, 1.6 * 2.4, 1.45 * 2.4); hemi.color.setRGB(0.8, 1.1, 1.5); hemi.groundColor.setRGB(0.45, 0.42, 0.36); }
     { const L = daynight.st.light, A = daynight.st.amb; sun.color.r *= L[0]; sun.color.g *= L[1]; sun.color.b *= L[2]; hemi.color.r *= A[0]; hemi.color.g *= A[1]; hemi.color.b *= A[2]; hemi.groundColor.r *= A[0]; hemi.groundColor.g *= A[1]; hemi.groundColor.b *= A[2]; }   // (day and night)
+    headLamp.update(dt, P, daynight.st.lamps, away || inRoom || !duck.root.visible);   // (src/game/headlamp.js)
+    { const k = headLamp.on; hemi.color.r += 0.05 * k; hemi.color.g += 0.045 * k; hemi.color.b += 0.035 * k; }   // (the lamp's spill on the duck itself)
     sun.position.copy(P.pos).addScaledVector(sunV, 50); sun.target.position.copy(P.pos);
     lightUniforms.uSunCol.value.copy(sun.color); lightUniforms.uSkyCol.value.copy(hemi.color); lightUniforms.uGroundCol.value.copy(hemi.groundColor);
 
@@ -1718,7 +1722,7 @@ async function boot() {
   const DV = window.DV;
   DV.guide = guide; DV.light = light; DV.lookShop = lookShop; DV.boatCam = BOAT_CAM; // (the boat's camera, for the tests' frames)
   // tests and clips: DV.time(21) sets the local time where the duck is; DV.time(21, true) holds it there
-  DV.daynight = daynight; DV.time = (h, hold) => { daynight.hold(); daynight.set(h, save.secs || 0, P.pos.x); if (hold) daynight.hold(h); return daynight.hour; };
+  DV.headLamp = headLamp; DV.daynight = daynight; DV.time = (h, hold) => { daynight.hold(); daynight.set(h, save.secs || 0, P.pos.x); if (hold) daynight.hold(h); return daynight.hour; };
   DV.motes = motes; DV.fireflies = fireflies; DV.lanterns = lanterns; // sea pass
   DV.intro = intro;
   if (soundOn) audio.prepare(); // (the sound's graph is built here, behind the loading screen; the first tap only resumes it)
