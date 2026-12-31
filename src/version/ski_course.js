@@ -45,6 +45,8 @@ export function skiCut(x, z, O) {
   O[0] += d * k;
   return O[0];
 }
+// the game's own things (boulders, firs, houses) stay off the piste and its edges (land/index.js asks)
+export function skiKeepOff(x, z) { toCourse(x, z, ct); return ct[0] > -C.before - 25 && ct[0] < C.L + C.after + 20 && Math.abs(ct[1]) < C.W + 8; }
 const f = (v) => { const s = String(+v.toFixed(6)); return s.includes('.') || s.includes('e') ? s : s + '.'; };
 // the same in GLSL (needs ss_ and dss_ from the terrain's own GLSL)
 export const SKI_TERRAIN_GLSL = /* glsl */`

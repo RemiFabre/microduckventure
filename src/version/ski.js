@@ -201,14 +201,14 @@ body.m #skiBar,body.m #skiBtns,body.m #skiTip,body.m #skiCard{display:none}`;
     sync(); btns.classList.add('on');
     if (!R.toldKeys || atGate !== 'quiet') { const k = keys(); say(tip, k[0], k[1] + ' · ' + k[2]); tip.classList.add('on'); tipT = 7; R.toldKeys = true; }
   }
-  function skisOff() {
+  function skisOff(moved) {
     if (!K) return;
     P.ski = null; K = null; R.on = false; R.st = 'off'; onRack(); glow.visible = true;
     bar.classList.remove('on'); btns.classList.remove('on'); tip.classList.remove('on'); hideCard();
-    P.vel.set(0, 0, 0); P.grounded = false;
+    if (!moved) { P.vel.set(0, 0, 0); P.grounded = false; }
   }
   bRestart.onclick = () => toStart('gate');
-  bOff.onclick = () => skisOff();
+  bOff.onclick = () => skisOff(false);
   function sync() { P.pos.set(K.x, K.y, K.z); P.vel.set(K.vx, K.vy, K.vz); P.yaw = K.yaw; }
   function finish() {
     const total = Math.round((R.t + R.pen - R.bonus) * 100) / 100;
@@ -260,7 +260,8 @@ body.m #skiBar,body.m #skiBtns,body.m #skiTip,body.m #skiCard{display:none}`;
       if (can && I.jump) { I.jump = 0; skisOn(false); }
       return;
     }
-    if (P.mode !== 'walk' || P.veh || P.size > 1.5) { skisOff(); return; }   // another vehicle chosen, or a giant: the skis come off
+    // another vehicle chosen, a giant, or the duck taken somewhere else (a shortcut): the skis come off, back on their rack
+    if (P.mode !== 'walk' || P.veh || P.size > 1.5 || Math.abs(P.pos.x - K.x) + Math.abs(P.pos.z - K.z) > 6) { skisOff(true); return; }
     showBar();
     if (cardFor != null && I.jump) { I.jump = 0; toStart('gate', 'quiet'); }
     if (keyR) { keyR = false; toStart('gate', 'quiet'); }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { G, GLSL_COMMON, worldMaterial } from '../../core/shaderlib.js';
 import { terrain, O as TO } from '../terrain.js';
 import { biome, BIOME_SHAPE, W } from './biome.js';
+import { skiKeepOff } from '../../version/ski_course.js'; // version: ski
 import { ihash, TAU, PI, floor, cos, sin, sqrt, min, max, hypot, atan2, abs, round } from '../../core/math.js';
 
 const OUT = /* glsl */`layout(location = 0) out highp vec4 fragColor;`;
@@ -431,6 +432,7 @@ export function createLand({ Q, scene }) {
         const a = R() * TAU, rr_ = sqrt(R()) * 42, x = x0 + cos(a) * rr_, z = z0 + sin(a) * rr_, h = terrain(x, z), sl = hypot(TO[1], TO[2]);
         const r1 = R(), r2 = R(), r3 = R(), r4 = R();
         if (h < 1.3 || sl > 0.75 || TO[4] < 0.5) continue;
+        if (skiKeepOff(x, z)) continue; // version: ski
         if (vr && hypot(x - vx, z - vz) < vr) continue;
         let kind = -1, vt = 0, sc = 0.75 + 0.6 * r2;
         if (r4 < bM) {            // mountain: firs up to the tree line, boulders above it, snow on them high up
@@ -470,6 +472,7 @@ export function createLand({ Q, scene }) {
         const along = (22 + R() * (v.r - 10)) * (R() < 0.5 ? -1 : 1), off = side * (11 + R() * 4);
         const x = X + cos(a) * along - sin(a) * off, z = Z + sin(a) * along + cos(a) * off, h = terrain(x, z), s1 = R(), s2 = R();
         if (h < 2.5 || hypot(TO[1], TO[2]) > 0.42 || TO[4] < 0.6) continue;
+        if (skiKeepOff(x, z)) continue; // version: ski
         let clash = false;
         for (let m = 0; m < n; m++) { const o = base + m * 8; if (hypot(vData[o] - x, vData[o + 2] - z) < 14) { clash = true; break; } }
         if (clash) continue;

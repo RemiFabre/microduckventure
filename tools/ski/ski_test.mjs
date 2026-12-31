@@ -1,19 +1,18 @@
 // The ski run's own test, in a real browser, silent: a new player's Dive in lands by the skis; Space by the rack puts
 // them on; a robot skier runs the course through the gates to the finish; pictures on the way; no page errors.
 //   node tools/ski/ski_test.mjs <build.html> <out folder> [chromium|webkit|firefox] [reduce|no-preference] [phone]
-import { chromium, webkit, firefox } from 'playwright';
+import { chromium, webkit, firefox } from '../check/silent.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 const [file, out = 'ski-out', engine = 'chromium', motion = 'no-preference', phone] = process.argv.slice(2);
-// a script that mutes the game's sound at the source, loaded into the page before the game (required: tests stay silent)
-const SILENT = process.env.SILENT_INIT;
-if (!SILENT || !fs.existsSync(SILENT)) { console.error('set SILENT_INIT to the muting init script'); process.exit(2); }
+// silent: the browsers come from tools/check/silent.mjs (muted at the source); SILENT_INIT may name one more muting script
+const SILENT = process.env.SILENT_INIT && fs.existsSync(process.env.SILENT_INIT) ? process.env.SILENT_INIT : null;
 fs.mkdirSync(out, { recursive: true });
 const tag = `${engine}_${motion}${phone ? '_phone' : ''}`;
 const B = { chromium, webkit, firefox }[engine];
 const browser = await B.launch({ headless: true, ...(engine === 'chromium' ? { channel: 'chromium-headless-shell', args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } : {}), ...(engine === 'firefox' ? { firefoxUserPrefs: { 'media.volume_scale': '0.0' } } : {}) }).catch(async () => B.launch({ headless: true, args: engine === 'chromium' ? ['--mute-audio'] : [] }));
 const ctx = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: engine !== 'firefox', hasTouch: true, reducedMotion: motion } : { viewport: { width: 1280, height: 720 }, reducedMotion: motion });
-await ctx.addInitScript({ path: SILENT });
+if (SILENT) await ctx.addInitScript({ path: SILENT });
 const page = await ctx.newPage();
 const errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 const res = { tag, checks: {}, errors };
