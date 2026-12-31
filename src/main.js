@@ -39,6 +39,7 @@ import { createGuide } from './game/guide.js';
 import { createSpray } from './game/spray.js';
 import { createBoat } from './game/boat.js';
 import { createRamps } from './game/ramps.js';
+import { createBeachBall, beachStart } from './game/beachball.js';
 import { createLab } from './lab/index.js'; // LAB: the experiments (src/lab/)
 import { createRides } from './game/rides.js'; // FROM LAB: the waterspout and comet surfing (from the lab)
 import { createPettingRoom, applyLook, lookStore as lookShop } from '#petting';
@@ -153,6 +154,7 @@ async function boot() {
   } });
   const P = player.P;
   player.place(0, 0); P.yaw = 0; P.cam.yaw = 0;
+  const testStart = ['start', 'goto', 'at', 'pilot', 'noguide'].some((k) => params.has(k)), onBeach = beachStart(save, saves.hasProgress(save), testStart); // (a new game starts beside the beach ball)
   let resumeAt = Array.isArray(save.at) && save.at.length === 5 && save.at.every((v, i) => (i === 4 ? typeof v === 'string' : Number.isFinite(v))) ? save.at : null;
   const quest = createQuest({ scene, duck, makeIcon: makePartIcon, extra: { giant: space.goal, reactor: (space.spots && space.spots.reactor) || space.goal } });
   let homeSet = false, wraps = 0, gearTold = false, blockT = 0, wasAway = null, gearPop = 0; const shiftTip = { t: '', until: 0 };
@@ -173,7 +175,7 @@ async function boot() {
   }
   const goalAim = { s: 0 }, topAim = { s: 0 }, topV = new THREE.Vector3();
   const placeEls = new Map(), NEST_PL = { id: '_kids' }, LAKE_PL = { id: '_lake' }, faceV = new THREE.Vector3();
-  const HUD_IDS = ['toast', 'verHud', 'goal', 'gems', 'snd', 'menuBtn', 'shot', 'jrn', 'nest', 'sizeBtn', 'ride', 'rideOff', 'look', 'jump', 'stickRest', 'gearTip', 'spd', 'gearM', 'stick', 'labSmoke', 'labPill'];
+  const HUD_IDS = ['toast', 'verHud', 'goal', 'gems', 'snd', 'menuBtn', 'shot', 'jrn', 'nest', 'sizeBtn', 'ride', 'rideOff', 'look', 'jump', 'kick', 'stickRest', 'gearTip', 'spd', 'gearM', 'stick', 'labSmoke', 'labPill'];
   const hudBox = { t: -1, r: [] }, RING_HUD = ['ride', 'rideOff', 'gems', 'goal', 'nest', 'sizeBtn', 'gearTip']; let hudSent = -1;
   let lakeBox = null, nestBox = null;
   const hudRects = () => {
@@ -391,7 +393,9 @@ async function boot() {
   // FROM LAB: the waterspout under the storm cloud, comet surfing in space (game/rides.js)
   labRides = createRides({ scene, P, player, boat, duck, storm, space, camera, save, audio, toast, buzz, flash, G, applyParts: () => applyParts(), moorBoat: () => moorBoat(), touchUI: () => touchUI() });
   // LAB: the experiments (waterspout, comet surfing, manta, stunt park, sky sea, ghost race) and the jump menu
-  lab = createLab({ scene, P, player, quest, boat, rings, ramps, life, duck, createDuck, lookShop, isMenu: () => menu, audio, toast, buzz, flash, terrain, G, space, camera, save, storm, rides: labRides, goto: (id) => go(id), applyParts: () => applyParts(), moorBoat: () => moorBoat(), start: (st) => start(st), touchUI: () => touchUI(), $, ui: (m) => ui(m), play: () => $('go').click(), skipGuide: () => guide.skip() });
+  const ball = createBeachBall({ scene, camera, P, player, land, quest, ramps, life, space, save, store, audio, toast, buzz, touchUI: () => touchUI(), keys: () => wasd(), isMenu: () => menu, gl });
+  if (onBeach) ball.start(); if (!testStart) ball.welcome(onBeach);
+  lab = createLab({ ball, scene, P, player, quest, boat, rings, ramps, life, duck, createDuck, lookShop, isMenu: () => menu, audio, toast, buzz, flash, terrain, G, space, camera, save, storm, rides: labRides, goto: (id) => go(id), applyParts: () => applyParts(), moorBoat: () => moorBoat(), start: (st) => start(st), touchUI: () => touchUI(), $, ui: (m) => ui(m), play: () => $('go').click(), skipGuide: () => guide.skip() });
   gems.put('current', { x: storm.home.x, z: storm.home.z, y: storm.home.y + 10, zone: 3000, beamH: -430, mag: 60, r: 5 });
   const findSummit = () => {
     if (space.world) { setTimeout(findSummit, 5000); return; }
@@ -1176,6 +1180,7 @@ async function boot() {
     if ((space.world || null) !== wasAway) { wasAway = space.world || null; if (wasAway) tel.ev('enter', 'world:' + wasAway.id); setGround(away ? space.world.ground : null); P.dry = away; P.grav = away ? space.world.g : 1; quest.away = away; rings.mesh.visible = !away; boat.group.visible = ramps.group.visible = false; life.group.visible = !away; spray.mesh.visible = !away; }
     carsNear(I);
     petDog(I);
+    ball.kick(I, I === input.state);
     if (P.veh && P.sizeT > 1.5) stepOut();
     if (PIT && !away && P.mode === 'walk' && P.size < 1.5 && save.gems.pressure) {
       const dx = deltaW(P.pos.x - PIT.x), dz = deltaW(P.pos.z - PIT.z), r = hypot(dx, dz);
@@ -1293,6 +1298,7 @@ async function boot() {
     if (!away && Math.abs(time - hudSent) > 0.5) { hudSent = time; const R = hudRects(); rings.setHud(RING_HUD.map((id) => R.find((r) => r[4] === id)).filter(Boolean), innerWidth, innerHeight); }
     if (!away) { rings.update(dt, P, camera, qs.goal, space.guide); spray.update(dt, P); ramps.update(dt, camera, P, env); }
     if (!away || P.sky || space.world.sea) boat.update(dt, P, env, time); else boat.group.visible = false; // (the boat sails among the stars too)
+    ball.update(dt, away);
     lab.update(dt, camera, away); // LAB (after the boat: the comet surf leans the boat the game has just placed)
     labRides.update(dt, camera, away); // FROM LAB (after the boat: the comet surf leans the boat the game has just placed)
 
@@ -1413,6 +1419,7 @@ async function boot() {
       }
       if (arrow.style.opacity === '0') arrowD.style.opacity = 0;
     } else { arrow.style.opacity = 0; arrowD.style.opacity = 0; goalAim.has = false; }
+    ball.mark(dt, { rects: hudRects, goal: goalAim.has && arrow.style.opacity !== '0' ? goalAim : null, hu });
     const gemT = (save.gems.distance || !quest.state.goal) && !menu ? gems.nearest(P, away) : null; // (after the story, without the Distance gem too)
     const gemPl = gemT && space.places ? space.places.find((p) => p.pos.distanceToSquared(gemT.pos) < p.r * p.r * 1.3 && (p.kind === 'hole' || gemT.dist > 20 * p.r)) : null;
     let gemSaid = false;
@@ -1645,7 +1652,7 @@ async function boot() {
   const slots = createSlots({ $, saves, parts: PARTS, act: { snap, reload, go: () => $('go').click(), started: () => !!save.seen,
     save(asked) { if (asked) save.kept = 1; remember(); store(save); saves.touch(); return saves.mine() && sget(SAVE) === JSON.stringify(save); } } });
   slots.render();
-  if (saves.hasProgress(save)) $('go').textContent = 'Resume';
+  if (saves.hasProgress(save) && !onBeach) $('go').textContent = 'Resume';
   // debug and test hooks
   // three more tricks: the two rides from the lab, and the boat that falls from space (tricks.js: add, then hit)
   tricks.add({ id: 'spout', name: 'Waterspout', how: 'Boat: sail into the waterspout under the storm cloud' });
@@ -1655,7 +1662,7 @@ async function boot() {
   holdWords = () => labRides.spout.st.mode === 'lift' || !!space.scene || performance.now() < sceneQuiet;
   { const a = labRides.spout.on.lift, b = labRides.surf.on.start, c = labRides.spout.on.cloud; labRides.spout.on.lift = () => { a(); tricks.hit('spout'); }; labRides.surf.on.start = () => { b(); tricks.hit('comet'); };
     labRides.spout.on.cloud = () => { c && c(); tricks.hit('stormshot'); }; }
-  window.DV = { lab, labRides, P, player, gl, Q, camera, scene, duck, quest, rings, spray, boat, ramps, gems, tricks, creatures, ducklings, nest, lap, storm, pitLift, PIT, go, summonCar, toggleSize, TO, get wraps() { return wraps; }, get warps() { return warps; }, sea, life, sky, land, space, env, audio, auto, perf, give, save, slots, snap, renderer, enterRoom, exitRoom, ui, G, terrain, saves,
+  window.DV = { ball, lab, labRides, P, player, gl, Q, camera, scene, duck, quest, rings, spray, boat, ramps, gems, tricks, creatures, ducklings, nest, lap, storm, pitLift, PIT, go, summonCar, toggleSize, TO, get wraps() { return wraps; }, get warps() { return warps; }, sea, life, sky, land, space, env, audio, auto, perf, give, save, slots, snap, renderer, enterRoom, exitRoom, ui, G, terrain, saves,
     reset() { store({}); location.reload(); }, start, pilot: params.has('pilot'),
     pause(v) { paused = v; }, step(dt) { window.__fixedDt = dt; try { frame(performance.now()); } finally { window.__fixedDt = 0; } }, input,
     perfReset() { perf.n = 0; perf.sum = 0; perf.max = 0; },

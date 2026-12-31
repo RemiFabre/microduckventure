@@ -606,5 +606,23 @@ export function createLand({ Q, scene }) {
     let b = -1, bd = 1e18; for (let i = 0; i < NCELL; i++) { if (!vPos[i * 3 + 2]) continue; const d = hypot(vPos[i * 3] - x, vPos[i * 3 + 1] - z); if (d < bd) { bd = d; b = i; } }
     return b < 0 ? null : { x: vPos[b * 3], z: vPos[b * 3 + 1], d: bd };
   }
-  return { group, update, stomp, stats, nearestVillage };
+  // what stands within r (32 at most) of a point, as upright rounds { x, z, r, top }: for things that bounce off them
+  // (the beach ball). Null while the land there has not grown yet
+  const STANDS = { [K_LEAF]: [0.8, 14], [K_PINE]: [0.7, 16], [K_PALM]: [0.6, 12], [K_CACTUS]: [0.9, 8], [K_ROCK]: [2.3, 2.8], [K_HOUSE]: [5, 9], [K_ADOBE]: [5, 9], [K_CHURCH]: [6.5, 20], [K_MILL]: [4.6, 20], [K_LIGHT]: [4.5, 34], [K_BOAT]: [1.9, 3], [K_ICE]: [8, 7] };
+  function solidsNear(x, z, r, out) {
+    out.length = 0;
+    const add = (data, o) => {
+      const m = STANDS[floor(data[o + 5] + 0.001) & 15]; if (!m) return;
+      const s = data[o + 3], q = m[0] * s; if (hypot(data[o] - x, data[o + 2] - z) < r + q) out.push({ x: data[o], z: data[o + 2], r: q, top: data[o + 1] + m[1] * s });
+    };
+    const tx = floor(x / S), tz = floor(z / S), vx = floor(x / CV), vz = floor(z / CV);
+    for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) {
+      const i = ((tz + b) & (NS - 1)) * NS + ((tx + a) & (NS - 1)), j = ((vz + b) & (NV - 1)) * NV + ((vx + a) & (NV - 1));
+      if (tCell[i * 2] !== tx + a || tCell[i * 2 + 1] !== tz + b || vCell[j * 2] !== vx + a || vCell[j * 2 + 1] !== vz + b) return null;
+      for (let k = 0; k < tN[i]; k++) add(tData, (i * PER + k) * 8);
+      for (let k = 0; k < vN[j]; k++) add(vData, (j * PERV + k) * 8);
+    }
+    return out;
+  }
+  return { group, update, stomp, stats, nearestVillage, solidsNear };
 }
