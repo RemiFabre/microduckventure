@@ -24,7 +24,7 @@ void main() {
   float r = length(uCam + d * sc - uHeadP.xyz - u * tc) / R;
   float a = exp(-r * r * 2.2) * pow(max(1. - t, 0.), 1.5) * ss(0., .08, t) * uBeam.x;   // (max: 1 - t a hair under 0 at the beam's end gave NaN, a black disc)
   float wet = uHeadP.y + u.y * tc < 0. ? 1. : .12;
-  fragColor = vec4(LAMPC * a * wet * uLamp, 0.);
+  fragColor = vec4(LAMPC * a * wet * uHeadK, 0.);
 }`;
 
 export function createHeadLamp({ scene, G }, duck) {
@@ -47,7 +47,7 @@ export function createHeadLamp({ scene, G }, duck) {
     const want = off ? 0 : Math.max(dark, deep * deep * (3 - 2 * deep));
     k += (want - k) * Math.min(1, dt * (want > k ? 1.6 : 0.8));   // (on in about a second, off a little slower)
     if (k < 0.004) k = want > 0 ? k : 0;
-    G.uLamp.value = k;
+    G.uHeadK.value = k;
     group.visible = k > 0;
     if (!k) return;
     const s = P.size || 1;
