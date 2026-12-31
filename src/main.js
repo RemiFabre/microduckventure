@@ -107,12 +107,15 @@ async function boot() {
     toast.box = null; requestAnimationFrame(() => { if (e.classList.contains('on')) { const r = e.getBoundingClientRect(); toast.box = [r.left - 24, r.top - 30, r.right + 24, r.bottom + 14]; } });
   };
   const laterQ = []; let laterNow = null;
-  const toastLater = (t, sub, ms, then) => { laterQ.push([t, sub, ms, then]); };
+  // (stale: a time, or a test that says the words no longer fit, as "Among the stars" heard on the ground after a jump
+  // straight to Lake Wampo, whose own words kept the rest waiting 40 s)
+  const toastLater = (t, sub, ms, then, stale) => { laterQ.push([t, sub, ms, then, stale]); };
+  const isStale = (q) => (typeof q[4] === 'function' ? q[4]() : !!q[4] && performance.now() > q[4]);
   let holdWords = () => false, sceneWas = false, sceneQuiet = 0;
   { const now = toast; setInterval(() => {
     const on = $('toast').classList.contains('on');
     if (laterNow && (!on || $('toast').dataset.low !== '1')) { if (on && performance.now() - laterNow.t < 1500 && !laterNow.q[5]) { laterNow.q[5] = 1; laterQ.unshift(laterNow.q); } laterNow = null; }   // (put back once at most: "New trick: Mach 1" came 4 times, cut short by each speed card)
-    while (laterQ.length && laterQ[0][4] && performance.now() > laterQ[0][4]) laterQ.shift();   // (gone stale: see toast)
+    for (let i = laterQ.length - 1; i >= 0; i--) if (isStale(laterQ[i])) laterQ.splice(i, 1);   // (gone stale: see toast)
     const k = performance.now() < lakeQuiet ? laterQ.findIndex((q) => lakeWord(q[0])) : 0;
     if (!on && laterQ.length && k >= 0 && !menu && !holdWords()) { const q = laterQ.splice(k, 1)[0]; now(q[0], q[1], q[2]); $('toast').dataset.low = '1'; laterNow = { q: [q[0], q[1], q[2], null, q[4], q[5]], t: performance.now() }; if (q[3]) q[3](); }
   }, 500); }
@@ -1097,7 +1100,7 @@ async function boot() {
     if (DV.pilot && !menu && !inRoom) pilot(dt);
     P.vmax = space.clearance < 1e8 ? 0.5 * space.clearance : Infinity;   // gears: no faster than half the distance to the nearest ground per second
     // once a game, out among the stars: why most stars have no name
-    if (!save.toldStars && !menu && !space.world && P.pos.y > 20000 && (P.mode === 'jet' || P.mode === 'fly' || P.mode === 'boat')) { save.toldStars = 1; toastLater('Among the stars', 'Every world you can visit shows its name; the other stars are too far', 6500); }
+    if (!save.toldStars && !menu && !space.world && P.pos.y > 20000 && (P.mode === 'jet' || P.mode === 'fly' || P.mode === 'boat')) { save.toldStars = 1; toastLater('Among the stars', 'Every world you can visit shows its name; the other stars are too far', 6500, null, () => !!space.world || P.pos.y < 12000); }
     if (!gearTold && P.mode === 'jet' && P.pos.y > 15000 && P.boostHeld) { gearTold = true; setTimeout(() => toast('Space!', 'More gears up here: see the meter, bottom left', 4200), 1200); } // (the keys themselves: on the meter)
     input.setTop(stickTop());
     const I = auto.on ? auto : menu ? IDLE : input.update(dt);
