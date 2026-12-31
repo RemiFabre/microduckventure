@@ -30,6 +30,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Sonar Trails, by MonikaDvorackova (https://github.com/RemiFabre/microduckventure/pull/10)
+
+Sonar idea from Sonar Trails by MonikaDvorackova, a player's version of this game: the sonar ping, its sound and its first glowing shell started there, under the game's own licence.
+
 ## three.js (https://threejs.org)
 
 ```

@@ -186,7 +186,7 @@ body.t .game .del:not(.sure) { min-width: 44px; padding: 0; font-size: 1.05em; }
 .g #hud { opacity: 1; }
 body.iz #hud { opacity: 0; transition: none; }
 body.iz #hud * { pointer-events: none !important; }   /* (the unseen buttons take no tap: the tap that skips the view only skips it) */   /* the opening view: no HUD until it ends, then the HUD fades in */
-body.scene :is(#arrow, #arrowD, #goal, #gems, #snd, #shot, #jrn, #nest, #sizeBtn, #ride, #rideOff, #look, #jump, #stickRest, #gearTip, #spd, #gearM, #stick, #verHud, #savedTick, .pl) { opacity: 0 !important; pointer-events: none !important; transition: opacity .6s; }
+body.scene :is(#arrow, #arrowD, #goal, #gems, #snd, #shot, #jrn, #nest, #sizeBtn, #ride, #rideOff, #look, #sonar, #jump, #stickRest, #gearTip, #spd, #gearM, #stick, #verHud, #savedTick, .pl) { opacity: 0 !important; pointer-events: none !important; transition: opacity .6s; }
 #goal {
   position: absolute; left: 50%; top: max(.7em, env(safe-area-inset-top)); transform: translateX(-50%); max-width: 84vw;
   padding: .45em 1em; border-radius: 999px; background: #03131c8c; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
@@ -278,6 +278,12 @@ body.t #gemCard.on { pointer-events: none; } /* on a phone a thumb under it stil
 #look { right: max(1.1em, env(safe-area-inset-right)); bottom: max(1.6em, env(safe-area-inset-bottom)); width: 3.3em; height: 3.3em; touch-action: none; cursor: grab; }
 #look svg { width: 1.5em; height: 1.5em; }
 #look.on { box-shadow: inset 0 0 0 2px #ffb238; color: #ffd27a; }
+#sonar { right: calc(max(1.1em, env(safe-area-inset-right)) + 4.1em); bottom: max(1.6em, env(safe-area-inset-bottom)); width: 3.3em; height: 3.3em; color: #d4fcff;
+  background: conic-gradient(#03131c99 calc(var(--w, 0) * 360deg), #0b5466d9 0); box-shadow: inset 0 0 0 2px #9ff6ffd9, 0 0 .8em #4fe3ff59; }
+#sonar svg { width: 66%; height: 66%; }
+#sonar kbd { position: absolute; right: -.3em; bottom: -.3em; padding: .2em .4em; border-radius: .35em; font: 800 max(11px, .7em)/1 system-ui, sans-serif; color: #fff; background: #03131c; box-shadow: inset 0 0 0 1.5px #9ff6ffd9; }
+body.t #sonar kbd { display: none; }
+body.t #sonar { right: calc(max(1.1em, env(safe-area-inset-right)) + clamp(72px, 20vmin, 104px) + clamp(46px, 12.5vmin, 64px) + 1.6em); bottom: calc(max(1.6em, env(safe-area-inset-bottom)) + (clamp(72px, 20vmin, 104px) - clamp(46px, 12.5vmin, 64px)) / 2); width: clamp(46px, 12.5vmin, 64px); height: clamp(46px, 12.5vmin, 64px); }
 body.t #look { right: calc(max(1.1em, env(safe-area-inset-right)) + clamp(72px, 20vmin, 104px) + .8em); bottom: calc(max(1.6em, env(safe-area-inset-bottom)) + (clamp(72px, 20vmin, 104px) - clamp(46px, 12.5vmin, 64px)) / 2); width: clamp(46px, 12.5vmin, 64px); height: clamp(46px, 12.5vmin, 64px); }
 #ride {
   position: absolute; pointer-events: auto; left: max(.8em, env(safe-area-inset-left)); top: calc(max(.7em, env(safe-area-inset-top)) + 3.3em + 17 * var(--u)); height: 2.5em;
@@ -370,7 +376,7 @@ body.t #stickRest { display: block; }
 @keyframes gGlow { 50% { box-shadow: inset 0 0 0 2px #9ff6ff, 0 0 18px 5px #9ff6ffcc; } }
 .pl.nw i { border-bottom-color: #ffd36b; filter: drop-shadow(0 0 4px #fc68); }
 /* the menu button says what it does: pause */
-#menuBtn .cap, #sizeBtn .cap { position: absolute; top: 100%; margin-top: .25em; font: 700 calc(11 * var(--u))/1 system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #fff; opacity: .85; text-shadow: 0 1px 3px #0009; pointer-events: none; }
+#menuBtn .cap, #sizeBtn .cap, #sonar .cap { position: absolute; top: 100%; margin-top: .25em; font: 700 calc(11 * var(--u))/1 system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #fff; opacity: .85; text-shadow: 0 1px 3px #0009; pointer-events: none; }
 /* a window under about 1250 px wide (half a screen, a tablet): the goal line, centred, ran under the round buttons on
    the left and lost its first words. It stays clear of them and wraps; the gem count steps down under it (--goalX:
    fitNest). The phone layouts below have their own grid */
@@ -473,6 +479,7 @@ body.t #stickRest { display: block; }
   <button id="nest" class="hb" aria-label="Customize and pet your duck"><svg viewBox="0 0 24 24"><path d="M3 13c1 4.5 4.6 7 9 7s8-2.5 9-7M5 13h14M9.5 13a2.5 3.2 0 0 1 5 0M7 16.5l2 1M17 16.5l-2 1M11 17.5h2"/></svg><span class="l">Customize &amp; pet your duck</span><span class="s">Pet &amp; customize</span><span class="xs">Pet</span></button>
   <button id="sizeBtn" class="hb" aria-label="Giant or tiny" title="Giant or tiny · G" style="display:none"><svg viewBox="0 0 24 24"><path id="sizeIco" d=""/></svg><span class="cap" id="sizeCap"></span></button>
   <button id="look" class="hb" aria-label="Look around: drag from here, tap to recentre"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg></button>
+  <button id="sonar" class="hb" aria-label="Sonar ping" title="Sonar · P" style="display:none"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.8"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.3 5.3a9.5 9.5 0 0 0 0 13.4M18.7 5.3a9.5 9.5 0 0 1 0 13.4"/></svg><kbd>P</kbd><span class="cap">Sonar</span></button>
   <button id="raceChip" style="display:none"></button>
   <button id="jump" class="hb">Jump</button>
 </div>
@@ -569,6 +576,7 @@ body.t #stickRest { display: block; }
     <p><b>MicroDuckventure</b>, a prototype.</p>
     <p>The duck is the real <b>Microduck by Pollen Robotics</b> (meshes from pollen-robotics/microduck_rl, Apache 2.0), drawn live.</p>
     <p>The underwater world is inspired by, and partly adapted from, <a href="https://github.com/Noniv/abyssal-garden" target="_blank" rel="noopener">Abyssal Garden by Noniv</a> (MIT, &copy; 2026 Maksymilian Dendura): its water optics, kelp, sea life, caustics, light shafts, soundscape and frame pacing, ported to WebGL 2 and made endless.</p>
+    <p>Sonar idea from <b>Sonar Trails</b> by MonikaDvorackova, a player's version of this game.</p>
     <p>Built with three.js (MIT). Everything is procedural: no image, model or sound files except the duck itself.</p>
     <p>Microduck really exists: <a href="https://www.youtube.com/watch?v=MEYsC6ikATo" target="_blank" rel="noopener">videos filmed in my living room</a> · <a href="https://store.pollen-robotics.com/" target="_blank" rel="noopener">the shop</a>.</p>
     <p>Anonymous play data: to know how many people play and which places they enjoy, the game sends which places of the game you visit and how long you play, with a random number instead of your name. No IP address kept, no account, no tracking across sites. Switch it off in Options.</p>
