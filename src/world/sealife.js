@@ -105,7 +105,7 @@ void main() {
   vec3 H = normalize(V + L);
   c += E * (.25 + ca * .5) * pow(sat(dot(N, H)), mix(10., 70., gloss)) * gloss * ndl * 1.8;
   c += (amb(vWp, reflect(-V, N), 1.) + sideLight(vWp, reflect(-V, N), .7)) * ao * (.08 + gloss) * .6 * pow(1. - sat(dot(N, V)), 2.5);
-  fragColor = fin(applyMedium(c, vWp) + sonar(vWp, 0.) * .6);
+  fragColor = fin(applyMedium(c, vWp));
 }`;
 
 // ---------------------------------------------------------------- fish + mantas (all motion in the vertex shader)
@@ -153,12 +153,12 @@ void main() {
     float ln = ss(.032, .008, abs(vOp.y + .035)) * ss(-.30, -.14, vOp.x) * ss(.42, .26, vOp.x) + ss(.03, .012, length(vOp.xy - vec2(.36, .04)));
     c += (vSc >= 0. ? alb * .9 : vec3(.2, .85, 1.)) * (.45 + ln * 2.6) * uNk.z;   // (the whole fish softly: far away the line is under a pixel)
   }
-  fragColor = fin(applyMedium(c, vWp) + sonar(vWp, .4 + 1.6 * pow(1. - abs(dot(n, V)), 2.)));
+  fragColor = fin(applyMedium(c, vWp));
 }`;
 const V_MANTA = /* glsl */`
 ${GLSL_COMMON}
 in float aux; in vec4 iB; in float iSlot;
-uniform sampler2D uSlots; uniform float uGold; // (the golden manta's slot, woken by the sonar; -1: none)
+uniform sampler2D uSlots;
 out vec3 vWp; out vec3 vN; out vec3 vOp; flat out float vSd;
 void main() {
   vec4 a = texelFetch(uSlots, ivec2(int(iSlot + .5), 0), 0);
@@ -180,7 +180,7 @@ void main() {
   float sl = (.576 * pow(au, .6) * sin(fp) - .43 * pow(au, 1.6) * cos(fp)) * sign(u);
   vec3 ln = normalize(vec3(normal.x - sl * normal.y, normal.y + sl * normal.x, normal.z));
   vec3 w = P + (S * l.x + Up * l.y + T * l.z) * sz;
-  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); vWp = w; vN = S * ln.x + Up * ln.y + T * ln.z; vOp = position; vSd = iB.w + step(abs(iSlot - uGold), .1) * 10.;
+  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); vWp = w; vN = S * ln.x + Up * ln.y + T * ln.z; vOp = position; vSd = iB.w;
 }`;
 const F_MANTA = /* glsl */`
 ${GLSL_COMMON}${OUT}
@@ -198,7 +198,6 @@ void main() {
   vec3 back = vec3(.04, .065, .10) + vec3(.10, .16, .2) * ss(.5, .75, tx.a);
   back = mix(back, vec3(.36, .46, .52), ss(.25, .0, abs(au - .26) * 3.5 + abs(vOp.z - .12) * 5.) * .8);
   vec3 alb = mix(belly, back, top);
-  float gold = step(5., vSd); alb = mix(alb, vec3(.85, .6, .2) * (.5 + .6 * tx.a), gold);
   vec3 E = sunE(vWp.y);
   float ndv = sat(dot(n, V));
   vec3 ir = .5 + .5 * cos(TAU * (vec3(0., .33, .67) + ndv * 1.1 + tx.a * 1.5 + .55));
@@ -209,7 +208,7 @@ void main() {
   vec3 sky = amb(vWp, vec3(0., 1., 0.), 1.);
   c += alb * sky * ca * .3 * (1. - top) + sky * pow(1. - ndv, 3.) * .35;
   c += vec3(.25, .85, 1.) * ss(.78, .92, tx.a) * top * 1.8 * uNk.z;   // (at night: glowing spots on its back)
-  fragColor = fin(applyMedium(c, vWp) + (vec3(1., .65, .15) * gold * (.16 + .3 * pow(1. - ndv, 2.)) + sonar(vWp, .3 + 1.4 * pow(1. - ndv, 2.)) * mix(vec3(1.), vec3(3.2, .75, .05), gold)) * ss(1.5, 6., dist));
+  fragColor = fin(applyMedium(c, vWp));
 }`;
 
 export const MANTA_FRAG = F_MANTA; // LAB (ride a manta): the rideable manta is drawn with the same skin
@@ -459,16 +458,15 @@ export function createSeaLife({ Q, scene, camU }) {
     for (const [at, k] of [[gb, 4], [gs, 1]]) { at.clearUpdateRanges(); at.addUpdateRange(0, max(m, 1) * k); at.needsUpdate = true; }
   }
   // mantas: big slow circles in mid water
-  const NMAN = tier > 1 ? 4 : 8, uGold = { value: -1 };
+  const NMAN = tier > 1 ? 4 : 8;
   const mantas = pointSlots(NMAN, 360, 41, (i, x, z, d, o, u) => {
-    if (i === uGold.value) uGold.value = -1; // (the golden one swims off with its slot)
     const y = terrain(x, z), ok = TO[4] < 0.02 && y < -24 && TO[3] < 0.5;
     d[o] = x; d[o + 1] = ok ? -9 - 14 * u : 0; d[o + 2] = z; d[o + 3] = ok ? 16 + 30 * fract(u * 5.3) : 0;
   });
   {
     const b = new Float32Array(NMAN * 4), s = new Float32Array(NMAN); rseed(42); mantas.b = b;
     for (let i = 0; i < NMAN; i++) { b[i * 4] = rnd() * TAU; b[i * 4 + 1] = (rnd() < 0.5 ? 1 : -1) * rr(0.05, 0.085); b[i * 4 + 2] = rr(3.4, 5.6); b[i * 4 + 3] = rnd(); s[i] = i; }
-    const m = new THREE.Mesh(instGeo(MS.toGeometry(MS.manta()), { iB: { a: b, n: 4 }, iSlot: { a: s, n: 1 } }, NMAN), worldMaterial({ vert: V_MANTA, frag: F_MANTA, uniforms: { uSlots: { value: mantas.tex }, uGold }, side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(instGeo(MS.toGeometry(MS.manta()), { iB: { a: b, n: 4 }, iSlot: { a: s, n: 1 } }, NMAN), worldMaterial({ vert: V_MANTA, frag: F_MANTA, uniforms: { uSlots: { value: mantas.tex } }, side: THREE.DoubleSide }));
     m.frustumCulled = false; group.add(m);
   }
   // bubble vents
@@ -537,34 +535,6 @@ export function createSeaLife({ Q, scene, camU }) {
     if (ch) schools.tex.needsUpdate = true;
   }
 
-  // the sonar (src/game/sonar.js) wakes what lives near the duck: the small schools come round it, and in deep water a
-  // manta's slot comes to circle close by, now and then as the rare golden one
-  function wake(p, gold, dir) { // (dir: the way the duck faces, an angle in x, z: what wakes, wakes ahead of it)
-    const d = schools.data, m = mantas.data, fl = (x, z) => terrain(x, z) + pitDrop(x, z);
-    for (let k = 0; k < NSN; k++) {
-      const o = (NS0 + k) * 4, a = dir + (Math.random() - 0.5) * 2, r = 12 + 18 * Math.random(), x = p.x + cos(a) * r, z = p.z + sin(a) * r, f = fl(x, z);
-      if (TO[4] > 0.02 || f > -7) continue;
-      d[o] = x; d[o + 1] = min(max(p.y + (Math.random() - 0.5) * 6, f + 3), -3); d[o + 2] = z; d[o + 3] = 4.5 + 3.5 * Math.random(); schools.tex.needsUpdate = true;
-    }
-    let i = 0, far = -1;
-    for (let k = 0; k < NMAN; k++) { const e = m[k * 4 + 3] > 0 ? hypot(m[k * 4] - p.x, m[k * 4 + 2] - p.z) : 1e9; if (e > far) { far = e; i = k; } }
-    if (far < 90) return; // (one already circles close by)
-    const a = dir + (Math.random() - 0.5) * 1.2, x = p.x + cos(a) * 32, z = p.z + sin(a) * 32, f = fl(x, z); if (TO[4] > 0.02 || f > -16) return;
-    const o = i * 4; // (its circle, 16 m round a point 32 m ahead, never comes nearer than about 16 m to where the duck is)
-    m[o] = x; m[o + 1] = min(max(p.y, f + 7), -5); m[o + 2] = z; m[o + 3] = 16; mantas.tex.needsUpdate = true;
-    if (gold) uGold.value = i;
-  }
-  // which of them are near p (the Journal): 'fish' (a school), 'manta', 'goldmanta'
-  function near(p, reach, out = []) {
-    const d = schools.data, m = mantas.data, b = mantas.b, t = G.uTime.value;
-    for (let i = 0; i < NSCH; i++) if (d[i * 4 + 3] > 0 && hypot(d[i * 4] - p.x, d[i * 4 + 1] - p.y, d[i * 4 + 2] - p.z) < reach + d[i * 4 + 3]) { out.push('fish'); break; }
-    for (let i = 0; i < NMAN; i++) {
-      const o = i * 4, R = m[o + 3], ta = t * b[o + 1] + b[o]; if (R <= 0) continue;
-      if (hypot(m[o] + R * cos(ta) - p.x, m[o + 1] - p.y, m[o + 2] + 0.75 * R * sin(ta) - p.z) < reach) out.push(i === uGold.value ? 'goldmanta' : 'manta');
-    }
-    return out;
-  }
-
   function update(dt, camera, P) {
     const cp = camera.position, under = cp.y < 0;
     group.visible = cp.y < 40;
@@ -584,5 +554,5 @@ export function createSeaLife({ Q, scene, camU }) {
       }
     }
   }
-  return { group, update, wake, near, uGold, view: viewFish, emit, burst, addSetPiece, setPieces, solidsNear, stats: () => ({ propTris, propN }), dbg: { schools, mantas, vents, slotPos, slotOn, kindOf, NC, fish: fishV, viewFish } };
+  return { group, update, view: viewFish, emit, burst, addSetPiece, setPieces, solidsNear, stats: () => ({ propTris, propN }), dbg: { schools, mantas, vents, slotPos, slotOn, kindOf, NC, fish: fishV, viewFish } };
 }

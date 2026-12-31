@@ -31,8 +31,6 @@ export const G = {
   uTerrOff: { value: new THREE.Vector2() },
   uDuck: { value: new THREE.Vector4(0, -1e4, 0, 1) }, // duck position + radius (blob shadow, parting plants)
   uDuckVel: { value: new THREE.Vector3() },
-  uSon: { value: new THREE.Vector4() },  // the sonar (src/game/sonar.js): its centre (the duck) and how far its ring is
-  uSonK: { value: new THREE.Vector2() }, // its strength (0: off) and how much the outlines it leaves still show
   uFar: { value: 230 },         // how far things are drawn under water
   uDet: { value: 1 },           // draw distance scale from the adaptive quality (1 = full)
   uRes: { value: new THREE.Vector4(1, 1, 1, 1) }, // w, h, 1/w, 1/h of the scene target
@@ -70,18 +68,9 @@ uniform sampler2D uKelpSh; uniform vec4 uKelpShO; // sea pass
 uniform float uSpace;
 uniform float uGloom; // FROM LAB
 uniform float uCurve;
-uniform vec4 uSon; uniform vec2 uSonK;
 const float TAU = 6.2831853;
 float sat(float x) { return clamp(x, 0., 1.); }
 float ss(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
-// the sonar's light, added after the water's haze so it reads through murky water: a thin bright line where its ring
-// is now, a softer band just behind, and then an outline of strength k (0 for the ground and the plants, which only
-// see the ring go by)
-vec3 sonar(vec3 p, float k) {
-  if (uSonK.x <= 0.) return vec3(0.);
-  float b = uSon.w - distance(p, uSon.xyz);
-  return vec3(.3, .9, 1.) * uSonK.x * (ss(-.5, 0., b) * (1. - ss(0., .7, b)) + ss(-1., 0., b) * (1. - ss(0., 4., b)) * .5 + step(0., b) * k * uSonK.y) * (1. - ss(90., 150., distance(uCam, p)));
-}
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
 float hs(float x) { return fract(sin(x * 127.1) * 43758.5453); }
 float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
