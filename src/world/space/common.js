@@ -43,9 +43,8 @@ export function layout() {
   const worlds = [
     W('moon', 'Ring Moon', moon.c, moon.r, 0.3, { tint: [0.47, 0.45, 0.43, 1], tint2: [0.42, 0.44, 0.50], floor: [0.74, 0.74, 0.78] }, { seed: 1 }),
     W('moon2', 'Red Moon', moon2.c, moon2.r, 0.2, { tint: [0.52, 0.27, 0.17, 1], tint2: [0.55, 0.42, 0.40], cap: [0.82, 0.86, 0.92, 0.74], floor: [0.72, 0.62, 0.6] }, { seed: 2 }),
-    // a world small enough to run round in a minute, floating just above the dark gap of the ring. Gravity 0.2 (was
-    // 0.08: a jump on foot hung about 10 s in the air and rose 23 m, far too slow; now about 4 s and 9 m, still floaty)
-    W('pebble', 'Pebble', moon.c.clone().addScaledVector(ring.u, 33.5 * KM * Math.cos(0.75)).addScaledVector(ring.v, 33.5 * KM * Math.sin(0.75)).addScaledVector(ring.n, 3.2 * KM), 450, 0.2,
+    // a world small enough to run round in a minute, floating just above the dark gap of the ring
+    W('pebble', 'Pebble', moon.c.clone().addScaledVector(ring.u, 33.5 * KM * Math.cos(0.75)).addScaledVector(ring.v, 33.5 * KM * Math.sin(0.75)).addScaledVector(ring.n, 3.2 * KM), 450, 0.08,
       { tint: [0.56, 0.47, 0.36, 0.6], tint2: [0.62, 0.56, 0.5], bands: [0, 0, 0, 0.8], floor: [0.7, 0.66, 0.6] }, { seed: 3, cell1: 240, cell2: 55, q0: 0.2, q1: 0.34 }),
     // the moon is made of cheese, after all: deep round holes
     W('cheese', 'Cheese Moon', at(-330, 260, 300), 5 * KM, 0.2,
