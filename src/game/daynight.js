@@ -57,7 +57,8 @@ export function createDayNight(laps = [0, 0]) {
   const nightHours = (latDeg) => { const c = -Math.tan(latDeg * D2R) * Math.tan(DECL); return c <= -1 ? 0 : c >= 1 ? 24 : 24 - 2 * Math.acos(c) / D2R / 15; };
 
   // once a frame. secs: the game's clock; x, z: where the duck is on the Earth; away: on another world; alt: metres
-  // above the Earth (the light hands over to space's sun from 30 to 60 km); under: the camera is under water
+  // above the Earth (the light hands over to space's sun from 30 to 60 km); under: how deep the camera is under water
+  // (metres; 0 out of it)
   function update(secs, x, z, away, alt, under) {
     x = ux(x); z = uz(z);
     if (st.hold !== null) st.offset += ((st.hold - hourAt(secs, x)) % 24 + 36) % 24 - 12;   // (a held time: the clock stands still there)
@@ -71,9 +72,10 @@ export function createDayNight(laps = [0, 0]) {
     // the light's direction: the sun or the moon, never under 3 degrees (the water's formulas divide by its height)
     if (y > -0.02) lightE.copy(sunT); else lightE.copy(sunT).multiplyScalar(-1);
     if (lightE.y < 0.05) { const h = Math.hypot(lightE.x, lightE.z) || 1, k = Math.sqrt(1 - 0.05 * 0.05) / h; lightE.set(lightE.x * k, 0.05, lightE.z * k); }
-    // (under water the night is lifted: a new game starts on the sea floor and its first minutes must stay readable;
-    // the moonlit sea is blue and dim, the glowing plankton and plants still stand out)
-    uw += ((under ? 1 : 0) - uw) * 0.08; const m2 = 1 + 1.6 * uw;
+    // (deep under water the night is lifted: a new game starts on the sea floor, about 55 m down, and its first minutes
+    // must stay readable; the moonlit sea is blue and dim, the glowing plankton and plants still stand out. Near the
+    // surface the night stays as dark as above it)
+    uw += (ss(8, 45, under || 0) - uw) * 0.08; const m2 = 1 + 1.6 * uw;
     const lr = sk * (1 - 0.06 * warm) + mk * 0.085 * m2, lg = sk * (1 - 0.42 * warm) + mk * 0.105 * m2, lb = sk * (1 - 0.72 * warm) + mk * 0.16 * m2;   // (a blue-silver moon: the ground and the paths read on a phone at night)
     // the sky's light: blue all day, rosy at dusk, deep blue at night
     const day = ss(-0.17, 0.2, y), dusk = Math.exp(-(((y + 0.03) / 0.13) ** 2)), night = ss(-0.03, -0.22, y);

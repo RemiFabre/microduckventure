@@ -92,7 +92,7 @@ void main() {
     if (hue > .9) alb = vec3(.55, .22, .75);
     alb *= (.4 + .8 * B.h) * (.5 + .9 * vAo * vAo);
     alb = mix(alb, vec3(1., .75, .6), ss(.8, 1., vAo) * .35);
-    emi = alb * (.01 + .4 * uNk.z); flu = .75; gloss = .25; bump = 1.5;   // (at night the coral fluoresces a little)
+    emi = alb * .01; flu = .75; gloss = .25; bump = 1.5;
   }
   vec3 N = normalize(qrot(vQ, normalize(on + (A.n * .85 + B.n * .65 + C.n * .45 * ss(60., 12., dist)) * bump + vec3(0., sgro, 0.))));
   vec3 L = uSun, V = normalize(uCam - vWp);
@@ -148,11 +148,6 @@ void main() {
   vec3 E = sunE(vWp.y);
   vec3 c = alb * (E * (.25 + .75 * sat(dot(n, L))) + amb(vWp, n, 1.) * 1.3);
   c += E * pow(sat(dot(n, normalize(V + L))), 24.) * 1.6 + vec3(.3, .6, .7) * pow(1. - sat(dot(n, V)), 3.) * .25;
-  // at night most fish glow: softly all over, brighter along each flank and at the eye (src/game/daynight.js)
-  if (uNk.z > .01 && fract(vSd * 5.1) < .65) {
-    float ln = ss(.032, .008, abs(vOp.y + .035)) * ss(-.30, -.14, vOp.x) * ss(.42, .26, vOp.x) + ss(.03, .012, length(vOp.xy - vec2(.36, .04)));
-    c += (vSc >= 0. ? alb * .9 : vec3(.2, .85, 1.)) * (.45 + ln * 2.6) * uNk.z;   // (the whole fish softly: far away the line is under a pixel)
-  }
   fragColor = fin(applyMedium(c, vWp));
 }`;
 const V_MANTA = /* glsl */`
@@ -207,7 +202,6 @@ void main() {
   c += E * pow(sat(dot(n, normalize(V + L))), 30.) * .5 * (.3 + ca * .5);
   vec3 sky = amb(vWp, vec3(0., 1., 0.), 1.);
   c += alb * sky * ca * .3 * (1. - top) + sky * pow(1. - ndv, 3.) * .35;
-  c += vec3(.25, .85, 1.) * ss(.78, .92, tx.a) * top * 1.8 * uNk.z;   // (at night: glowing spots on its back)
   fragColor = fin(applyMedium(c, vWp));
 }`;
 

@@ -1154,7 +1154,7 @@ async function boot() {
     { const w = goWait; if (w && (++w.n > 240 || (w.n > 2 && w.f())) && goWait === w) goWait = null; } // (a test shortcut's second step; it may set a third)
     const away = !!space.world;
     // the time of day where the duck is (src/game/daynight.js); in the petting room and on the other worlds, day
-    daynight.update(save.secs || 0, P.pos.x, P.pos.z, away || inRoom, env.alt || 0, env.under);
+    daynight.update(save.secs || 0, P.pos.x, P.pos.z, away || inRoom, env.alt || 0, env.under ? Math.max(0, -camera.position.y) : 0);
     P.pace = away && space.world.pace || 1;   // (a world built to a giant's measure: the duck moves at a giant's pace there, player.js)
     { const dry = away && !space.world.sea; if (P.dry !== dry && (space.world || null) === wasAway) P.dry = dry; }   // a lake to go down into: over it the game's y = 0 is its water's level (space.world.sea)
     // Lake Wampo opens when every gem is found (or for a test visit); the trail of star dust leads there until the duck has been
