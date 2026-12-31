@@ -834,7 +834,7 @@ async function boot() {
   }
   // the mini guide of a new game (walk, jump, the feet, the gears, the leap, the room): a newcomer only, once; never in
   // a test that starts the duck somewhere else
-  const guide = createGuide({ scene, camera, P, save, store, keys: () => wasd(), touch: () => touchUI(), busy: () => menu || inRoom || postcard.isOpen() || intro.on, away: () => !!space.world,
+  const guide = createGuide({ scene, camera, P, save, store, keys: () => wasd(), touch: () => touchUI(), busy: () => menu || inRoom || postcard.isOpen() || intro.on || ski.holdsGuide(), away: () => !!space.world, // version: ski
     fresh: !saves.hasProgress(save) && !['start', 'goto', 'at', 'pilot', 'noguide'].some((k) => params.has(k)),
     onRing() { audio.ring(rings.note(1), 0); flash.v = max(flash.v, 0.22); buzz(8); }, hideToast() { $('toast').classList.remove('on'); toast.box = null; } });
   HUD_IDS.push('guide'); // (the goal's arrow steps off its line too)

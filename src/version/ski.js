@@ -14,7 +14,7 @@
 // ============================================================================
 import * as THREE from 'three';
 import { terrain, O as TO } from '../world/terrain.js';
-import { COURSE, toCourse, fromCourse, pisteH } from './ski_course.js';
+import { COURSE, toCourse, fromCourse, pisteH, pisteSlope as pisteSlopeAt } from './ski_course.js';
 import { LAYOUT, bumps, onKicker, GATE_HALF, FINISH_S, RACK, HUT, READY } from './ski_layout.js';
 import { newSkier, stepSkier, SKI } from './ski_phys.js';
 import { patchWorld } from '../duck/duck.js';
@@ -25,7 +25,7 @@ const BIG_AIR = 1;                                // seconds off for a popped ju
 // the medals: set on runs of the physics (tools/ski/sim.mjs): a careful clean run makes bronze, a good one silver,
 // gold needs tucks on the straights, early gentle turns and the kickers popped
 export const MEDALS = [{ id: 'gold', name: 'Gold', t: 53, css: '#ffd34d' }, { id: 'silver', name: 'Silver', t: 58, css: '#d8e2ec' }, { id: 'bronze', name: 'Bronze', t: 66, css: '#d9905a' }];
-const fmt = (t) => (t >= 60 ? Math.floor(t / 60) + ':' + (t % 60).toFixed(2).padStart(5, '0') : t.toFixed(2)) + ' s';
+const fmt = (t) => (t >= 60 ? Math.floor(t / 60) + ':' + (t % 60).toFixed(2).padStart(5, '0') : t.toFixed(2) + ' s');
 
 export function createSki(ctx) {
   const { scene, player, duck, toast, save, store, touchUI, audio } = ctx;
@@ -67,7 +67,10 @@ export function createSki(ctx) {
   instanced(new THREE.DodecahedronGeometry(1, 0).scale(1.15, 0.85, 1), mat(0x6c6f78, { flatShading: true }), LAYOUT.rocks, (o, p, q, s) => { p.copy(at(o.s, o.t, 0.25 * o.sc)); q.setFromEuler(E.set(0.3, o.s, 0.2)); s.setScalar(o.sc); });
   instanced(new THREE.SphereGeometry(1, 8, 5, 0, Math.PI * 2, 0, 1.0).scale(1.05, 0.55, 0.95), mat(0xf4f7ff), LAYOUT.rocks, (o, p, q, s) => { p.copy(at(o.s, o.t, 0.5 * o.sc)); q.setFromEuler(E.set(0.3, o.s, 0.2)); s.setScalar(o.sc); });
   // moguls: soft white domes (their shape is in ski_layout.bumps)
-  instanced(new THREE.SphereGeometry(1, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xe6edf9, { roughness: 0.9 }), LAYOUT.moguls, (o, p, q, s) => { fromCourse(o.s, o.t, xz); p.set(xz[0], terrain(xz[0], xz[1]) - 0.05, xz[1]); q.identity(); s.set(o.R * 0.82, o.H * 1.05, o.R * 0.82); });
+  // (the profile of ski_layout.bumps: H cos^2(pi d / 2R), a unit dome scaled to each mogul, tilted with the piste)
+  const domePts = []; for (let i = 0; i <= 10; i++) { const d = i / 10, c = Math.cos(Math.PI * d / 2); domePts.push(new THREE.Vector2(Math.max(d, 1e-3), c * c)); }
+  domePts.push(new THREE.Vector2(1, -0.3));
+  instanced(new THREE.LatheGeometry(domePts.reverse(), 16), mat(0xdfe7f5, { roughness: 1 }), LAYOUT.moguls, (o, p, q, s) => { fromCourse(o.s, o.t, xz); p.set(xz[0], terrain(xz[0], xz[1]) - 0.02, xz[1]); q.setFromAxisAngle(new V3(-COURSE.uz, 0, COURSE.ux), -Math.atan(pisteSlopeAt(o.s))); s.set(o.R, o.H, o.R); });
   // kickers: a curved ramp of packed snow with a blue lip
   const kickGeo = (() => {
     const g = new THREE.BoxGeometry(1, 1, 1, 1, 1, 10), pa = g.attributes.position;
@@ -138,18 +141,19 @@ export function createSki(ctx) {
   // ---- the screen: a race bar at the top, a card at the finish, a prompt by the rack, two buttons while skiing
   const css = document.createElement('style');
   css.textContent = `
-#skiBar{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);display:none;gap:14px;align-items:baseline;padding:7px 16px;border-radius:14px;background:rgba(10,20,40,.55);color:#fff;font:600 15px system-ui,sans-serif;z-index:30;pointer-events:none;white-space:nowrap}
+#skiBar{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);display:none;gap:14px;align-items:baseline;padding:7px 16px;border-radius:14px;background:rgba(10,20,40,.55);color:#fff;font:600 15px system-ui,sans-serif;z-index:30;pointer-events:none;white-space:nowrap}
 #skiBar.on{display:flex}#skiBar b{font-size:24px;font-variant-numeric:tabular-nums;letter-spacing:.5px}#skiBar i{font-style:normal;opacity:.8;font-size:13px}
 #skiBar .pen{color:#ff9a7a}#skiBar .ok{color:#9be7a1}
 #skiCard{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;min-width:260px;max-width:88vw;padding:18px 22px;border-radius:18px;background:rgba(12,22,44,.86);color:#fff;font:15px system-ui,sans-serif;text-align:center;z-index:40}
 #skiCard.on{display:block}#skiCard h2{margin:0 0 4px;font-size:30px}#skiCard .med{font-size:22px;font-weight:700;margin:6px 0}#skiCard p{margin:5px 0;opacity:.92}
 #skiCard button,#skiBtns button{font:600 15px system-ui,sans-serif;border:0;border-radius:12px;padding:10px 16px;margin:8px 5px 0;background:#2f6be8;color:#fff;cursor:pointer}
-#skiCard button.plain,#skiBtns button.plain{background:rgba(255,255,255,.16)}
-#skiBtns{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(58px,calc(env(safe-area-inset-top) + 48px));display:none;flex-direction:column;z-index:31}
+#skiCard button.plain{background:rgba(255,255,255,.16)}#skiBtns button,#skiBtns button.plain{background:rgba(10,20,40,.6);border:1px solid rgba(255,255,255,.35)}
+#skiBtns{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(72px,calc(env(safe-area-inset-top) + 62px));display:none;flex-direction:column;z-index:31}
 #skiBtns.on{display:flex}#skiBtns button{margin:0 0 8px;padding:8px 12px;font-size:14px}
 #skiTip{position:fixed;left:50%;bottom:max(130px,calc(env(safe-area-inset-bottom) + 120px));transform:translateX(-50%);display:none;padding:9px 16px;border-radius:14px;background:rgba(10,20,40,.62);color:#fff;font:600 16px system-ui,sans-serif;z-index:30;pointer-events:none;text-align:center;max-width:90vw}
 #skiTip.on{display:block}#skiTip small{display:block;font-weight:400;font-size:13px;opacity:.85;margin-top:3px}
-body.m #skiBar,body.m #skiBtns,body.m #skiTip,body.m #skiCard{display:none}`;
+body.m #skiBar,body.m #skiBtns,body.m #skiTip,body.m #skiCard{display:none}
+body.skiing #goal,body.skiing #gems,body.skiing #arrow,body.skiing #arrowD,body.skiing #spd,body.skiing #gearM,body.skiing #gearTip,body.skiing #ride,body.skiing #raceChip{visibility:hidden!important}`;
   document.head.appendChild(css);
   const el = (tag, id, parent = document.body) => { const e = document.createElement(tag); if (id) e.id = id; parent.appendChild(e); return e; };
   const bar = el('div', 'skiBar'), bTime = el('b', null, bar), bGates = el('span', null, bar), bPen = el('span', null, bar), bInfo = el('i', null, bar);
@@ -247,8 +251,15 @@ body.m #skiBar,body.m #skiBtns,body.m #skiTip,body.m #skiCard{display:none}`;
     }
     K.ev.length = 0;
   }
+  // the ski area (the hut, the piste, the run-out): the game's own goal line, arrow and gear meter step aside, and its
+  // first-minute guide waits (main.js asks holdsGuide)
+  let inArea = false;
+  const holdsGuide = () => inArea;
   // ---- each frame, before player.update
   function pre(dt, I) {
+    toCourse(P.pos.x, P.pos.z, cs);
+    const area = !!K || (cs[0] > -COURSE.before - 25 && cs[0] < COURSE.L + COURSE.after + 30 && Math.abs(cs[1]) < COURSE.W + COURSE.WB + 15 && P.pos.y < pisteH(cs[0]) + 60);
+    if (area !== inArea) { inArea = area; document.body.classList.toggle('skiing', area); }
     if (tipT > 0) { tipT -= dt; if (tipT <= 0) tip.classList.remove('on'); }
     if (R.st === 'run') R.t += dt;
     if (!K) {
@@ -355,5 +366,5 @@ body.m #skiBar,body.m #skiBtns,body.m #skiTip,body.m #skiCard{display:none}`;
     }
     list.prepend(box);
   }
-  return { pre, post, dive, toStart, lab: addLab, R, get K() { return K; }, ground, LAYOUT, skisOff, MEDALS, toCourse, onKicker, rack };
+  return { pre, post, dive, toStart, holdsGuide, lab: addLab, R, get K() { return K; }, ground, LAYOUT, skisOff, MEDALS, toCourse, onKicker, rack };
 }
