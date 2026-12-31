@@ -1368,7 +1368,8 @@ async function boot() {
         // (and while they would be written over the goal's line or a button: on a phone held sideways the beacon's "19 m"
         // sat on the end of "... sea floor · 20 m"; the goal's line already says how far)
         const onHudD = !onToast && hudRects().some((b) => lx + 30 * hu > b[0] && lx - 30 * hu < b[2] && ly + 8 * hu > b[1] && ly - 8 * hu < b[3]);
-        arrowD.style.opacity = onToast || onHudD ? 0 : dim; arrowD.style.transform = `translate(${(px + ox).toFixed(1)}px,${(py + oy).toFixed(1)}px)`;
+        const onLake = !!lakeBox && lx + 30 * hu > lakeBox[0] - 6 && lx - 30 * hu < lakeBox[2] + 6 && ly + 8 * hu > lakeBox[1] - 4 && ly - 8 * hu < lakeBox[3] + 4;
+        arrowD.style.opacity = onToast || onHudD || onLake ? 0 : dim; arrowD.style.transform = `translate(${(px + ox).toFixed(1)}px,${(py + oy).toFixed(1)}px)`;
       }
       if (arrow.style.opacity === '0') arrowD.style.opacity = 0;
     } else { arrow.style.opacity = 0; arrowD.style.opacity = 0; goalAim.has = false; }
