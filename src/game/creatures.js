@@ -34,9 +34,6 @@ export const CREATURES = [
     lives: (h, s, b) => b[3] > 0.6 && h > 2.500 && s < 0.45, icon: 'M12 2.500c1.800 0 2.500 1.500 2 3.500 1 3 1 6-1 8.500-2 2.500-1 4.500 1.500 6-4 .5-6-3-4.500-6-1-2.500-1-5.500 0-8.500-.5-2 .2-3.500 2-3.500zM9.500 8 6 6.500M14.500 8 18 6.500M9.500 12.500 6 14.500M14 12.500l3.500 2' },
   { id: 'fennec', name: 'Fennec', rarity: 'rare', how: 'A tiny desert fox with giant ears', size: 1.45, r: 0.5, far: 150, n: [1, 1], go: 1.5, run: 7, step: 4, leg: 0.55, tilt: 0.9, shy: 7, low: 2,
     lives: (h, s, b) => b[3] > 0.6 && h > 6 && s < 0.4, icon: 'M12 20 6.500 13 3 3.500 10 10h4l7-6.500L17.500 13zM9.500 13.500v.01M14.500 13.500v.01M11 18h2' },
-  // night: only out at night (src/game/daynight.js); by day its cells hold what they always held
-  { id: 'hedgehog', name: 'Hedgehog', rarity: 'uncommon', how: 'Comes out at night in the green meadows', night: true, size: 1.5, r: 0.42, far: 110, n: [1, 2], go: 0.55, run: 1.8, step: 8, leg: 0.45, tilt: 0.9, shy: 3, low: 3,
-    lives: (h, s, b) => b[0] > 0.6 && h > 4 && h < 90 && s < FLAT, icon: 'M3.500 17c0-4.500 3.500-8 8-8 4 0 7 2.500 8 5.500l2 1.500-2 1.500H5c-.800 0-1.500-.300-1.500-.500zM6 11 4.500 8.500M9 9.500 8.500 6.500M12.500 9l.5-3M16 10l1.500-2.500M18 14v.01M7.500 17v2M15 17v2' },
 ];
 const N = CREATURES.length;
 
@@ -125,19 +122,6 @@ const MODELS = {
     for (const x of [-1, 1]) for (const z of [-1, 1]) { m.on(x * z > 0 ? LEG_A : LEG_B, x * 0.22, 0.55, z * 0.34); m.limb([x * 0.22, 0.6, z * 0.34], [x * 0.22, 0, z * 0.34], 0.075, 0.06, dark, 5); }
     m.on(HEAD, 0, 0.98, 0.5); m.egg(0, 1.02, 0.78, 0.17, 0.2, 0.28, dark, 8, 6, 0.35); m.egg(0, 1.21, 0.64, 0.19, 0.15, 0.19, wool, 6, 5);
     m.both((s) => m.egg(s * 0.26, 1.08, 0.66, 0.15, 0.05, 0.08, dark, 6, 4, 0, s * -0.3)); m.eyes(0.13, 1.1, 0.9, 0.05, 0.7, 0.7);
-  },
-  hedgehog(m) {
-    const quill = (n) => (n[1] > 0.3 ? [0.46, 0.36, 0.25] : [0.34, 0.26, 0.18]), tip = [0.95, 0.9, 0.8], face = [0.78, 0.63, 0.47], dark = [0.05, 0.04, 0.04];
-    m.egg(0, 0.24, -0.04, 0.27, 0.21, 0.34, quill, 9, 6);
-    // the quills: short cones out of the back, in rows, pale at their tips
-    for (let r = 0; r < 4; r++) for (let k = 0; k < 7; k++) {
-      const a = -1.25 + (k / 6) * 2.5, z = 0.18 - r * 0.15, y0 = 0.24 + 0.17 * cos(a) * (1 - 0.15 * r), x0 = 0.25 * sin(a);
-      m.limb([x0, y0, z], [x0 * 1.45, y0 + 0.1 * cos(a), z - 0.1], 0.035, 0, k & 1 ? tip : quill([0, 1, 0]), 3);
-    }
-    for (const x of [-1, 1]) for (const z of [-1, 1]) { m.on(x * z > 0 ? LEG_A : LEG_B, x * 0.15, 0.12, z * 0.16); m.limb([x * 0.15, 0.12, z * 0.16], [x * 0.16, 0, z * 0.18], 0.04, 0.035, dark, 4); }
-    m.on(HEAD, 0, 0.22, 0.24); m.egg(0, 0.21, 0.3, 0.14, 0.13, 0.15, face, 8, 5); m.limb([0, 0.19, 0.38], [0, 0.16, 0.56], 0.07, 0.02, face, 5);
-    m.egg(0, 0.16, 0.57, 0.035, 0.03, 0.03, dark, 5, 3); m.both((s) => m.egg(s * 0.09, 0.33, 0.24, 0.045, 0.05, 0.03, face, 5, 3));
-    m.shine(0.6); m.both((s) => m.egg(s * 0.075, 0.25, 0.4, 0.026, 0.026, 0.026, [0.95, 0.78, 0.35], 5, 3)); m.shine(0);   // (its eyes catch the light at night)
   },
   rabbit(m) {
     const fur = (n) => (n[1] < -0.45 ? [0.75, 0.66, 0.55] : [0.42, 0.25, 0.13]), white = [0.92, 0.9, 0.86], pink = [0.85, 0.42, 0.38];
@@ -262,12 +246,12 @@ const inVillage = (x, z) => {
 };
 // what lives in a cell: o.k = the kind (an index, -1: nothing), o.x, o.z = the middle of the group, o.n = how many
 const ORDER = { rare: 0, uncommon: 1, common: 2 }, BY = [0, 1, 2].map((r) => CREATURES.map((c, i) => i).filter((i) => ORDER[CREATURES[i].rarity] === r)), FIT = new Int8Array(N);
-export function creatureCell(cx, cz, o, night = false) {
+export function creatureCell(cx, cz, o) {
   const wx = cx & MASK, wz = cz & MASK, roll = ihash(wx, wz, 501); o.k = -1; o.cx = cx; o.cz = cz;
   const tier = roll < RARE ? 0 : roll < RARE + UNCOMMON ? 1 : roll < RARE + UNCOMMON + COMMON ? 2 : 3; if (tier > 2) return o;
   for (let t = 0; t < 6; t++) {
     const x = (cx + 0.1 + 0.8 * ihash(wx, wz, 510 + t)) * CELL, z = (cz + 0.1 + 0.8 * ihash(wx, wz, 520 + t)) * CELL, h = terrain(x, z); if (h < 0.5 || TO[4] < 0.5) continue;
-    const s = hypot(TO[1], TO[2]), b = biome(x, z); let n = 0; for (const i of BY[tier]) if (CREATURES[i].lives(h, s, b) && (night || !CREATURES[i].night)) FIT[n++] = i;
+    const s = hypot(TO[1], TO[2]), b = biome(x, z); let n = 0; for (const i of BY[tier]) if (CREATURES[i].lives(h, s, b)) FIT[n++] = i;
     if (!n || inVillage(x, z)) continue;
     const k = FIT[floor(ihash(wx, wz, 530) * n)], g = CREATURES[k].n; o.k = k; o.x = x; o.z = z; o.n = g[0] + floor(ihash(wx, wz, 531) * (g[1] - g[0] + 0.999)); return o;
   }
@@ -311,7 +295,7 @@ export function createCreatures({ scene, P, save, store, on = {} }) {
   }
   // the creatures standing well in a picture: in front, inside the frame, at least 6 % of its height tall, and not
   // behind the ground (five points along the line of sight)
-  const TALL = { rabbit: 1, sheep: 1.2, crab: 0.6, stag: 3, penguin: 1.4, walrus: 1.6, yeti: 3.4, camel: 2.6, lizard: 0.4, fennec: 1.2, hedgehog: 0.5 };
+  const TALL = { rabbit: 1, sheep: 1.2, crab: 0.6, stag: 3, penguin: 1.4, walrus: 1.6, yeti: 3.4, camel: 2.6, lizard: 0.4, fennec: 1.2 };
   const pa = new THREE.Vector3(), pb = new THREE.Vector3();
   function inView(camera, W, H) {
     const out = [], cp = camera.position;
@@ -361,7 +345,7 @@ export function createCreatures({ scene, P, save, store, on = {} }) {
     const c0 = floor(P.pos.x / CELL), c1 = floor(P.pos.z / CELL); let left = 3;
     for (let j = -WIN; j <= WIN; j++) for (let i = -WIN; i <= WIN; i++) {
       const cx = c0 + i, cz = c1 + j, e = cells[(cx & (GRID - 1)) + GRID * (cz & (GRID - 1))];
-      if (e.cx !== cx || e.cz !== cz) { if (!left) continue; left--; if (e.live) for (const o of pool) if (o.on && o.cell === e) drop(o); creatureCell(cx, cz, e, night); }
+      if (e.cx !== cx || e.cz !== cz) { if (!left) continue; left--; if (e.live) for (const o of pool) if (o.on && o.cell === e) drop(o); creatureCell(cx, cz, e); }
       if (e.k >= 0 && !e.live && hypot(e.x - P.pos.x, e.z - P.pos.z) < CREATURES[e.k].far) settle(e);
     }
   }
@@ -422,11 +406,8 @@ export function createCreatures({ scene, P, save, store, on = {} }) {
     }
   }
 
-  // quiet: nothing is noted as seen (behind the menu); isNight: the night's creatures are out. When night falls or
-  // ends, the cells with nobody standing in them are looked at again (those in sight keep theirs until left behind)
-  let night = false;
-  function update(dt, camera, { away = false, quiet = false, isNight = false } = {}) {
-    if (isNight !== night) { night = isNight; for (const e of cells) if (!e.live) e.cx = 1e9; }
+  // quiet: nothing is noted as seen (behind the menu)
+  function update(dt, camera, { away = false, quiet = false } = {}) {
     if (away || P.pos.y < -2 || P.pos.y > TOP || P.speed > 260) { if (live || group.visible) clear(); return; }
     look();
     if (!live) { group.visible = false; return; }
@@ -444,7 +425,7 @@ export function createCreatures({ scene, P, save, store, on = {} }) {
   function nearest(id, x = P.pos.x, z = P.pos.z, rings = 260) {
     const k = CREATURES.findIndex((c) => c.id === id), c0 = floor(x / CELL), c1 = floor(z / CELL), e = {}; let best = null;
     for (let r = 0; r <= rings && !(best && best.dist < (r - 1) * CELL); r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i += abs(j) === r ? 1 : max(2 * r, 1)) {
-      creatureCell(c0 + i, c1 + j, e, !!CREATURES[k].night); if (e.k !== k) continue;
+      creatureCell(c0 + i, c1 + j, e); if (e.k !== k) continue;
       const d = hypot(deltaW(e.x - x), deltaW(e.z - z)); if (!best || d < best.dist) best = { x: e.x, z: e.z, n: e.n, dist: d };
     }
     return best;
