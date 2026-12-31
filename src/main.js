@@ -558,7 +558,7 @@ async function boot() {
   function go(id) {
     let name = '';
     if (P.veh) { try { stepOut(); } catch (e) { console.warn('goto', id, e); } }
-    { const pp = space.wampo && space.wampo.pet; if (pp && pp.on) { try { pp.stop(); } catch (e) { console.warn('goto', id, e); } } if (space.scene === 'pet') space.scene = null; }   // (and its scene: away from the lake nothing clears it, and the game's words stayed hidden)
+    { const pp = space.wampo && space.wampo.pet; if (pp && pp.on) { try { pp.stop(); } catch (e) { console.warn('goto', id, e); } } }
     try {
       const v = (space.vehicles || []).find((c) => c.id === id), w = (space.places || []).find((p) => p.id === id && p.id !== 'home' && p.id !== 'hole');
       if (GO[id]) name = GO[id]();
@@ -1291,6 +1291,7 @@ async function boot() {
         : g && g.id === 'home' && P.mode === 'walk' && qs.dist > 400 ? (touchUI() ? ' · tap the stick to run' : ' · hold Shift to run') : '';
       const t = bey ? `Nothing out here · the nearest world, ${bey.name}, is behind you · <b>${kmTxt(bey.dist)}</b>` : g ? `${g.hint}${tip} · <b>${qs.dist < 1000 ? round(qs.dist) + ' m' : qs.dist < 99500 ? (qs.dist / 1000).toFixed(1) + ' km' : round(qs.dist / 1000).toLocaleString('en-US') + ' km'}</b>` : gems.count() < gems.total ? leftLine() : save.allGems && !save.lake ? (lakeNear ? `Lake Wampo · fly to the lake: follow the arrow · <b>${kmTxt(P.pos.distanceTo(space.spots.wampo))}</b>` : `Lake Wampo is open${away || P.pos.y < 9000 ? ' · fly up to space: its arrow shows the way' : ' · follow the star dust'} · <b>${kmTxt(P.pos.distanceTo(space.spots.wampo))}</b>`) : save.allGems && !save.dog ? `A big dog sleeps on the lake · <b>${kmTxt(lakeD)}</b>` : !save.allGems ? `All ${gems.total} gems` : P.size > 1.5 ? 'You found everything · <b>giant</b>' : 'You found everything · <b>tiny</b>';
       if (t !== goalText) { goalText = t; goal.innerHTML = t; if (time - nestFit.t > 0.5 || time < nestFit.t || !nestFit.left) { nestFit.t = time; fitNest(); } }
+      if (space.scene === 'pet' && !(space.world && space.world.id === 'wampo')) space.scene = null;
       body.classList.toggle('scene', !!space.scene && !menu);
       // and the words held during it wait 5 s more, so that the gem's card comes alone (a trick met in the tunnel came out
       // with it)
