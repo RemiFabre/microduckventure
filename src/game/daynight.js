@@ -7,7 +7,7 @@ import { WORLD } from '../world/terrain.js';
 // minutes for a day (a night of 4.5 to 9); ours is played in shorter visits, and the first evening should come
 // within the first visit.
 export const DAY_S = 720;
-const START_H = 10.5;            // the local time where a new game starts (morning: the first sunset about 4.5 minutes later)
+const START_H = 18.5;
 const LAT0 = -50;                // degrees: the start's latitude (z = 0)
 const DECL = -23 * Math.PI / 180;  // the sun's declination in early January
 const D2R = Math.PI / 180, TAU = Math.PI * 2;
@@ -25,6 +25,7 @@ export function createDayNight() {
   // a test or a clip may ask for a time: ?time=21.5 (local time at the start of play)
   try { const t = new URLSearchParams(location.search).get('time'); if (t !== null && isFinite(+t)) st.offset = ((+t - START_H) % 24 + 24) % 24; } catch (e) { /* no page */ }
 
+  let uw = 0;   // under water, eased
   const latAt = (z) => Math.asin(Math.sin(LAT0 * D2R - TAU * z / WORLD));
   const lonAt = (x) => TAU * x / WORLD;
   // the local time (hours) at x, for a clock of `secs`
@@ -41,8 +42,8 @@ export function createDayNight() {
   const nightHours = (latDeg) => { const c = -Math.tan(latDeg * D2R) * Math.tan(DECL); return c <= -1 ? 0 : c >= 1 ? 24 : 24 - 2 * Math.acos(c) / D2R / 15; };
 
   // once a frame. secs: the game's clock; x, z: where the duck is on the Earth; away: on another world; alt: metres
-  // above the Earth (the light hands over to space's sun from 30 to 60 km)
-  function update(secs, x, z, away, alt) {
+  // above the Earth (the light hands over to space's sun from 30 to 60 km); under: the camera is under water
+  function update(secs, x, z, away, alt, under) {
     if (st.hold !== null) st.offset += ((st.hold - hourAt(secs, x)) % 24 + 36) % 24 - 12;   // (a held time: the clock stands still there)
     st.hour = hourAt(secs, x); st.lat = latAt(z) / D2R;
     sunAt(secs, x, z, sunT);
@@ -54,10 +55,13 @@ export function createDayNight() {
     // the light's direction: the sun or the moon, never under 3 degrees (the water's formulas divide by its height)
     if (y > -0.02) lightE.copy(sunT); else lightE.copy(sunT).multiplyScalar(-1);
     if (lightE.y < 0.05) { const h = Math.hypot(lightE.x, lightE.z) || 1, k = Math.sqrt(1 - 0.05 * 0.05) / h; lightE.set(lightE.x * k, 0.05, lightE.z * k); }
-    const lr = sk * (1 - 0.06 * warm) + mk * 0.085, lg = sk * (1 - 0.42 * warm) + mk * 0.105, lb = sk * (1 - 0.72 * warm) + mk * 0.16;   // (a blue-silver moon: the ground and the paths read on a phone at night)
+    // (under water the night is lifted: a new game starts on the sea floor and its first minutes must stay readable;
+    // the moonlit sea is blue and dim, the glowing plankton and plants still stand out)
+    uw += ((under ? 1 : 0) - uw) * 0.08; const m2 = 1 + 1.6 * uw;
+    const lr = sk * (1 - 0.06 * warm) + mk * 0.085 * m2, lg = sk * (1 - 0.42 * warm) + mk * 0.105 * m2, lb = sk * (1 - 0.72 * warm) + mk * 0.16 * m2;   // (a blue-silver moon: the ground and the paths read on a phone at night)
     // the sky's light: blue all day, rosy at dusk, deep blue at night
     const day = ss(-0.17, 0.2, y), dusk = Math.exp(-(((y + 0.03) / 0.13) ** 2)), night = ss(-0.03, -0.22, y);
-    const ar = 0.075 + (1 - 0.075) * day + 0.10 * dusk, ag = 0.10 + (1 - 0.10) * day + 0.03 * dusk, ab = 0.165 + (1 - 0.165) * day + 0.02 * dusk;
+    const n0 = 1 + 1.3 * uw, ar = 0.075 * n0 + (1 - 0.075 * n0) * day + 0.10 * dusk, ag = 0.10 * n0 + (1 - 0.10 * n0) * day + 0.03 * dusk, ab = 0.165 * n0 + (1 - 0.165 * n0) * day + 0.02 * dusk;
     const lamps = ss(0.07, -0.04, y);
     // the handover to space's sun, high up (and on the worlds: always day)
     const e = away ? 0 : 1 - ss(30000, 60000, alt);
