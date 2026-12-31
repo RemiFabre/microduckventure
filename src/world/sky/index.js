@@ -58,16 +58,6 @@ void main() {
   c += (vec3(1., .86, .62) * pow(mu, 9.) * (1. - body) * 3.5 + vec3(1., .9, .75) * pow(mu, 3.) * .25) * LK;
   c = mix(c, vec3(dot(c, vec3(.3, .5, .2))) * vec3(.2, .22, .26), uGloom); // FROM LAB: storm-dark clouds
   c = applyMedium(c, vWp);
-  // at dusk and at night (src/game/daynight.js) they are lit like the sky: a body close to the sky's own tone behind
-  // them, never darker, sunset colours on their tops on the sun's side, soft blue-silver edges by the moon's light
-  float k = 1. - uNk.x;
-  if (k > .001) {
-    vec3 rd = -V, sk = skyAir(rd);
-    float tops = belly * sat(dot(N, uSunT) * .7 + .45), rim = pow(1. - sat(dot(nb, V)), 2.) * (.55 + .45 * sat(dot(N, uSun)));
-    vec3 cn = sk * (1.04 + .3 * belly) + vec3(1.7, .66, .36) * tops * uNk.y * .9
-            + vec3(.55, .66, .88) * (rim * .35 + pow(max(dot(rd, uSun), 0.), 10.) * .5) * uNk.z * (1. - uGloom);
-    c = mix(c, max(c, cn), k);
-  }
   fragColor = vec4(min(c, vec3(40.)) * a, a);
 }`;
 
