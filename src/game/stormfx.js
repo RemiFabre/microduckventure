@@ -98,10 +98,13 @@ export function createStormFx({ scene, P, storm, spout, audio, flash, G }) {
     post(fx) {
       if (st.v0 === undefined) st.v0 = fx.vignette; // (the game sets the vignette once: kept, and put back)
       const k = st.k; if (k <= 0.002 && st.lit <= 0) { if (fx.sat) fx.sat.value = 0.93; fx.tint.set(1, 1, 1); fx.vignette = st.v0; return; }
-      fx.exposure *= (1 - 0.58 * k) * (1 + 2.4 * st.lit);
+      // (at night, src/game/daynight.js, the storm darkens far less: the night is dark already, and the duck, its boat
+      // and the waves stay readable, like the moonlit sea; the lightning still lights everything up)
+      const n = GU.uNk ? GU.uNk.value.z : 0, kd = k * (1 - 0.75 * n);
+      fx.exposure *= (1 - 0.58 * kd) * (1 + 2.4 * st.lit);
       fx.tint.set(1 - 0.2 * k, 1 - 0.13 * k, 1 - 0.03 * k);           // a cold grey-blue
-      if (fx.sat) fx.sat.value = 0.93 - 0.72 * k;                      // the colours drain away
-      fx.vignette = st.v0 + 0.38 * k; fx.bloom = fx.bloom * (1 - 0.3 * k);
+      if (fx.sat) fx.sat.value = 0.93 - 0.72 * k * (1 - 0.4 * n);      // the colours drain away
+      fx.vignette = st.v0 + 0.38 * kd; fx.bloom = fx.bloom * (1 - 0.3 * k);
     },
   };
   return api;
