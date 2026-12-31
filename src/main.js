@@ -9,7 +9,6 @@ import { G, lightUniforms, SUN0 } from './core/shaderlib.js';
 import { createDayNight } from './game/daynight.js';
 import { createFireflies } from './game/fireflies.js';
 import { createLanterns } from './game/lanterns.js';
-import { createHeadLamp } from './game/headlamp.js';
 import { createInput } from './core/input.js';
 import { createAudio } from './core/audio.js';
 import { makeNoiseTextures, chooseOrigin, terrain, O as TO, HALFW, wrapW, deltaW, setGround, pitDark, PIT } from './world/terrain.js';
@@ -19,6 +18,7 @@ import { createSecret } from './game/secret.js';
 import { createPostcard } from './game/postcard.js';
 import { createTricks } from './game/tricks.js';
 import { createCreatures } from './game/creatures.js';
+import { createSonar, SEA } from './game/sonar.js';
 import { createJournal } from './game/journal.js';
 import { createStorm } from './game/storm.js';
 import { createDucklings } from './game/ducklings.js';
@@ -97,7 +97,6 @@ async function boot() {
   await say('Growing kelp', 0.6);
   await loadDuckAsset();
   const duck = createDuck(); scene.add(duck.root);
-  const headLamp = createHeadLamp(wctx, duck);   // in the dark, a lamp on the duck's head turns on by itself
   duck.setGait(realWalk);
 
   // ---- sound (built on the first gesture)
@@ -174,7 +173,7 @@ async function boot() {
   let resumeAt = Array.isArray(save.at) && save.at.length === 5 && save.at.every((v, i) => (i === 4 ? typeof v === 'string' : Number.isFinite(v))) ? save.at : null;
   const quest = createQuest({ scene, duck, makeIcon: makePartIcon, extra: { giant: space.goal, reactor: (space.spots && space.spots.reactor) || space.goal } });
   let homeSet = false, wraps = 0, gearTold = false, blockT = 0, wasAway = null, gearPop = 0; const shiftTip = { t: '', until: 0 };
-  const WARP = (q, t) => { player.warp(q, t); SUN0.applyQuaternion(q).normalize(); G.uSun.value.applyQuaternion(q).normalize(); quest.warped(q, t); rings.warped(q, t); gems.warped(q, t); ducklings.warped(q, t); nest.warped(q, t); lastCam.applyQuaternion(q).add(t); space.warped(q, t); warps++; };
+  const WARP = (q, t) => { player.warp(q, t); SUN0.applyQuaternion(q).normalize(); G.uSun0.value.applyQuaternion(q).normalize(); G.uSun.value.applyQuaternion(q).normalize(); quest.warped(q, t); rings.warped(q, t); gems.warped(q, t); ducklings.warped(q, t); nest.warped(q, t); lastCam.applyQuaternion(q).add(t); space.warped(q, t); warps++; };
   let warps = 0;
   if (space.setFound) space.setFound(save.places || []);
   space.onFound = (p) => { save.places = [...new Set([...(save.places || []), p.id])]; store(save); toast(p.name, p.kind === 'hole' ? 'Its pull grows as you come near · a feather' : 'You can land on it · a feather', 3600); audio.pickup(aState.medium === 'water' ? 0 : -2); feathers(true); };
@@ -515,8 +514,9 @@ async function boot() {
   $('tricksBtn').onclick = () => { $('tricks').classList.add('on'); $('tricks').scrollTop = 0; }; $('tricksClose').onclick = () => $('tricks').classList.remove('on');
   addEventListener('keydown', (e) => { if (e.code === 'Escape') $('tricks').classList.remove('on'); });
   const showCreatures = () => { const n = `${creatures.count} of ${creatures.total}`; $('creaturesBtn').textContent = 'Creatures · ' + n; $('creaturesBtn').style.display = creatures.count ? '' : 'none'; $('creaturesN').textContent = n + (creatures.photos ? ' · ' + creatures.photos + ' in your album' : ''); $('creaturesList').innerHTML = creatures.html();
-    const intro = $('creaturesIntro'); if (intro) intro.textContent = (creatures.extra.length ? "They live on the Earth's lands and on the other worlds." : "They live on the Earth's lands.") + ' Come close to one to add it to the list; take a postcard of it (the camera button) for your album.'; };
+    const intro = $('creaturesIntro'); if (intro) intro.textContent = (creatures.extra.length > SEA.length ? "They live on the Earth's lands, in its sea and on the other worlds." : "They live on the Earth's lands and in its sea.") + ' Come close to one to add it to the list; take a postcard of it (the camera button) for your album.'; };
   const creatures = createCreatures({ scene, P, save, store, on: { change: () => showCreatures(), first(c, n, total) { tel.ev('creature', c.id); toastLater('New creature: ' + c.name, n + ' of ' + total + ' · ' + c.rarity + ' · it is in your journal', 3000); } } });
+  creatures.extend(SEA); // (the sea's, noted by the sonar: src/game/sonar.js)
   if (params.get('creatures') === 'all') for (const c of creatures.list) creatures.hit(c.id, true); // (tests: all of them seen, without the words)
   showCreatures();
   $('creaturesBtn').onclick = () => { $('creatures').classList.add('on'); $('creatures').scrollTop = 0; }; $('creaturesClose').onclick = () => $('creatures').classList.remove('on');
@@ -570,8 +570,10 @@ async function boot() {
     const wd = (space.worlds || []).find((w) => w.id === worldId); if (!wd || !spot) return false;
     unlock(4); space.toLocal(tw.copy(wd.c)); tv.copy(spot).sub(tw).normalize(); // the way up there
     tw.set(1, 0, 0).addScaledVector(tv, -tv.x).normalize(); // a way along the ground
-    tv.multiplyScalar(h).addScaledVector(tw, h * 0.8).add(spot);
-    player.place(tv.x, tv.z, tv.y); hold('jet'); P.yaw = P.cam.yaw = face(spot.x, spot.z); P.pitch = -0.9; return true; // (looking down at it: 0.8 h to the side, h up)
+    tv.multiplyScalar(h).addScaledVector(tw, h * 2.2).add(spot);
+    // (level, facing it, h up and 2.2 h to the side: the spot shows about a quarter of the way down the picture. Nose
+    // down, 0.8 h to the side, the duck flew ahead into the ground at its cruising pace, which looked like sinking)
+    player.place(tv.x, tv.z, tv.y); hold('jet'); P.yaw = P.cam.yaw = face(spot.x, spot.z); return true;
   };
   const GO = {
     spout() { const s = storm.home; unlock(2); save.ride = 2; save.sky = 0; store(save); applyParts(); onEarth(s.x, 2, s.z, () => labRides.toSpout()); return 'The waterspout'; }, // FROM LAB
@@ -993,6 +995,12 @@ async function boot() {
   addEventListener('keydown', (e) => { if (e.code === 'Escape') { const p = ['about', 'opts', 'games'].find((id) => $(id).classList.contains('on')); if (p) panel(p, false); } });
 
   let inRoom = false, room = null;
+  // ---- the sonar (src/game/sonar.js, after "Sonar Trails", a player's version): key P or its button, in the sea only.
+  // can(): 2 in the sea (under water, swimming, or in the boat: its height over the water under it, swells and all), 1
+  // out of it for a moment (a leap, a beach: a ring already out runs on), 0 gone from the sea (flying, space, a room, a menu)
+  const sonar = createSonar({ scene, P, life, audio, btn: $('sonar'), sound: () => soundOn, saw: (id) => creatures.hit(id),
+    can: () => menu || inRoom || intro.on || space.world || space.scene || P.dry || P.sky || P.mode === 'fly' || P.mode === 'jet' ? 0
+      : !journal.isOpen() && !postcard.isOpen() && P.pos.y < (P.mode === 'boat' ? P.water + 4 : 0.6) && terrain(P.pos.x, P.pos.z) < -1.5 ? 2 : 1 });
   const lookStore = { get() { try { return JSON.parse(sget('duckventure.look.v1') || 'null'); } catch { return null; } } };
   const roomCtx = { THREE, renderer, canvas, createDuck, lookStore, lightUniforms, audio: { context: () => audio.context(), get out() { return audio.out; } }, quality: { tier: Q.roomTier }, ui: $('ui'), requestExit: () => exitRoom() };
   const roomSize = () => { const s = gl.st, k = Math.min(1, Math.sqrt((Q.soft ? Math.max(s.W * s.H, 3e5) : Q.cls >= 5 ? 1280 * 720 : Q.mob ? 1600 * 900 : 2560 * 1440) / (s.DW * s.DH))); const w = Math.max(2, Math.round(s.DW * k)), h = Math.max(2, Math.round(s.DH * k)); renderer.setSize(w, h, false); return [w, h]; };
@@ -1289,8 +1297,6 @@ async function boot() {
       hemi.groundColor.copy(hemi.color).multiplyScalar(0.35);
     } else { sun.color.setRGB(1.7 * 2.4, 1.6 * 2.4, 1.45 * 2.4); hemi.color.setRGB(0.8, 1.1, 1.5); hemi.groundColor.setRGB(0.45, 0.42, 0.36); }
     { const L = daynight.st.light, A = daynight.st.amb; sun.color.r *= L[0]; sun.color.g *= L[1]; sun.color.b *= L[2]; hemi.color.r *= A[0]; hemi.color.g *= A[1]; hemi.color.b *= A[2]; hemi.groundColor.r *= A[0]; hemi.groundColor.g *= A[1]; hemi.groundColor.b *= A[2]; }   // (day and night)
-    headLamp.update(dt, P, daynight.st.lamps, away || inRoom || !duck.root.visible);   // (src/game/headlamp.js)
-    { const k = headLamp.on; hemi.color.r += 0.05 * k; hemi.color.g += 0.045 * k; hemi.color.b += 0.035 * k; }   // (the lamp's spill on the duck itself)
     sun.position.copy(P.pos).addScaledVector(sunV, 50); sun.target.position.copy(P.pos);
     lightUniforms.uSunCol.value.copy(sun.color); lightUniforms.uSkyCol.value.copy(hemi.color); lightUniforms.uGroundCol.value.copy(hemi.groundColor);
 
@@ -1304,6 +1310,7 @@ async function boot() {
     camVel.copy(camera.position).sub(lastCam).multiplyScalar(1 / dt); if (camVel.lengthSq() > 1e6) camVel.set(0, 0, 0); lastCam.copy(camera.position);
     G.uDuck.value.set(P.pos.x, P.pos.y, P.pos.z, 0.95 * P.size); G.uDuckVel.value.copy(P.vel);
     const under = camera.position.y < 0 && !away;
+    sonar.update(dt);
     { const cy = camera.position.y; camera.near = under ? 0.25 : max(clamp(0.25 + (cy - 20) * 0.01, 0.25, 1.5), 0.2 * P.size); camera.far = under ? 420 : cy > 9000 || away ? 4e6 : 70000 + cy * 4; camera.updateProjectionMatrix(); }
     if (!away) { sea.update(dt, camera, camVel); life.update(dt, camera, P); flora.update(dt, camera, P, env); } else flora.group.visible = false; // sea pass
     if (dress && dress.update) dress.update(dt, G.uTime.value, 0);
@@ -1711,7 +1718,7 @@ async function boot() {
   const DV = window.DV;
   DV.guide = guide; DV.light = light; DV.lookShop = lookShop; DV.boatCam = BOAT_CAM; // (the boat's camera, for the tests' frames)
   // tests and clips: DV.time(21) sets the local time where the duck is; DV.time(21, true) holds it there
-  DV.headLamp = headLamp; DV.daynight = daynight; DV.time = (h, hold) => { daynight.hold(); daynight.set(h, save.secs || 0, P.pos.x); if (hold) daynight.hold(h); return daynight.hour; };
+  DV.daynight = daynight; DV.time = (h, hold) => { daynight.hold(); daynight.set(h, save.secs || 0, P.pos.x); if (hold) daynight.hold(h); return daynight.hour; };
   DV.motes = motes; DV.fireflies = fireflies; DV.lanterns = lanterns; // sea pass
   DV.intro = intro;
   if (soundOn) audio.prepare(); // (the sound's graph is built here, behind the loading screen; the first tap only resumes it)
