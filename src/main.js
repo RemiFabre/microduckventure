@@ -8,6 +8,7 @@ import { browserName, measureRefresh, snapRefresh, recheckRefresh } from './core
 import { G, lightUniforms, SUN0 } from './core/shaderlib.js';
 import { createDayNight } from './game/daynight.js';
 import { createFireflies } from './game/fireflies.js';
+import { createLanterns } from './game/lanterns.js';
 import { createInput } from './core/input.js';
 import { createAudio } from './core/audio.js';
 import { makeNoiseTextures, chooseOrigin, terrain, O as TO, HALFW, wrapW, deltaW, setGround, pitDark, PIT } from './world/terrain.js';
@@ -88,6 +89,7 @@ async function boot() {
   const flora = createFlora(wctx); // sea pass
   const motes = createMotes({ ...wctx, sea }); // sea pass
   const fireflies = createFireflies(wctx);   // at dusk and at night, over the land
+  const lanterns = createLanterns(wctx, land, terrain);   // sky lanterns rising from the villages at night
   const env = { alt: 0, under: true, space: 0, size: 1, mode: 'walk', dt: 0, home: new THREE.Vector3() };
   const solidList = []; let nFixed = 0; // the first nFixed are the landmarks; the big rocks near the duck follow
   await say('Growing kelp', 0.6);
@@ -1282,6 +1284,7 @@ async function boot() {
     env.alt = away ? space.earthAlt : camera.position.y + (space.earthAlt - P.pos.y); env.under = under; env.size = P.size; env.mode = P.mode; env.dt = dt;
     motes.update(dt, camera, P, env); // sea pass
     fireflies.update(daynight.st.lamps, away || inRoom, camera.position.y, away ? 0 : terrain(camera.position.x, camera.position.z));
+    lanterns.update(dt, daynight.st.lamps, away || inRoom, env.under, camera.position);
     env.space = sstep(9000, 30000, env.alt); G.uSpace.value = env.space;
     G.uCurve.value = 1 / (2 * 600000) * sstep(1500, 12000, env.alt); // the horizon starts to curve high up
     sky.update(dt, camera, P, env); if (!away) land.update(dt, camera, P, env); space.update(dt, camera, P, env);
@@ -1682,7 +1685,7 @@ async function boot() {
   DV.guide = guide; DV.light = light; DV.lookShop = lookShop;
   // tests and clips: DV.time(21) sets the local time where the duck is; DV.time(21, true) holds it there
   DV.daynight = daynight; DV.time = (h, hold) => { daynight.hold(); daynight.set(h, save.secs || 0, P.pos.x); if (hold) daynight.hold(h); return daynight.hour; };
-  DV.motes = motes; DV.fireflies = fireflies; // sea pass
+  DV.motes = motes; DV.fireflies = fireflies; DV.lanterns = lanterns; // sea pass
   if (soundOn) audio.prepare(); // (the sound's graph is built here, behind the loading screen; the first tap only resumes it)
   await say('Letting the light in', 0.95);
   // draw the first frames behind the menu so shaders are compiled before the reveal
