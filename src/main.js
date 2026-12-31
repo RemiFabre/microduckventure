@@ -317,7 +317,7 @@ async function boot() {
       return { gems: Object.keys(save.gems || {}).slice(0, 16), journal: creatures.count || 0, photos: creatures.photos || 0, tricks: tricks.count || 0,
         q: Q.auto ? 'auto' : ['high', 'mid', 'low'][Q.tier] || 'auto', fps: ds > 0 ? Math.round((1000 * dn) / ds) : undefined, ...telPerf() };
     },
-    live: (n) => { const el = $('liveNow'); if (!el) return; el.style.display = n >= 2 ? '' : 'none'; if (n >= 2) el.innerHTML = `<b>${n.toLocaleString('en-US')}</b> playing now`; } });
+    live: (n) => { const el = $('liveNow'); if (!el) return; el.style.display = n >= 1 ? '' : 'none'; if (n >= 1) el.innerHTML = `<b>${n.toLocaleString('en-US')}</b> playing now`; } });
   if (!telBlocked() && shareOn()) setTimeout(function liveLoop() { if (menu) tel.askLive(); setTimeout(liveLoop, 30000); }, 3000);
   const gems = createGems({ scene, on: {
     got(d, n) {
