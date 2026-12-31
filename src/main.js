@@ -113,7 +113,7 @@ async function boot() {
   const toast = (t, sub, ms = 3600) => {
     if (performance.now() < lakeQuiet && !lakeWord(t)) { laterQ.push([t, sub, ms, null, performance.now() + 12000]); return; }
     if (sceneHold) { laterQ.push([t, sub, ms, null, performance.now() + 12000]); return; }
-    if (nyBig()) { laterQ.push([t, sub, ms, null, performance.now() + 25000]); return; }
+    if (nyBig()) { laterQ.push([t, sub, ms, null, performance.now() + 40000]); return; }
     toast.last = [t, sub, ms];
     // (toast.poke: the ducklings are counted on the next frame, so their line joins the words at once)
     const e = $('toast'); e.innerHTML = t + (sub ? `<small>${sub}</small>` : ''); e.dataset.low = ''; e.dataset.duck = ''; toast.poke = true; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => { e.classList.remove('on'); toast.box = null; }, ms);
@@ -129,7 +129,7 @@ async function boot() {
   { const now = toast; setInterval(() => {
     let on = $('toast').classList.contains('on');
     // (words already on the screen when the New Year's big words come go back in the line, first, and come after them)
-    if (on && nyBig() && toast.last) { laterQ.unshift([...toast.last, null, performance.now() + 25000]); laterNow = null; clearTimeout(toast.t); $('toast').classList.remove('on'); toast.box = null; on = false; }
+    if (on && nyBig() && toast.last) { laterQ.unshift([...toast.last, null, performance.now() + 40000]); laterNow = null; clearTimeout(toast.t); $('toast').classList.remove('on'); toast.box = null; on = false; }
     if (laterNow && (!on || $('toast').dataset.low !== '1')) { if (on && performance.now() - laterNow.t < 1500 && !laterNow.q[5]) { laterNow.q[5] = 1; laterQ.unshift(laterNow.q); } laterNow = null; }   // (put back once at most: "New trick: Mach 1" came 4 times, cut short by each speed card)
     for (let i = laterQ.length - 1; i >= 0; i--) if (isStale(laterQ[i])) laterQ.splice(i, 1);   // (gone stale: see toast)
     const k = performance.now() < lakeQuiet ? laterQ.findIndex((q) => lakeWord(q[0])) : 0;
