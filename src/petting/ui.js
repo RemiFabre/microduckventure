@@ -85,7 +85,6 @@ const CSS = `
 .pr .hint{left:0;right:min(372px,43%)}
 }
 @media (min-aspect-ratio:1/1) and (max-height:430px){.pr .dock{gap:6px}.pr .row{padding:6px 8px;gap:3px}.pr .line{min-height:40px}.pr .tab{height:40px}.pr .hint{display:none}}
-@media (min-aspect-ratio:1/1) and (max-height:560px){.pr .dock{top:calc(max(10px,env(safe-area-inset-top)) + 52px);bottom:max(10px,env(safe-area-inset-bottom));transform:none;justify-content:center}.pr .tabs{flex:none}.pr .row{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}.pr .row>*{flex-shrink:0}.pr .row::-webkit-scrollbar{display:none}}
 `;
 const I = {
   back: 'M15 5l-7 7 7 7',

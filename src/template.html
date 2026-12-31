@@ -367,6 +367,15 @@ body.t #stickRest { display: block; }
 .pl.nw i { border-bottom-color: #ffd36b; filter: drop-shadow(0 0 4px #fc68); }
 /* the menu button says what it does: pause */
 #menuBtn .cap, #sizeBtn .cap { position: absolute; top: 100%; margin-top: .25em; font: 700 calc(11 * var(--u))/1 system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #fff; opacity: .85; text-shadow: 0 1px 3px #0009; pointer-events: none; }
+/* a window under about 1250 px wide (half a screen, a tablet): the goal line, centred, ran under the round buttons on
+   the left and lost its first words. It stays clear of them and wraps; the gem count steps down under it (--goalX:
+   fitNest). The phone layouts below have their own grid */
+@media (min-width: 761px) and (min-height: 461px) {
+  #goal { width: max-content; max-width: min(84vw, 100vw - 32.6 * var(--b)); box-sizing: border-box; white-space: normal; text-align: center; text-wrap: balance; }
+  #goal.two { border-radius: 1.2em; }
+  #gems { top: calc(max(.7em, env(safe-area-inset-top)) + 3.1em + var(--goalX, 0px)); }
+  #gemPanel { top: calc(max(.7em, env(safe-area-inset-top)) + 5.6em + var(--goalX, 0px)); }
+}
 #top { display: contents; }
 @media (max-width: 760px), (max-height: 460px) {
   #menuBtn { width: 6.6em; border-radius: 999px; grid-auto-flow: column; justify-content: center; align-content: center; gap: .35em; }

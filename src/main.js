@@ -1034,11 +1034,15 @@ async function boot() {
   // In a window half a screen wide the goal line, centred, ran under the Customize button and lost its distance. The
   // button then says less: two short lines, then only its icon. Its left edge at each of the three is measured once per
   // window size (the phone's own layout aside); the goal line is read at most twice a second, when its words change.
-  const NEST_FIT = ['', 'short', 'icon'], nestFit = { left: null, lvl: 0, t: -1 };
+  const NEST_FIT = ['', 'short', 'icon'], nestFit = { left: null, lvl: 0, t: -1, x: 0 };
   addEventListener('resize', () => { nestFit.left = null; nestFit.t = -1; clearTimeout(nestFit.later); nestFit.later = setTimeout(fitNest, 250); });
   function fitNest() {
     const n = $('nest'); if (!n) return;
     if (innerWidth <= 760) { if (nestFit.lvl) { nestFit.lvl = 0; n.dataset.fit = ''; } return; }
+    // a goal line on more than one line (a narrow window) moves the gem count down by what it grew
+    { const g = goal.getBoundingClientRect(), c = getComputedStyle(goal), lh = parseFloat(c.lineHeight) || 1.4 * parseFloat(c.fontSize);
+      const x = g.width < 2 ? 0 : Math.round(g.height - lh - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom)), two = x > 2;
+      if (two !== goal.classList.contains('two') || (two && x !== nestFit.x)) { nestFit.x = two ? x : 0; goal.classList.toggle('two', two); document.documentElement.style.setProperty('--goalX', nestFit.x + 'px'); } }
     if (!nestFit.left) {
       const L = NEST_FIT.map((f) => { n.dataset.fit = f; const r = n.getBoundingClientRect(); return r.width > 2 ? r.left : null; });
       n.dataset.fit = NEST_FIT[nestFit.lvl]; if (L.includes(null)) return; nestFit.left = L;
@@ -1328,7 +1332,7 @@ async function boot() {
         : g && g.id === 'home' && P.size < 1.5 ? (touchUI() ? ' · as a giant: the size button' : ' · as a giant: key G')
         : g && g.id === 'home' && P.mode === 'walk' && qs.dist > 400 ? (touchUI() ? ' · tap the stick to run' : ' · hold Shift to run') : '';
       const t = bey ? `Nothing out here · the nearest world, ${bey.name}, is behind you · <b>${kmTxt(bey.dist)}</b>` : g ? `${g.hint}${tip} · <b>${qs.dist < 1000 ? round(qs.dist) + ' m' : qs.dist < 99500 ? (qs.dist / 1000).toFixed(1) + ' km' : round(qs.dist / 1000).toLocaleString('en-US') + ' km'}</b>` : gems.count() < gems.total ? leftLine() : save.allGems && !save.lake ? (lakeNear ? `Lake Wampo · fly to the lake: follow the arrow · <b>${kmTxt(P.pos.distanceTo(space.spots.wampo))}</b>` : `Lake Wampo is open${away || P.pos.y < 9000 ? ' · fly up to space: its arrow shows the way' : ' · follow the star dust'} · <b>${kmTxt(P.pos.distanceTo(space.spots.wampo))}</b>`) : save.allGems && !save.dog ? `A big dog sleeps on the lake · <b>${kmTxt(lakeD)}</b>` : !save.allGems ? `All ${gems.total} gems` : !save.got.giant ? 'You found everything' : P.size > 1.5 ? `You found everything · ${touchUI() ? 'tap <b>Tiny</b>' : 'press <b>G</b>'} to be small again` : `You found everything · ${touchUI() ? 'tap <b>Giant</b>' : 'press <b>G</b>'} to grow big`;
-      if (t !== goalText) { goalText = t; goal.innerHTML = t; if (time - nestFit.t > 0.5 || time < nestFit.t || !nestFit.left) { nestFit.t = time; fitNest(); } }
+      if (t !== goalText) { goalText = t; goal.innerHTML = t; if (time - nestFit.t > 0.5 || time < nestFit.t || !nestFit.left) { nestFit.t = time; fitNest(); } else { clearTimeout(nestFit.later); nestFit.later = setTimeout(fitNest, 600); } }
       if (space.scene === 'pet' && !(space.world && space.world.id === 'wampo')) space.scene = null;
       body.classList.toggle('scene', !!space.scene && !menu);
       if (space.scene && !sceneWas && laterNow && $('toast').classList.contains('on') && $('toast').dataset.low === '1') { laterQ.unshift(laterNow.q); laterNow = null; clearTimeout(toast.t); $('toast').classList.remove('on'); toast.box = null; }
