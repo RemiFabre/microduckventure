@@ -32,7 +32,7 @@ import { createLand } from './world/land/index.js';
 import * as realWalk from './world/land/gait.js';
 import { createSpace } from './world/space/index.js';
 import { loadDuckAsset, createDuck, makePartIcon } from './duck/duck.js';
-import { createPlayer, SPEED, GIANT } from './game/player.js';
+import { createPlayer, SPEED, GIANT, BOAT_CAM } from './game/player.js';
 import { createQuest, PARTS } from './game/quest.js';
 import { INV_KEY, INTRO_KEY } from './core/settings.js';
 import { createIntro, INTRO_AWAY } from './game/intro.js';
@@ -514,7 +514,7 @@ async function boot() {
   $('tricksBtn').onclick = () => { $('tricks').classList.add('on'); $('tricks').scrollTop = 0; }; $('tricksClose').onclick = () => $('tricks').classList.remove('on');
   addEventListener('keydown', (e) => { if (e.code === 'Escape') $('tricks').classList.remove('on'); });
   const showCreatures = () => { const n = `${creatures.count} of ${creatures.total}`; $('creaturesBtn').textContent = 'Creatures · ' + n; $('creaturesBtn').style.display = creatures.count ? '' : 'none'; $('creaturesN').textContent = n + (creatures.photos ? ' · ' + creatures.photos + ' in your album' : ''); $('creaturesList').innerHTML = creatures.html();
-    const intro = $('creaturesIntro'); if (intro) intro.textContent = (creatures.extra.length > SEA.length ? "They live on the Earth's lands, in its sea and on the other worlds." : "They live on the Earth's lands and in its sea.") + ' Come close to one to add it to the list; take a postcard of it (the camera button) for your album.'; };
+    const intro = $('creaturesIntro'); if (intro) intro.textContent = (creatures.extra.length ? "They live on the Earth's lands and on the other worlds." : "They live on the Earth's lands.") + ' Come close to one to add it to the list; take a postcard of it (the camera button) for your album.'; };
   const creatures = createCreatures({ scene, P, save, store, on: { change: () => showCreatures(), first(c, n, total) { tel.ev('creature', c.id); toastLater('New creature: ' + c.name, n + ' of ' + total + ' · ' + c.rarity + ' · it is in your journal', 3000); } } });
   creatures.extend(SEA); // (the sea's, noted by the sonar: src/game/sonar.js)
   if (params.get('creatures') === 'all') for (const c of creatures.list) creatures.hit(c.id, true); // (tests: all of them seen, without the words)
@@ -570,8 +570,10 @@ async function boot() {
     const wd = (space.worlds || []).find((w) => w.id === worldId); if (!wd || !spot) return false;
     unlock(4); space.toLocal(tw.copy(wd.c)); tv.copy(spot).sub(tw).normalize(); // the way up there
     tw.set(1, 0, 0).addScaledVector(tv, -tv.x).normalize(); // a way along the ground
-    tv.multiplyScalar(h).addScaledVector(tw, h * 0.8).add(spot);
-    player.place(tv.x, tv.z, tv.y); hold('jet'); P.yaw = P.cam.yaw = face(spot.x, spot.z); P.pitch = -0.9; return true; // (looking down at it: 0.8 h to the side, h up)
+    tv.multiplyScalar(h).addScaledVector(tw, h * 2.2).add(spot);
+    // (level, facing it, h up and 2.2 h to the side: the spot shows about a quarter of the way down the picture. Nose
+    // down, 0.8 h to the side, the duck flew ahead into the ground at its cruising pace, which looked like sinking)
+    player.place(tv.x, tv.z, tv.y); hold('jet'); P.yaw = P.cam.yaw = face(spot.x, spot.z); return true;
   };
   const GO = {
     spout() { const s = storm.home; unlock(2); save.ride = 2; save.sky = 0; store(save); applyParts(); onEarth(s.x, 2, s.z, () => labRides.toSpout()); return 'The waterspout'; }, // FROM LAB
@@ -1711,7 +1713,7 @@ async function boot() {
     perfGet() { const n = min(perf.n, 4096), a = Array.from(perf.list.subarray(0, n)).sort((x, y) => x - y); return { n, avg: perf.sum / max(perf.n, 1), p50: a[n >> 1], p99: a[min(n - 1, Math.floor(n * 0.99))], max: perf.max }; } };
 
   const DV = window.DV;
-  DV.guide = guide; DV.light = light; DV.lookShop = lookShop;
+  DV.guide = guide; DV.light = light; DV.lookShop = lookShop; DV.boatCam = BOAT_CAM; // (the boat's camera, for the tests' frames)
   // tests and clips: DV.time(21) sets the local time where the duck is; DV.time(21, true) holds it there
   DV.daynight = daynight; DV.time = (h, hold) => { daynight.hold(); daynight.set(h, save.secs || 0, P.pos.x); if (hold) daynight.hold(h); return daynight.hour; };
   DV.motes = motes; DV.fireflies = fireflies; DV.lanterns = lanterns; // sea pass
