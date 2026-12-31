@@ -173,7 +173,7 @@ async function boot() {
   }
   const goalAim = { s: 0 }, topAim = { s: 0 }, topV = new THREE.Vector3();
   const placeEls = new Map(), NEST_PL = { id: '_kids' }, LAKE_PL = { id: '_lake' }, faceV = new THREE.Vector3();
-  const HUD_IDS = ['toast', 'verHud', 'goal', 'gems', 'snd', 'menuBtn', 'shot', 'jrn', 'nest', 'sizeBtn', 'ride', 'rideOff', 'look', 'jump', 'stickRest', 'gearTip', 'spd', 'gearM', 'stick', 'labSmoke', 'labPill'];
+  const HUD_IDS = ['toast', 'verHud', 'goal', 'gems', 'snd', 'menuBtn', 'shot', 'jrn', 'nest', 'sizeBtn', 'ride', 'rideOff', 'look', 'jump', 'kick', 'stickRest', 'gearTip', 'spd', 'gearM', 'stick', 'labSmoke', 'labPill'];
   const hudBox = { t: -1, r: [] }, RING_HUD = ['ride', 'rideOff', 'gems', 'goal', 'nest', 'sizeBtn', 'gearTip']; let hudSent = -1;
   let lakeBox = null, nestBox = null;
   const hudRects = () => {
@@ -391,7 +391,7 @@ async function boot() {
   // FROM LAB: the waterspout under the storm cloud, comet surfing in space (game/rides.js)
   labRides = createRides({ scene, P, player, boat, duck, storm, space, camera, save, audio, toast, buzz, flash, G, applyParts: () => applyParts(), moorBoat: () => moorBoat(), touchUI: () => touchUI() });
   // LAB: the experiments (waterspout, comet surfing, manta, stunt park, sky sea, ghost race) and the jump menu
-  const ball = createBeachBall({ scene, camera, P, player, land, quest, ramps, life, space, save, store, audio, toast, buzz, touchUI: () => touchUI(), keys: () => wasd(), isMenu: () => menu });
+  const ball = createBeachBall({ scene, camera, P, player, land, quest, ramps, life, space, save, store, audio, toast, buzz, touchUI: () => touchUI(), keys: () => wasd(), isMenu: () => menu, gl });
   if (onBeach) ball.start(); if (!testStart) ball.welcome(onBeach);
   lab = createLab({ ball, scene, P, player, quest, boat, rings, ramps, life, duck, createDuck, lookShop, isMenu: () => menu, audio, toast, buzz, flash, terrain, G, space, camera, save, storm, rides: labRides, goto: (id) => go(id), applyParts: () => applyParts(), moorBoat: () => moorBoat(), start: (st) => start(st), touchUI: () => touchUI(), $, ui: (m) => ui(m), play: () => $('go').click(), skipGuide: () => guide.skip() });
   gems.put('current', { x: storm.home.x, z: storm.home.z, y: storm.home.y + 10, zone: 3000, beamH: -430, mag: 60, r: 5 });
@@ -1176,6 +1176,7 @@ async function boot() {
     if ((space.world || null) !== wasAway) { wasAway = space.world || null; if (wasAway) tel.ev('enter', 'world:' + wasAway.id); setGround(away ? space.world.ground : null); P.dry = away; P.grav = away ? space.world.g : 1; quest.away = away; rings.mesh.visible = !away; boat.group.visible = ramps.group.visible = false; life.group.visible = !away; spray.mesh.visible = !away; }
     carsNear(I);
     petDog(I);
+    ball.kick(I, I === input.state);
     if (P.veh && P.sizeT > 1.5) stepOut();
     if (PIT && !away && P.mode === 'walk' && P.size < 1.5 && save.gems.pressure) {
       const dx = deltaW(P.pos.x - PIT.x), dz = deltaW(P.pos.z - PIT.z), r = hypot(dx, dz);

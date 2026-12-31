@@ -311,7 +311,7 @@ export function createLab(ctx) {
     ...(ctx.goto ? [{ id: 'allplaces', group: 'The game\'s content', name: 'Every place', note: 'The worlds and the places, to jump to (also the T key)', stay: true, go() { const t = $('tests'); if (t) t.classList.add('on'); } }] : []),
     // the end of the game without playing all of it (main.js lastGem: a test game of its own, the game in play waits under Games)
     { id: 'lastgem', group: 'The game\'s content', name: 'Before the last gem', note: `A test game of its own (yours waits under Games): everything found, ${GIANTS ? '9 of 10' : '7 of 8'} gems, facing the black hole: its gem is the last`, go() { ctx.start('lastgem'); } },
-    ...(ctx.ball ? [{ id: 'beachball', group: 'Experiments', name: 'Beach ball', note: 'on the first island\'s beach: walk into it, then follow it out to sea in the boat', go() {
+    ...(ctx.ball ? [{ id: 'beachball', group: 'Experiments', name: 'Beach ball', note: 'on the first island\'s beach: walk into it to push it; next to it, Space or KICK shoots it at the target in the sky', go() {
       stage('boat'); chooseBoat(); ctx.ball.start(); } }] : []),
     { id: 'spout', group: 'Experiments', name: 'Waterspout', note: 'in the boat, 170 m from it', go() {
       stage('boat'); chooseBoat(); const t = ctx.G.uTime.value, b = spout.baseAt(t), a = Math.atan2(B().z - b.z, B().x - b.x);
