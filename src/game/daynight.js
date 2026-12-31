@@ -1,0 +1,95 @@
+import * as THREE from 'three';
+import { G, SUN0 } from '../core/shaderlib.js';
+import { WORLD } from '../world/terrain.js';
+
+// Real seconds for one 24-hour day on the Earth. 720 s = 12 minutes: an hour of the game is 30 seconds, a night at
+// the start (about 8 hours) about 4 minutes, a sunset about a minute. Exploration games mostly take 20 to 30
+// minutes for a day (a night of 4.5 to 9); ours is played in shorter visits, and the first evening should come
+// within the first visit.
+export const DAY_S = 720;
+const START_H = 10.5;            // the local time where a new game starts (morning: the first sunset about 4.5 minutes later)
+const LAT0 = -50;                // degrees: the start's latitude (z = 0)
+const DECL = -23 * Math.PI / 180;  // the sun's declination in early January
+const D2R = Math.PI / 180, TAU = Math.PI * 2;
+const sat = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+const ss = (a, b, x) => { const t = sat((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const SUNC0 = [1.7, 1.6, 1.45];
+
+export function createDayNight() {
+  const sunT = new THREE.Vector3(), lightE = new THREE.Vector3(), v = new THREE.Vector3();
+  const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), e3 = new THREE.Vector3();
+  const U = {
+    uSunT: G.uSunT.value, uLc: G.uLc.value, uAmbK: G.uAmbK.value, uNk: G.uNk.value, uSunC: G.uSunC.value, uMoonC: G.uMoonC.value,
+  };
+  const st = { hour: START_H, lat: LAT0, sunY: 1, night: 0, lamps: 0, offset: 0, hold: null, day: 1, exp: 1, light: [1, 1, 1], amb: [1, 1, 1] };
+  // a test or a clip may ask for a time: ?time=21.5 (local time at the start of play)
+  try { const t = new URLSearchParams(location.search).get('time'); if (t !== null && isFinite(+t)) st.offset = ((+t - START_H) % 24 + 24) % 24; } catch (e) { /* no page */ }
+
+  const latAt = (z) => Math.asin(Math.sin(LAT0 * D2R - TAU * z / WORLD));
+  const lonAt = (x) => TAU * x / WORLD;
+  // the local time (hours) at x, for a clock of `secs`
+  const hourAt = (secs, x) => { const h = START_H + st.offset + secs * 24 / DAY_S + lonAt(x) / TAU * 24; return ((h % 24) + 24) % 24; };
+  // the sun's direction at (x, z) for a clock of `secs`, in the game's axes (x east, y up, -z north)
+  function sunAt(secs, x, z, out) {
+    const H = (hourAt(secs, x) - 12) / 24 * TAU, f = latAt(z);
+    const up = Math.sin(f) * Math.sin(DECL) + Math.cos(f) * Math.cos(DECL) * Math.cos(H);
+    const east = -Math.cos(DECL) * Math.sin(H);
+    const north = Math.cos(f) * Math.sin(DECL) - Math.sin(f) * Math.cos(DECL) * Math.cos(H);
+    return out.set(east, up, -north).normalize();
+  }
+  // how long the night lasts at a latitude (hours: the sun under the horizon), for the notes and the tests
+  const nightHours = (latDeg) => { const c = -Math.tan(latDeg * D2R) * Math.tan(DECL); return c <= -1 ? 0 : c >= 1 ? 24 : 24 - 2 * Math.acos(c) / D2R / 15; };
+
+  // once a frame. secs: the game's clock; x, z: where the duck is on the Earth; away: on another world; alt: metres
+  // above the Earth (the light hands over to space's sun from 30 to 60 km)
+  function update(secs, x, z, away, alt) {
+    if (st.hold !== null) st.offset += ((st.hold - hourAt(secs, x)) % 24 + 36) % 24 - 12;   // (a held time: the clock stands still there)
+    st.hour = hourAt(secs, x); st.lat = latAt(z) / D2R;
+    sunAt(secs, x, z, sunT);
+    const y = sunT.y; st.sunY = y;
+    // the sun's light: full from 6 degrees up, gold low down, gone 1 degree under the horizon
+    const sk = ss(-0.02, 0.11, y), warm = 1 - ss(0.02, 0.34, y);
+    // the moon's: it comes up as the sun goes down (full, opposite the sun), up to about a fifteenth of the sun's
+    const mk = ss(-0.02, -0.16, y);
+    // the light's direction: the sun or the moon, never under 3 degrees (the water's formulas divide by its height)
+    if (y > -0.02) lightE.copy(sunT); else lightE.copy(sunT).multiplyScalar(-1);
+    if (lightE.y < 0.05) { const h = Math.hypot(lightE.x, lightE.z) || 1, k = Math.sqrt(1 - 0.05 * 0.05) / h; lightE.set(lightE.x * k, 0.05, lightE.z * k); }
+    const lr = sk * (1 - 0.06 * warm) + mk * 0.055, lg = sk * (1 - 0.42 * warm) + mk * 0.07, lb = sk * (1 - 0.72 * warm) + mk * 0.115;
+    // the sky's light: blue all day, rosy at dusk, deep blue at night
+    const day = ss(-0.17, 0.2, y), dusk = Math.exp(-(((y + 0.03) / 0.13) ** 2)), night = ss(-0.03, -0.22, y);
+    const ar = 0.055 + (1 - 0.055) * day + 0.10 * dusk, ag = 0.075 + (1 - 0.075) * day + 0.03 * dusk, ab = 0.13 + (1 - 0.13) * day + 0.02 * dusk;
+    const lamps = ss(0.07, -0.04, y);
+    // the handover to space's sun, high up (and on the worlds: always day)
+    const e = away ? 0 : 1 - ss(30000, 60000, alt);
+    const mixv = (a, b) => b + (a - b) * e;   // e = 1: the Earth's
+    st.day = mixv(ss(-0.12, 0.32, y), 1);   // (the day's blue leaves the sky sooner than its light: the dusk's colours show)
+    st.night = mixv(night, 0); st.lamps = mixv(lamps, 0); st.exp = 1 + 0.55 * st.night;
+    if (e >= 1) G.uSun.value.copy(lightE);
+    else if (e <= 0) G.uSun.value.copy(SUN0);
+    else { const c = lightE.dot(SUN0); if (c > 0.95) G.uSun.value.copy(SUN0).lerp(lightE, e).normalize(); else G.uSun.value.copy(e > 0.5 ? lightE : SUN0); }
+    // (directions far apart: the light dips to nothing at the switch, so that the duck's light never jumps)
+    const c0 = lightE.dot(SUN0), dip = ss(0.95, 0.7, c0), ke = mixv(1, 0) * (1 - dip) + ss(0.5, 1, e) * dip, ks = (1 - e) * (1 - dip) + ss(0.5, 0, e) * dip;
+    st.light[0] = lr * ke + ks; st.light[1] = lg * ke + ks; st.light[2] = lb * ke + ks;
+    U.uLc.set(SUNC0[0] * st.light[0], SUNC0[1] * st.light[1], SUNC0[2] * st.light[2]);
+    st.amb[0] = mixv(ar, 1); st.amb[1] = mixv(ag, 1); st.amb[2] = mixv(ab, 1);
+    U.uAmbK.set(st.amb[0], st.amb[1], st.amb[2]);
+    U.uNk.set(st.day, mixv(dusk, 0) * (1 - 0.0), st.night, st.lamps);
+    if (away) U.uSunT.copy(SUN0); else U.uSunT.copy(sunT);
+    // the discs: the sun reddens as it sets; the moon shows once the sky has darkened
+    const sv = away ? 1 : mixv(ss(-0.06, 0.0, y), 1);
+    U.uSunC.set(sv, sv * (1 - 0.35 * warm * e), sv * (1 - 0.62 * warm * e));
+    const mv = mixv(ss(0.02, -0.12, y), 0); U.uMoonC.set(2.6 * mv, 2.75 * mv, 3.1 * mv);
+    // the stars' frame: the celestial pole (north, under the horizon in the south) and the sun's meridian
+    const f = latAt(z);
+    e3.set(0, Math.sin(f), -Math.cos(f));
+    e1.copy(sunT).addScaledVector(e3, -sunT.dot(e3)).normalize(); e2.crossVectors(e3, e1);
+    G.uStarM.value.set(e1.x, e2.x, e3.x, e1.y, e2.y, e3.y, e1.z, e2.z, e3.z);
+  }
+  return {
+    update, sunAt, hourAt, nightHours, st, DAY_S,
+    get hour() { return st.hour; },
+    // set the local time where the duck is now (hours); hold(h) keeps it there, hold(null) lets the clock run again
+    set(h, secs, x) { st.offset += ((h - hourAt(secs, x)) % 24 + 36) % 24 - 12; },
+    hold(h) { st.hold = h === undefined ? null : h; },
+  };
+}

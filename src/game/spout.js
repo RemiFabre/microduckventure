@@ -64,7 +64,7 @@ void main() {
   if (uSkirt > .5) col = mix(vec3(.55, .62, .7), vec3(1.25, 1.3, 1.35), s) * lit * 1.4;
   // in the storm's grey the column turns paler and thicker, so that it still stands out
   else { col = mix(col, vec3(.8, .84, .9) * lit * mix(1.35, .9, ss(80., ${H.toFixed(1)}, h)), uMood * .5); al *= 1. + .35 * uMood; }
-  col = applyMedium(col, vW);
+  col = applyMedium(col * SKL, vW);
   al = clamp(al, 0., .92);
   fragColor = vec4(col * al, al);
 }`;
@@ -85,9 +85,9 @@ void main() {
   gl_Position = projectionMatrix * mv;
 }`;
 const F_DROP = /* glsl */`
-precision highp float; in vec2 vUv; in float vA; uniform float uOn;
+precision highp float; in vec2 vUv; in float vA; uniform float uOn; uniform vec3 uLc, uAmbK;
 layout(location = 0) out highp vec4 fragColor;
-void main() { float a = smoothstep(1., .1, length(vUv)) * vA * .55 * uOn; fragColor = vec4(vec3(1.5, 1.6, 1.7) * a, a); }`;
+void main() { float a = smoothstep(1., .1, length(vUv)) * vA * .55 * uOn; fragColor = vec4(vec3(1.5, 1.6, 1.7) * (uAmbK * .6 + uLc * vec3(.235, .25, .276)) * a, a); }`;   // (the day's light: shaderlib.js SKL)
 
 const V_SHAFT = /* glsl */`
 ${GLSL_COMMON}
@@ -108,7 +108,7 @@ void main() {
   // (where the shell turns away from the eye both its walls overlap: faded there, so its outline is soft, not a hard band)
   vec3 e = uCam - vW; float face = abs(dot(vN, normalize(vec3(e.x, 0., e.z) + vec3(1e-4, 0., 0.))));
   float al = (.07 + .13 * s) * ss(0., 60., vP.y) * ss(400., 330., vP.y) * ss(120., 600., d) * ss(.95, 1.5, cr) * ss(.08, .5, face) * uOn;
-  vec3 col = applyMedium(vec3(.32, .36, .44), vW);
+  vec3 col = applyMedium(vec3(.32, .36, .44) * SKL, vW);
   fragColor = vec4(col * al, al);
 }`;
 const NRAIN = 1600;

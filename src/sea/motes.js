@@ -64,7 +64,7 @@ void main() {
   float tw = pow(.5 + .5 * sin(t * (.35 + .9 * hs(s * 3.1)) + s * 100.), 4.);
   float beam = textureLod(uWaterTex, cuv(p) / 4.1, 0.).r;
   float lit = .7 + 1.8 * sunE(p.y).g * (.45 + 1.1 * ss(.75, 1., beam));
-  vCol = pal(ph) * (.2 + tw * 1.7) * lit * pow(e, 1.5) * exp(-SIG.g * d) * ss(.4, 1.5, d) * fade * ss(-.4, -2., p.y) * uGl.w;
+  vCol = mix(pal(ph), vec3(.22, 1., .82) * (1.6 + 2. * tw), uNk.z * .85) * (.2 + tw * 1.7) * lit * pow(e, 1.5) * exp(-SIG.g * d) * ss(.4, 1.5, d) * fade * ss(-.4, -2., p.y) * uGl.w;
 }`;
 const F_GLINT = /* glsl */`
 precision highp float;

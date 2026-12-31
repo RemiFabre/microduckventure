@@ -27,18 +27,18 @@ void main() {
   vec3 V = normalize(uCam - vW);
   if (!gl_FrontFacing) { // its underside: cloud
     float k = vn(vL * .02 + t * .01);
-    fragColor = fin(applyMedium(vec3(.72, .76, .84) * (.8 + .4 * k) * 1.8, vW)); return;
+    fragColor = fin(applyMedium(vec3(.72, .76, .84) * (.8 + .4 * k) * 1.8 * SKL, vW)); return;
   }
   float e = .6, h0 = hgt(vL, t), hx = hgt(vL + vec2(e, 0.), t), hz = hgt(vL + vec2(0., e), t);
   vec3 n = normalize(vec3(-(hx - h0) / e * 1.3, 1., -(hz - h0) / e * 1.3));
   vec3 R = reflect(-V, n); R.y = abs(R.y);
   float fr = .02 + .98 * pow(clamp(1. - dot(n, V), 0., 1.), 5.);
-  vec3 body = mix(vec3(.02, .17, .26), vec3(.05, .38, .45), .5 + .5 * n.x) * 1.3;
+  vec3 body = mix(vec3(.02, .17, .26), vec3(.05, .38, .45), .5 + .5 * n.x) * 1.3 * SKL;
   vec3 col = mix(body, skyCol(R), fr);
   col += sunE(1.) * pow(max(dot(R, uSun), 0.), 220.) * 1.8;
   // foam where it pours over the rim, and round the boat's way
   float foam = ss(${(SKY_R - 14).toFixed(1)}, ${SKY_R.toFixed(1)}, r) * ss(.35, .7, vn(vL * .25 + vec2(t * .8, 0.)));
-  col = mix(col, vec3(1.6, 1.7, 1.75), foam * .85);
+  col = mix(col, vec3(1.6, 1.7, 1.75) * SKL, foam * .85);
   fragColor = fin(applyMedium(col, vW));
 }`;
 const V_FALL = /* glsl */`
@@ -70,7 +70,7 @@ void main() {
   al *= length(uCam.xz - uC.xz) > ${(SKY_R + 40).toFixed(1)} ? ss(.04, .4, f) : ss(.04, .4, abs(f));
   float dc = length(e); al *= ss(3., 18., dc);
   vec3 col = mix(vec3(.55, .72, .82), vec3(1.25, 1.32, 1.38), s * (1. - .4 * spread)) * (.75 + .5 * max(dot(normalize(vec3(cos(a), 0., sin(a))), uSun), 0.)) * 1.5;
-  col = applyMedium(col, vW);
+  col = applyMedium(col * SKL, vW);
   al = clamp(al, 0., .9);
   fragColor = vec4(col * al, al);
 }`;
@@ -86,7 +86,7 @@ void main() {
   float r = length(vUv), a = smoothstep(1., .25, r);
   float top = clamp(vUv.y * .5 + .5, 0., 1.);
   vec3 col = mix(vec3(.62, .68, .8), vec3(1.5, 1.52, 1.55), top) * (uKind > .5 ? 1.15 : 1.);
-  col = applyMedium(col, vW);
+  col = applyMedium(col * SKL, vW);
   a *= (uKind > .5 ? .55 : .85) * smoothstep(6., 70., vD);
   // (the bank under the sea: nothing of it above the water inside the rim. Its puffs, up to 160 m wide, rose through the
   // water and were cut flat by it: white smears with straight edges over the sea, seen from above)

@@ -104,10 +104,10 @@ void main() {
   // and green where the light comes through the thin top
   float face = ss(.03, .20, length(vN.xz)), front = ss(-1., 2., vL.y);
   float st = texture(uDetailTex, vec2(vL.x * .16, vL.y * .013 + uTime * .035)).b * .6 + texture(uDetailTex, vec2(vL.x * .047, vL.y * .02 + uTime * .05)).b * .4;
-  vec3 body = mix(seaDeep(V) * .9, vec3(.02, .22, .36), face * (.35 + .4 * big) * (.6 + .4 * vF)); // (was a hard dark band beside the crest)
-  body = mix(body, vec3(.03, .60, .62), ss(.30, .95, t) * (.35 + .5 * big) * (.55 + .9 * st));
+  vec3 body = mix(seaDeep(V) * .9, vec3(.02, .22, .36) * SKL, face * (.35 + .4 * big) * (.6 + .4 * vF)); // (was a hard dark band beside the crest)
+  body = mix(body, vec3(.03, .60, .62) * SKL, ss(.30, .95, t) * (.35 + .5 * big) * (.55 + .9 * st));
   body *= 1. + (st - .5) * .9 * face * front;
-  vec3 c = mix(body, skyCol(R) * .85, F * (1. - .7 * face)) + vec3(1., .93, .8) * pow(gl, 300.) * 8.;
+  vec3 c = mix(body, skyCol(R) * .85, F * (1. - .7 * face)) + vec3(1., .93, .8) * LK * pow(gl, 300.) * 8.;
   // foam: a bright line along the crest that spills down the front in fingers, with streaks left on the back. Seen from
   // the boat, far away, only the front shows, and its top is very thin: so the further, the lower the foam comes down it
   float m = texture(uDetailTex, vWp.xz * .11).b * .55 + texture(uDetailTex, vWp.zx * .37 + .3).b * .45, near = ss(120., 15., d);
@@ -118,7 +118,7 @@ void main() {
   // from near it is not a white sheet: lace, with holes in it that let the water show, and a grain
   float lace = texture(uDetailTex, vWp.xz * .42 + uTime * .012).b * .5 + texture(uDetailTex, vWp.zx * 1.13 - uTime * .01).b * .5;
   f *= mix(1., ss(.18, .52, lace + .30 * line), near);
-  c = mix(c, vec3(.88, .96, 1.) * mix(2., 1.15 + 1.5 * lace, near), f);
+  c = mix(c, vec3(.88, .96, 1.) * SKL * mix(2., 1.15 + 1.5 * lace, near), f);
   float al = max(ss(.0, .16, t) * ss(.03, .35, vWp.y), f);
   if (al < .02) discard;
   fragColor = vec4(min(applyMedium(c, vWp), vec3(40.)), al);

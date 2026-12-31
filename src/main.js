@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { sget, sset } from './core/store.js';   // (first: it takes in what a link hands over before anything reads it)
 import { pickQuality, createGL } from './core/gl.js';
 import { browserName, measureRefresh, snapRefresh, recheckRefresh } from './core/quality.js';
-import { G, lightUniforms } from './core/shaderlib.js';
+import { G, lightUniforms, SUN0 } from './core/shaderlib.js';
+import { createDayNight } from './game/daynight.js';
 import { createInput } from './core/input.js';
 import { createAudio } from './core/audio.js';
 import { makeNoiseTextures, chooseOrigin, terrain, O as TO, HALFW, wrapW, deltaW, setGround, pitDark, PIT } from './world/terrain.js';
@@ -82,6 +83,7 @@ async function boot() {
   const life = createSeaLife({ Q, scene, camU: sea.camU });
   const wctx = { Q, scene, gl, camU: sea.camU, G, lightUniforms };
   const sky = createSky(wctx), land = createLand(wctx), space = createSpace(wctx);
+  const daynight = createDayNight();   // the Earth's day and night (after space: it lays its worlds out from the fixed sun)
   const flora = createFlora(wctx); // sea pass
   const motes = createMotes({ ...wctx, sea }); // sea pass
   const env = { alt: 0, under: true, space: 0, size: 1, mode: 'walk', dt: 0, home: new THREE.Vector3() };
@@ -154,7 +156,7 @@ async function boot() {
   let resumeAt = Array.isArray(save.at) && save.at.length === 5 && save.at.every((v, i) => (i === 4 ? typeof v === 'string' : Number.isFinite(v))) ? save.at : null;
   const quest = createQuest({ scene, duck, makeIcon: makePartIcon, extra: { giant: space.goal, reactor: (space.spots && space.spots.reactor) || space.goal } });
   let homeSet = false, wraps = 0, gearTold = false, blockT = 0, wasAway = null, gearPop = 0; const shiftTip = { t: '', until: 0 };
-  const WARP = (q, t) => { player.warp(q, t); G.uSun.value.applyQuaternion(q).normalize(); quest.warped(q, t); rings.warped(q, t); gems.warped(q, t); ducklings.warped(q, t); nest.warped(q, t); lastCam.applyQuaternion(q).add(t); space.warped(q, t); warps++; };
+  const WARP = (q, t) => { player.warp(q, t); SUN0.applyQuaternion(q).normalize(); G.uSun.value.applyQuaternion(q).normalize(); quest.warped(q, t); rings.warped(q, t); gems.warped(q, t); ducklings.warped(q, t); nest.warped(q, t); lastCam.applyQuaternion(q).add(t); space.warped(q, t); warps++; };
   let warps = 0;
   if (space.setFound) space.setFound(save.places || []);
   space.onFound = (p) => { save.places = [...new Set([...(save.places || []), p.id])]; store(save); toast(p.name, p.kind === 'hole' ? 'Its pull grows as you come near · a feather' : 'You can land on it · a feather', 3600); audio.pickup(aState.medium === 'water' ? 0 : -2); feathers(true); };
@@ -1145,6 +1147,8 @@ async function boot() {
     space.travel(P, WARP);
     { const w = goWait; if (w && (++w.n > 240 || (w.n > 2 && w.f())) && goWait === w) goWait = null; } // (a test shortcut's second step; it may set a third)
     const away = !!space.world;
+    // the time of day where the duck is (src/game/daynight.js); in the petting room and on the other worlds, day
+    daynight.update(save.secs || 0, P.pos.x, P.pos.z, away || inRoom, env.alt || 0);
     P.pace = away && space.world.pace || 1;   // (a world built to a giant's measure: the duck moves at a giant's pace there, player.js)
     { const dry = away && !space.world.sea; if (P.dry !== dry && (space.world || null) === wasAway) P.dry = dry; }   // a lake to go down into: over it the game's y = 0 is its water's level (space.world.sea)
     // Lake Wampo opens when every gem is found (or for a test visit); the trail of star dust leads there until the duck has been
@@ -1248,6 +1252,7 @@ async function boot() {
       hemi.color.setRGB(0.22 * exp(0.056 * y * 1.2) * a + 0.02, 0.60 * exp(0.0245 * y * 1.2) * a + 0.03, 0.80 * exp(0.017 * y * 1.2) * a + 0.04);
       hemi.groundColor.copy(hemi.color).multiplyScalar(0.35);
     } else { sun.color.setRGB(1.7 * 2.4, 1.6 * 2.4, 1.45 * 2.4); hemi.color.setRGB(0.8, 1.1, 1.5); hemi.groundColor.setRGB(0.45, 0.42, 0.36); }
+    { const L = daynight.st.light, A = daynight.st.amb; sun.color.r *= L[0]; sun.color.g *= L[1]; sun.color.b *= L[2]; hemi.color.r *= A[0]; hemi.color.g *= A[1]; hemi.color.b *= A[2]; hemi.groundColor.r *= A[0]; hemi.groundColor.g *= A[1]; hemi.groundColor.b *= A[2]; }   // (day and night)
     sun.position.copy(P.pos).addScaledVector(sunV, 50); sun.target.position.copy(P.pos);
     lightUniforms.uSunCol.value.copy(sun.color); lightUniforms.uSkyCol.value.copy(hemi.color); lightUniforms.uGroundCol.value.copy(hemi.groundColor);
 
@@ -1299,7 +1304,7 @@ async function boot() {
     // a small station: the train has stopped at its platform (player.js), the game names it once
     if (P.station !== lastStation) { lastStation = P.station; if (lastStation && P.mode === 'drive') toast(lastStation.name, touchUI() ? 'A small station · push the stick to go on, or change vehicle to step off' : 'A small station · Up to go on, keys 1 to 5 to step off', 2600); } // ("thumb up" read as "lift the thumb")
     const sf = (onRailFx ? railFx * railFx : P.mode === 'drive' ? sstep(8, 45, P.speed) : sstep(0.25, 1, P.speed / P.top)) * (1 - (P.calm || 0)); // (at a wheel: the real speed, as in player.js; none in a calm moment, the black hole's rim)
-    gl.fx.exposure = expo; gl.fx.blur = (0.018 * sf + 0.034 * P.boost * sf) * (P.mode === 'walk' ? 0 : 1);
+    gl.fx.exposure = expo * daynight.st.exp; gl.fx.blur = (0.018 * sf + 0.034 * P.boost * sf) * (P.mode === 'walk' ? 0 : 1);
     const rushT = menu || P.mode === 'walk' ? 0 : sf * P.boost * (P.mode === 'drive' ? 0.45 : 0.55) + 0.3 * max(0, P.gear - 1) * sf + (onRailFx ? 0.75 * railFx * railFx : 0);
     // on the way to the black hole the sights beside it are the thing to see: the lines and the smear of top gear drew
     // them out into streaks, so there they are held to a third of the speed lines and half the smear
@@ -1658,6 +1663,8 @@ async function boot() {
 
   const DV = window.DV;
   DV.guide = guide; DV.light = light; DV.lookShop = lookShop;
+  // tests and clips: DV.time(21) sets the local time where the duck is; DV.time(21, true) holds it there
+  DV.daynight = daynight; DV.time = (h, hold) => { daynight.hold(); daynight.set(h, save.secs || 0, P.pos.x); if (hold) daynight.hold(h); return daynight.hour; };
   DV.motes = motes; // sea pass
   if (soundOn) audio.prepare(); // (the sound's graph is built here, behind the loading screen; the first tap only resumes it)
   await say('Letting the light in', 0.95);

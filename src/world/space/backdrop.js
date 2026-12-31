@@ -55,6 +55,9 @@ void main() {
   // height and place over the Earth come from there too.
   vec4 fq = vec4(-uFQ.xyz, uFQ.w);
   vec3 rg = normalize(vRay), rd = qrot(fq, rg), sun = qrot(fq, uSun);
+  // (the planet itself is lit by the Earth's own sun where the duck is, src/game/daynight.js: from space its night side
+  // shows, with the towns' lights; space's sun, uSun here, lights the sky things)
+  vec3 sunP = qrot(fq, uSunT);
   float hk = uUcam.y * .001, R = planetR(), H = hk + R;
   float s2 = max(1. - rd.y * rd.y, 0.), b = H * sqrt(s2);
   float m = b - R;                                        // how far the ray passes above the ground, km (below 0: it hits)
@@ -64,7 +67,7 @@ void main() {
   float mm = mix(hk, max(m, 0.), down), upk = max(rd.y, 0.);
   float g1 = exp(-mm / 9.) / (1. + 11. * upk), g2 = exp(-mm / 2.3) / (1. + 30. * upk);
   vec3 nl = normalize(vec3(-rd.y * rd.x, s2, -rd.y * rd.z) * down + vec3(0., 1. - down, 0.) + vec3(0., 1e-4, 0.));
-  float lit = ss(-.3, .5, dot(nl, sun));
+  float lit = ss(-.3, .5, dot(nl, sunP));
   vec3 rim = (vec3(.10, .46, 1.55) * g1 + vec3(.85, 1.55, 2.1) * g2) * lit * uSp.z;
   // ---- outside the disc: sky things, and sky where the game painted flat sea
   // the game's sky has its bright horizon where a flat world ends; from up here the edge of the world lies lower,
@@ -76,10 +79,10 @@ void main() {
   float t = max(-H * rd.y - sqrt(disc), 0.);              // km to the ground
   vec3 pk = rd * t;
   vec3 n = normalize(vec3(pk.x, pk.y + H, pk.z));
-  float cosv = max(dot(n, -rd), 0.), ndl = dot(n, sun), day = ss(-.12, .30, ndl);
+  float cosv = max(dot(n, -rd), 0.), ndl = dot(n, sunP), day = ss(-.12, .30, ndl);
   // air between here and the ground, thicker towards the edge
   float hz = 1. - exp(-.055 / max(cosv, .035));
-  vec3 hazeC = mix(vec3(.16, .60, 1.7), vec3(.85, 1.55, 2.1), hz * hz) * (.25 + .75 * day);
+  vec3 hazeC = mix(vec3(.16, .60, 1.7), vec3(.85, 1.55, 2.1), hz * hz) * (.06 + .94 * day);
   vec4 pl = vec4(0.);
   if (uSp.x > 0.) {
     vec2 w = uEcam.xz + pk.xz * 1000.;                    // that place in the game's flat world, metres
@@ -98,11 +101,11 @@ void main() {
     float hB = (kb - .61) * 2600.;
     float h = max(hS, hB);
     // sea: the game's deep water, turquoise where it is shallow
-    vec3 sea = seaU(vec3(sqrt(max(1. - cosv * cosv, 0.)), -cosv, 0.), sun);
+    vec3 sea = seaU(vec3(sqrt(max(1. - cosv * cosv, 0.)), -cosv, 0.), sunP);
     float sh = ss(-36., -1., h);
     sea = mix(sea, vec3(.50, 1.9, 1.75), sh * sh * .8);
     vec3 E = SUNC * 2.4 * max(ndl, 0.);
-    vec3 A = vec3(.80, 1.08, 1.45) * (.25 + .75 * day);
+    vec3 A = vec3(.80, 1.08, 1.45) * (.05 + .95 * day);
     float mott = fn.b;
     // (the game's islands read green right down to a thin pale shore from up here: the same on the planet)
     vec3 alb = mix(vec3(.74, .68, .48), mix(vec3(.15, .37, .085), vec3(.27, .42, .11), fn.g) * (.72 + .5 * mott), ss(.4, 2.6, h));
@@ -111,19 +114,19 @@ void main() {
     vec3 land = alb * (E * .92 + A * .8);
     float isLand = ss(-.6, .6, h);
     // the sun on the water
-    vec3 rf = reflect(rd, n); float sp = max(dot(rf, sun), 0.);
+    vec3 rf = reflect(rd, n); float sp = max(dot(rf, sunP), 0.);
     vec3 glint = vec3(1., .93, .8) * (pow(sp, 1400.) * 9. + pow(sp, 160.) * .55 + pow(sp, 16.) * .07);
     // far from home the open ocean runs deeper and bluer
     float deep = ss(.52, .30, kb) * mix(1., ss(60000., 200000., dC), low);
     sea *= mix(vec3(1.), vec3(.50, .66, .92), deep);
-    vec3 c = mix(sea * (.30 + .70 * pow(max(ndl, 0.), .8)) + glint * (1. - sh * .5), land, isLand);
+    vec3 c = mix(sea * (.06 + .94 * pow(max(ndl, 0.), .8)) + glint * (1. - sh * .5), land, isLand);
     // clouds, lit from the sun's side, and their shadows on what is below
     vec2 wq = q + (texture(uMap, q * 1.1 + .5).rg - .5) * .07;
     float open = .16 * ss(70000., 15000., dC) * low;      // a clear sky under the duck as it comes down
     float cd = cloudD(wq) - open;
     float cl = ss(.40, .62, cd);
 #ifdef CLOUD_SHADE
-    float cd2 = cloudD(wq + sun.xz * 4.5e-3) - open;
+    float cd2 = cloudD(wq + sunP.xz * 4.5e-3) - open;
     c *= 1. - .5 * ss(.40, .62, cd2);
     float thick = ss(.45, .95, cd), shade = sat((cd2 - cd) * 5. + .5);
 #else
@@ -131,6 +134,14 @@ void main() {
 #endif
     vec3 cc = (E * (.50 + .24 * thick) * (1.12 - .5 * shade) + A * .55) * mix(vec3(1.), vec3(.93, .96, 1.), thick);
     c = mix(c, cc, cl * (.55 + .45 * thick));
+    // the night side: the towns' lights, warm, in clusters along the land, dimmed under the clouds
+    float nite = ss(.05, -.12, ndl);
+    if (nite > 0.) {
+      vec2 tq = q * 31.;
+      float t1 = texture(uMap, tq + .21).r, t2 = texture(uMap, M1 * tq * 5.3 + .6).g, t3 = texture(uMap, M2 * tq * 29. + .1).b;
+      float town = ss(.56, .80, t1) * ss(.62, .86, t3) * (.4 + ss(.5, .8, t2)) + ss(.90, .985, t3) * ss(.3, .6, t1) * .55;
+      c += mix(vec3(1.9, 1.15, .5), vec3(1.8, 1.6, 1.2), ss(.7, .95, t3)) * town * ss(.1, .9, isLand) * ss(-.5, 1.5, h) * nite * (1. - cl * .75) * 1.3;
+    }
     // home: rings of light running out from it
     float bt = dH * .001;
     float ringW = pow(.5 + .5 * sin(bt * 1.3 - uTime * 2.4), 8.) * exp(-bt * .045) * ss(.5, 4., bt);
@@ -157,7 +168,7 @@ void main() {
       float f2 = texture(uMap, (M1 * wv) * vec2(.09, .02) + f1 * .12).b;
       float dn = (.15 + .85 * ss(.30, .66, big)) * (.02 + 4.4 * f1 * f1 * f1 * f2);
       float I = dn * min(1. / max(cosi, .1), 3.5) * exp(-tv / 240.) * vis * mix(.45, 1., below) * (1. - edge * below);
-      fragColor.rgb += vec3(.46, .76, 1.) * I * .30 * (.3 + .7 * ss(-.2, .4, sun.y));
+      fragColor.rgb += vec3(.46, .76, 1.) * I * .30 * (.3 + .7 * ss(-.2, .4, sunP.y));
     }
   }
   fragColor.rgb = min(max(fragColor.rgb, vec3(0.)), vec3(40.));

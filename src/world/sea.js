@@ -6,6 +6,7 @@
 // ============================================================================
 import * as THREE from 'three';
 import { G, GLSL_COMMON, worldMaterial } from '../core/shaderlib.js';
+import { NIGHT_SKY_GLSL } from './sky/atmo.js';
 import { TERRAIN_GLSL, CLIPMAP_VERT_GLSL, KELP_GLSL, FLORA_GLSL, clipmapGeometry, terrain, O as TO, kelpDensity, PIT } from './terrain.js'; // sea pass
 import { rnd, rr, rseed, TAU, PI, floor, cos, sin, pow, min, max, mix, ihash, hypot } from '../core/math.js';
 
@@ -141,12 +142,12 @@ uniform vec3 uCR, uCU, uCF;
 out vec3 vRay;
 void main() { vec2 p = vec2(float(gl_VertexID & 1) * 4. - 1., float(gl_VertexID >> 1) * 4. - 1.); vRay = uCF + uCR * p.x + uCU * p.y; gl_Position = vec4(p, 1., 1.); }`;
 const F_DOME = /* glsl */`
-${GLSL_COMMON}${OUT}
+${GLSL_COMMON}${OUT}${NIGHT_SKY_GLSL}
 in vec3 vRay;
 void main() {
   vec3 rd = normalize(vRay); vec3 c;
   if (uCam.y <= 0.) c = fogIn(uCam, rd, uFar);
-  else if (rd.y >= 0.) c = skyCol(rd);
+  else if (rd.y >= 0.) c = skyCol(rd) + nightSky(rd);
   else {
     // the open sea out to the horizon, hazed
     float d = uCam.y / max(-rd.y, 1e-4);
@@ -179,7 +180,7 @@ void main() {
   vec3 rr = refract(V, n, 1.33);
   float sd = max(dot(rr, uSun), 0.);
   float fr = pow(1. - sqrt(max(k, 0.)), 5.);
-  vec3 sky = (vec3(.30, .78, 1.) * 1.3 * clamp(1. + 3.8 * (s.x * .6 - s.y * .8), .25, 3.) + vec3(1., .95, .85) * (pow(sd, 60.) * 1.3 + pow(sd, 500.) * 12.)) * (1. - fr);
+  vec3 sky = (vec3(.30, .78, 1.) * 1.3 * clamp(1. + 3.8 * (s.x * .6 - s.y * .8), .25, 3.) * uAmbK + vec3(1., .95, .85) * LK * (pow(sd, 60.) * 1.3 + pow(sd, 500.) * 12.)) * (1. - fr);
   vec3 R = reflect(V, n);
   vec3 refl = fogIn(vWp, R, 300.) * 1.15;
   vec3 c = mix(refl, sky, win);
@@ -198,7 +199,7 @@ void main() {
   float F = .025 + .975 * pow(max(1. - max(dot(-V, n), 0.), 0.), 5.);
   vec3 c = skyCol(R) * .85;
   float gl = max(dot(R, uSun), 0.);
-  c += vec3(1., .93, .8) * (pow(gl, 500.) * 30. + pow(gl, 60.) * .6);
+  c += vec3(1., .93, .8) * LK * (pow(gl, 500.) * 30. + pow(gl, 60.) * .6);
   vec3 o = applyMedium(c, vWp);
   fragColor = vec4(min(o, vec3(40.)), sat(F + pow(gl, 500.)));
 }`;

@@ -113,7 +113,7 @@ function models() {
     const b = builder(); b.box(0, 0, 0, 10, 6, 7.6, WHITE, 1); b.gable(0, 6, 0, 11.2, 8.8, 4.2, [0.55, 0.16, 0.09], 2);
     b.box(3, 7, -1.2, 1.3, 4.2, 1.3, STONE);
     b.quad([-0.9, 0, 3.86], [0.9, 0, 3.86], [0.9, 3.2, 3.86], [-0.9, 3.2, 3.86], [0, 1, 0], [0.16, 0.09, 0.05]);
-    for (const x of [-3.2, 3.2]) b.quad([x - 0.9, 2.2, 3.86], [x + 0.9, 2.2, 3.86], [x + 0.9, 4.2, 3.86], [x - 0.9, 4.2, 3.86], [0, 3, 0], [0.10, 0.16, 0.22]);
+    for (const x of [-3.2, 3.2]) b.quad([x - 0.9, 2.2, 3.86], [x + 0.9, 2.2, 3.86], [x + 0.9, 4.2, 3.86], [x - 0.9, 4.2, 3.86], [0, 3, 0], [0.10, 0.16, 0.22], 0, 4);   // (special 4: lit at night)
     M[K_HOUSE] = b.done(0);
   }
   { // church: nave, roof, a tower with a spire and a golden ball
@@ -173,7 +173,7 @@ function models() {
     b.box(-2.2, 5.9, -1, 5, 3.4, 5, WHITE, 1); b.box(-2.2, 9.3, -1, 5.4, 0.5, 5.4, WHITE, 1);
     for (const x of [-3.6, -1.2, 1.2, 3.6]) b.box(x, 4.3, 4.15, 0.36, 0.36, 0.7, beam);
     b.quad([-0.9, 0, 4.02], [0.9, 0, 4.02], [0.9, 3.1, 4.02], [-0.9, 3.1, 4.02], [0, 1, 0], [0.12, 0.20, 0.30]);
-    for (const x of [-3.3, 3.3]) b.quad([x - 0.7, 2.1, 4.02], [x + 0.7, 2.1, 4.02], [x + 0.7, 3.6, 4.02], [x - 0.7, 3.6, 4.02], [0, 3, 0], [0.07, 0.07, 0.09]);
+    for (const x of [-3.3, 3.3]) b.quad([x - 0.7, 2.1, 4.02], [x + 0.7, 2.1, 4.02], [x + 0.7, 3.6, 4.02], [x - 0.7, 3.6, 4.02], [0, 3, 0], [0.07, 0.07, 0.09], 0, 4);
     M[K_ADOBE] = b.done(0);
   }
   { // iceberg: two pale lumps, most of them under the water line
@@ -186,7 +186,7 @@ function models() {
 // ---------------------------------------------------------------- shaders
 const V_PROP = /* glsl */`
 ${GLSL_COMMON}
-in vec3 aCol; in vec3 aux;      // aux: sway weight, special (2 mill sail, 3 lamp), tint zone
+in vec3 aCol; in vec3 aux;      // aux: sway weight, special (2 mill sail, 3 lamp, 4 a window: lit at night), tint zone
 in vec4 iA;                     // position, scale
 in vec4 iB;                     // yaw, kind + seed, time of the stomp, its strength (+ flat, - hop height)
 uniform float uPropFar;
@@ -218,7 +218,10 @@ void main() {
     vec2 q = p.xy - vec2(0., ${HUB_Y}.); p.xy = vec2(0., ${HUB_Y}.) + vec2(c * q.x - s * q.y, s * q.x + c * q.y);
     n.xy = vec2(c * n.x - s * n.y, s * n.x + c * n.y);
   }
-  if (aux.y > 2.5) vEm = 6. + 22. * pow(.5 + .5 * sin(uTime * 2.1 + seed * 20.), 8.);
+  if (aux.y > 3.5) {   // a window: most of them lit in the evening, warm (each one comes on at its own moment)
+    float wk = fract(seed * 17.31 + step(0., position.x) * .37), on = ss(wk * .5, wk * .5 + .12, uNk.w) * step(.22, fract(wk * 7.7));
+    col = mix(col, vec3(1., .62, .26), on); vEm = 2.4 * on;
+  } else if (aux.y > 2.5) vEm = 6. + 22. * pow(.5 + .5 * sin(uTime * 2.1 + seed * 20.), 8.);
   // ---- the stomp: pancake and spring back, or a hop
   float t = uTime - iB.z, sy = 1., sxz = 1., lift = 0., lean = 0.;
   if (t > 0. && iB.w > 0.) {
@@ -239,6 +242,7 @@ void main() {
   p.x += p.y * lean;
   float c = cos(iB.x), s = sin(iB.x);
   float d = distance(iA.xyz, uCam), far = uPropFar * (.7 + .3 * uDet);
+  if (vEm > 0. && aux.y > 3.5) { vec3 wc = vec3(sign(p.x) * 3.25, 3., p.z); p = wc + (p - wc) * clamp(d * .0012, 1., 5.); }   // (a lit window far away never shrinks under a few pixels: villages read from the air)
   float sc = iA.w * ss(far, far * .86, d);
   vec3 w = iA.xyz + vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z) * sc; w.y += lift;
   gl_Position = projectionMatrix * viewMatrix * vec4(bend(w), 1.);

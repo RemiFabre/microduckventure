@@ -125,7 +125,7 @@ float foam(vec2 p, float k) {
   return ss(.78 - .62 * k, .92 - .46 * k, n) * sat(k * 3.);
 }
 uniform float uEmber;   // 1: the boat sails on lava, and its foam is fire
-vec3 foamCol(vec3 wp) { return uEmber > 0. ? vec3(1.9, .75, .16) : applyMedium(vec3(.86, .95, 1.) * (1.35 + .5 * uSun.y), wp); }`;
+vec3 foamCol(vec3 wp) { return uEmber > 0. ? vec3(1.9, .75, .16) : applyMedium(vec3(.86, .95, 1.) * SKL * (1.35 + .5 * uSun.y) + vec3(.12, .9, .78) * uNk.z * 1.2, wp); }   // (at night the wake glows)`;
 const V_COLLAR = /* glsl */`
 ${GLSL_COMMON}${VIEW}
 out vec3 vWp; out vec2 vL;
@@ -195,7 +195,7 @@ void main() {
   float a = ss(1., .15, r) * ss(0., .08, vL.x) * (1. - vL.x) * ss(.28, .72, n + .4 * (1. - r));
   a *= ss(1.2 * uSize, 3.4 * uSize, distance(vWp, uCam));      // nothing right on the lens
   vec3 V = normalize(vWp - uCam);
-  vec3 c = vec3(.88, .95, 1.) * (1.2 + .55 * SUNC * (.5 + .5 * max(uSun.y, 0.))) + SUNC * .7 * pow(max(dot(V, uSun), 0.), 6.);
+  vec3 c = vec3(.88, .95, 1.) * (1.2 * SKL + .55 * SUNC * (.5 + .5 * max(uSun.y, 0.))) + SUNC * .7 * pow(max(dot(V, uSun), 0.), 6.);
   if (uEmber > 0.) c = mix(vec3(3., 1.5, .4), vec3(1.5, .3, .05), vL.x);   // drops of lava: yellow, cooling to red
   fragColor = vec4(c, min(a * .8, .75));
 }`;

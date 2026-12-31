@@ -29,7 +29,7 @@ void main() {
   float d = clamp(length(vUv), 0., 1.), a = clamp((1. - d * d) * (1.2 - d) * vA, 0., 1.);
   // lit like the game's spray: white water in the sun, brighter towards it (a fixed white looked grey against the sky)
   vec3 V = normalize(vW - uCam);
-  vec3 c = vec3(.88, .95, 1.) * (1.1 + .55 * SUNC * (.5 + .5 * max(uSun.y, 0.))) + SUNC * .8 * pow(max(dot(V, uSun), 0.), 6.);
+  vec3 c = vec3(.88, .95, 1.) * (1.1 * SKL + .55 * SUNC * (.5 + .5 * max(uSun.y, 0.))) + SUNC * .8 * pow(max(dot(V, uSun), 0.), 6.);
   fragColor = vec4(applyMedium(c, vW) * a, a);
 }`;
 // the ring of foam running out over the sea
@@ -45,7 +45,7 @@ void main() {
   float r = length(vL), band = ss(.78, .95, r) * ss(1., .96, r);
   float n = h21(floor(vL * 60. + uT)) * .5 + .5;
   float a = band * uFade * (.4 + .6 * n);
-  vec3 col = applyMedium(vec3(.9, .96, 1.) * (1.1 + .55 * SUNC * (.5 + .5 * max(uSun.y, 0.))), vW);
+  vec3 col = applyMedium(vec3(.9, .96, 1.) * (1.1 * SKL + .55 * SUNC * (.5 + .5 * max(uSun.y, 0.))), vW);
   fragColor = vec4(col * a, a);
 }`;
 

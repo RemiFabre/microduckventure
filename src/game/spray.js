@@ -31,7 +31,7 @@ void main() {
   float a = ss(1., .2, r) * ss(.0, .06, vL.x) * (1. - vL.x) * (1. - vL.x) * ss(.25, .75, n + .35 * (1. - r));
   a *= ss(1.2, 5., distance(vWp, uCam));   // nothing right on the lens
   vec3 V = normalize(vWp - uCam);
-  vec3 c = vec3(.88, .95, 1.) * (1.1 + .55 * SUNC * (.5 + .5 * max(uSun.y, 0.))) + SUNC * .8 * pow(max(dot(V, uSun), 0.), 6.);
+  vec3 c = vec3(.88, .95, 1.) * (1.1 * SKL + .55 * SUNC * (.5 + .5 * max(uSun.y, 0.))) + SUNC * .8 * pow(max(dot(V, uSun), 0.), 6.) + vec3(.12, .9, .78) * uNk.z * 1.5;   // (at night the sea glows where it is stirred)
   fragColor = vec4(c, min(a * .75, .7));
 }`;
 
