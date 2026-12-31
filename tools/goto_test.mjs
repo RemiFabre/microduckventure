@@ -45,9 +45,8 @@ if (parts.includes('volcano')) {
   R.volcano = await st(page);
   R.volcano.gem = await page.evaluate(() => { const o = DV.gems.by('energy'); return { here: !!o.here, d: Math.round(o.pos.distanceTo(DV.P.pos)), beam: o.beam.visible }; });
   await page.screenshot({ path: `${out}_v_1_over.png` });
-  // the shortcut arrives level, facing it from the side: aim at it, then flat out towards it with the real key
-  await page.evaluate(() => { const P = DV.P, g = DV.gems.by('energy').pos, dx = g.x - P.pos.x, dy = g.y - P.pos.y, dz = g.z - P.pos.z;
-    P.hover = false; P.yaw = P.cam.yaw = Math.atan2(dx, -dz); P.pitch = Math.atan2(dy, Math.hypot(dx, dz)); });
+  // the shortcut leaves the duck looking at it: flat out towards it with the real key
+  await page.evaluate(() => { DV.P.hover = false; });
   await page.keyboard.down('Shift');
   const got = await page.waitForFunction(() => DV.gems.by('energy').got, null, { timeout: 25000 }).then(() => true, () => false);
   await page.keyboard.up('Shift'); await page.waitForTimeout(900);

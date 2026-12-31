@@ -28,7 +28,7 @@ const SUNC0 = [1.7, 1.6, 1.45];
 // world's wraps into it, modulo SPREAD: the clock's Earth repeats every SPREAD periods); its place on the clock's
 // Earth is x + laps[0] * WORLD, z + laps[1] * WORLD
 export function createDayNight(laps = [0, 0]) {
-  const sunT = new THREE.Vector3(), lightE = new THREE.Vector3(), v = new THREE.Vector3(), qS = new THREE.Quaternion(), qI = new THREE.Quaternion(), tS = new THREE.Vector3(); let sNew = true;
+  const sunT = new THREE.Vector3(), lightE = new THREE.Vector3(), v = new THREE.Vector3();
   const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), e3 = new THREE.Vector3();
   const U = {
     uSunT: G.uSunT.value, uLc: G.uLc.value, uAmbK: G.uAmbK.value, uNk: G.uNk.value, uSunC: G.uSunC.value, uMoonC: G.uMoonC.value,
@@ -81,20 +81,16 @@ export function createDayNight(laps = [0, 0]) {
     const day = ss(-0.17, 0.2, y), dusk = Math.exp(-(((y + 0.03) / 0.13) ** 2)), night = ss(-0.03, -0.22, y);
     const n0 = 1 + 1.3 * uw, ar = 0.075 * n0 + (1 - 0.075 * n0) * day + 0.10 * dusk, ag = 0.10 * n0 + (1 - 0.10 * n0) * day + 0.03 * dusk, ab = 0.165 * n0 + (1 - 0.165 * n0) * day + 0.02 * dusk;
     const lamps = ss(0.07, -0.04, y);
-    const S = G.uSun0.value;
-    if (away) tS.copy(SUN0);
-    else { const f = ss(2500000, 25000000, alt); qS.setFromUnitVectors(sunT, SUN0); qI.identity().slerp(qS, f); tS.copy(sunT).applyQuaternion(qI).normalize(); }
-    if (sNew) { S.copy(tS); sNew = false; } else { qS.setFromUnitVectors(S, tS); qI.identity().slerp(qS, 0.06); S.applyQuaternion(qI).normalize(); }
     // the handover to space's sun, high up (and on the worlds: always day)
     const e = away ? 0 : 1 - ss(30000, 60000, alt);
     const mixv = (a, b) => b + (a - b) * e;   // e = 1: the Earth's
     st.day = mixv(ss(-0.12, 0.32, y), 1);   // (the day's blue leaves the sky sooner than its light: the dusk's colours show)
     st.night = mixv(night, 0); st.lamps = mixv(lamps, 0); st.exp = 1 + 0.55 * st.night;
     if (e >= 1) G.uSun.value.copy(lightE);
-    else if (e <= 0) G.uSun.value.copy(S);
-    else { const c = lightE.dot(S); if (c > 0.95) G.uSun.value.copy(S).lerp(lightE, e).normalize(); else G.uSun.value.copy(e > 0.5 ? lightE : S); }
+    else if (e <= 0) G.uSun.value.copy(SUN0);
+    else { const c = lightE.dot(SUN0); if (c > 0.95) G.uSun.value.copy(SUN0).lerp(lightE, e).normalize(); else G.uSun.value.copy(e > 0.5 ? lightE : SUN0); }
     // (directions far apart: the light dips to nothing at the switch, so that the duck's light never jumps)
-    const c0 = lightE.dot(S), dip = ss(0.95, 0.7, c0), ke = mixv(1, 0) * (1 - dip) + ss(0.5, 1, e) * dip, ks = (1 - e) * (1 - dip) + ss(0.5, 0, e) * dip;
+    const c0 = lightE.dot(SUN0), dip = ss(0.95, 0.7, c0), ke = mixv(1, 0) * (1 - dip) + ss(0.5, 1, e) * dip, ks = (1 - e) * (1 - dip) + ss(0.5, 0, e) * dip;
     st.light[0] = lr * ke + ks; st.light[1] = lg * ke + ks; st.light[2] = lb * ke + ks;
     U.uLc.set(SUNC0[0] * st.light[0], SUNC0[1] * st.light[1], SUNC0[2] * st.light[2]);
     st.amb[0] = mixv(ar, 1); st.amb[1] = mixv(ag, 1); st.amb[2] = mixv(ab, 1);

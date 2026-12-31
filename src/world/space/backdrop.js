@@ -55,9 +55,9 @@ void main() {
   // height and place over the Earth come from there too.
   vec4 fq = vec4(-uFQ.xyz, uFQ.w);
   vec3 rg = normalize(vRay), rd = qrot(fq, rg), sun = qrot(fq, uSun);
-  // (the planet is lit by space's sun as drawn, uSun here: over the Earth that is the Earth's own sun where the duck is,
-  // src/game/daynight.js, so from space its night side shows, with the towns' lights, away from the sun one sees)
-  vec3 sunP = sun;
+  // (the planet itself is lit by the Earth's own sun where the duck is, src/game/daynight.js: from space its night side
+  // shows, with the towns' lights; space's sun, uSun here, lights the sky things)
+  vec3 sunP = qrot(fq, uSunT);
   float hk = uUcam.y * .001, R = planetR(), H = hk + R;
   float s2 = max(1. - rd.y * rd.y, 0.), b = H * sqrt(s2);
   float m = b - R;                                        // how far the ray passes above the ground, km (below 0: it hits)

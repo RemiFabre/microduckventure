@@ -193,7 +193,7 @@ void main() {
   vec3 R = reflect(V, n);
   vec3 refl = fogIn(vWp, R, 300.) * 1.15;
   vec3 c = mix(refl, sky, win);
-  fragColor = fin(applyMedium(c, vWp) + vec3(.7, 1., 1.) * sonar(vWp, 0.).g * 2.); // (the sonar's ring, whitened: the water is bright here)
+  fragColor = fin(applyMedium(c, vWp));
 }`;
 // seen from above: the sky mirrored by Fresnel, sun glitter; what lies under it is drawn by the terrain itself
 const F_SURF_ABOVE = /* glsl */`
@@ -209,9 +209,8 @@ void main() {
   vec3 c = skyCol(R) * .85;
   float gl = max(dot(R, uSun), 0.);
   c += vec3(1., .93, .8) * LK * (pow(gl, 500.) * 30. + pow(gl, 60.) * .6);
-  float sr = sonar(vWp, 0.).g * 2.2; // (the sonar's ring on the water, from the boat or the air just above)
-  vec3 o = applyMedium(c, vWp) + vec3(.7, 1., 1.) * sr;
-  fragColor = vec4(min(o, vec3(40.)), sat(F + pow(gl, 500.) + sr));
+  vec3 o = applyMedium(c, vWp);
+  fragColor = vec4(min(o, vec3(40.)), sat(F + pow(gl, 500.)));
 }`;
 
 // ---------------------------------------------------------------- kelp blades (leaves in columns)
