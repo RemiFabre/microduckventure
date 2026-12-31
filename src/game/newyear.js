@@ -159,7 +159,7 @@ export function createNewYear(ctx) {
 
   // ---- the show's state. phase: 'off' (not yet), 'show', 'count' (the last 10 s), 'finale', 'after' (calming
   // down), 'done'
-  const S = { t: 0, nextShow: 0, nextFree: 0, phase: 'off', showT: 0, clock: 10, finT: 0, encore: 30, bursts: [], pending: [], launched: 0, shown: 0, year: 0, lastBoom: [], k: 0 };
+  const S = { armed: false, told: false, t: 0, nextShow: 0, nextFree: 0, phase: 'off', showT: 0, clock: 10, finT: 0, encore: 30, bursts: [], pending: [], launched: 0, shown: 0, year: 0, lastBoom: [], k: 0 };
   const v = new THREE.Vector3(), w = new THREE.Vector3(), camR = new THREE.Vector3(), camU = new THREE.Vector3(), camF = new THREE.Vector3();
   const SHOW_S = 24, AFTER_S = 110;   // the show before the countdown; the calming down after the finale
 
@@ -340,8 +340,13 @@ body:not(.g) #nyBig, body.scene #nyBig { display: none; }
     S.t += dt; uFt.value = S.t;
     const rm = reduce(), alt = env ? env.alt || 0 : camera.position.y, under = camera.position.y < 0;
     const onEarth = !away && alt < 4000;
-    // the first night on the Earth: the show starts round the duck (not behind the title, nor under the sea)
-    if (S.phase === 'off' && onEarth && !under && !isMenu() && night > 0.6 && due()) start();
+    // the first night on the Earth: the show starts round the duck (not behind the title). A new game spends its first
+    // minutes on the sea floor: a night that falls there is told about, and the show starts when the duck comes up
+    if (S.phase === 'off' && onEarth && !isMenu() && due()) {
+      if (night > 0.6) S.armed = true;
+      if (S.armed && !under && night > 0.15) start();
+      else if (S.armed && under && !S.told) { S.told = true; toast("New Year's Eve", 'There are fireworks tonight above the sea', 4200); }
+    }
     if (S.phase === 'off') return;
     uFwS.value.x = rm ? 0.62 : 1; uFwS.value.y = 1.4;
     // the lanterns rise with the show and fade away after it
