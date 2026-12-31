@@ -409,7 +409,7 @@ async function boot() {
   labRides = createRides({ scene, P, player, boat, duck, storm, space, camera, save, audio, toast, buzz, flash, G, applyParts: () => applyParts(), moorBoat: () => moorBoat(), touchUI: () => touchUI() });
   // LAB: the experiments (waterspout, comet surfing, manta, stunt park, sky sea, ghost race) and the jump menu
   lab = createLab({ scene, P, player, quest, boat, rings, ramps, life, duck, createDuck, lookShop, isMenu: () => menu, audio, toast, buzz, flash, terrain, G, space, camera, save, storm, rides: labRides, goto: (id) => go(id), applyParts: () => applyParts(), moorBoat: () => moorBoat(), start: (st) => start(st), touchUI: () => touchUI(), $, ui: (m) => ui(m), play: () => $('go').click(), skipGuide: () => guide.skip() });
-  const ski = createSki({ scene, player, duck, toast, save, store, touchUI, audio }); ski.lab(lab); // version: ski
+  const ski = createSki({ scene, player, duck, toast, save, store, touchUI, audio, rings, gems }); ski.lab(lab); // version: ski
   gems.put('current', { x: storm.home.x, z: storm.home.z, y: storm.home.y + 10, zone: 3000, beamH: -430, mag: 60, r: 5 });
   const findSummit = () => {
     if (space.world) { setTimeout(findSummit, 5000); return; }
@@ -1358,6 +1358,7 @@ async function boot() {
     gl.fx.blurX = clamp(v3.x * 0.5 + 0.5, 0.25, 0.75); gl.fx.blurY = clamp(v3.y * 0.5 + 0.5, 0.25, 0.75);
     flash.v = damp(flash.v, 0, 6, dt); gl.fx.flash = flash.v * flash.v * 0.6;
     gl.fx.bloom = under ? 1 : 0.7; gl.fx.lift.value = under ? 1 : 0;
+    ski.look(gl.fx); // version: ski
     labRides.post(gl.fx); // FROM LAB: the storm's mood (grey, dark, pale, lit by the lightning), after the game's own settings
     gl.frame(scene, camera);
 

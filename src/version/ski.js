@@ -28,7 +28,7 @@ export const MEDALS = [{ id: 'gold', name: 'Gold', t: 46, css: '#ffd34d' }, { id
 const fmt = (t) => (t >= 60 ? Math.floor(t / 60) + ':' + (t % 60).toFixed(2).padStart(5, '0') : t.toFixed(2) + ' s');
 
 export function createSki(ctx) {
-  const { scene, player, duck, toast, save, store, touchUI, audio } = ctx;
+  const { scene, player, duck, toast, save, store, touchUI, audio, rings, gems } = ctx;
   const P = player.P, STAND = player.STAND;
   const yawDown = Math.atan2(COURSE.ux, -COURSE.uz);
   const cs = [0, 0], xz = [0, 0], bo = [0, 0, 0];
@@ -47,7 +47,16 @@ export function createSki(ctx) {
 
   // ---- what is seen
   const group = new THREE.Group(); group.name = 'ski'; scene.add(group);
-  const mat = (c, o = {}) => patchWorld(new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, metalness: 0, ...o }));
+  // diffuse only: under the game's strong sun a standard material's sheen turned every dark colour pale (green trees
+  // read grey-blue, pure red read pink)
+  // (and the world's air, patchWorld, measured an instanced mesh's pixels without the instance's own place: every tree,
+  // rock and mogul was hazed as if it stood 26 km away, at the world's origin. Here the place counts the instance)
+  const mat = (c, o = {}) => {
+    const { roughness, metalness, ...rest } = o, m = patchWorld(new THREE.MeshLambertMaterial({ color: c, ...rest })), prev = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => { prev.call(m, sh, r); sh.vertexShader = sh.vertexShader.replace('vDvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;', '#ifdef USE_INSTANCING\nvDvWp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvDvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif'); };
+    m.customProgramCacheKey = () => 'dvworld-ski';
+    return m;
+  };
   const gp = [0, 0, 0];
   const at = (s, t, up = 0) => { fromCourse(s, t, xz); ground(xz[0], xz[1], gp); return new V3(xz[0], gp[0] + up, xz[1]); };
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), S3 = new V3(), P3 = new V3(), E = new THREE.Euler();
@@ -60,7 +69,7 @@ export function createSki(ctx) {
   const pines = [...LAYOUT.trees, ...LAYOUT.edge];
   const pineAt = (o, p, q, s, y, sc) => { p.copy(at(o.s, o.t, y * o.h / 8)); q.setFromEuler(E.set(0, o.s * 1.7, 0)); s.set(sc, 1, sc).multiplyScalar(o.h / 8); };
   instanced(new THREE.CylinderGeometry(0.22, 0.32, 2.2, 6).translate(0, 1.1, 0), mat(0x5a3a22), pines, (o, p, q, s) => pineAt(o, p, q, s, 0, 1));
-  const tierCol = [0x1f4a33, 0x245a3c, 0x2d6a45];
+  const tierCol = [0x082a14, 0x0b371a, 0x104422];
   for (let k = 0; k < 3; k++) instanced(new THREE.ConeGeometry(2.3 - 0.55 * k, 3.4 - 0.4 * k, 7).translate(0, 1.7 - 0.2 * k, 0), mat(tierCol[k], { flatShading: true }), pines, (o, p, q, s) => pineAt(o, p, q, s, 1.6 + 1.9 * k, 1));
   instanced(new THREE.ConeGeometry(0.9, 1.3, 7).translate(0, 0.65, 0), mat(0xf2f6ff, { flatShading: true }), pines, (o, p, q, s) => pineAt(o, p, q, s, 6.9, 1));
   // rocks with snow on top
@@ -78,7 +87,7 @@ export function createSki(ctx) {
     g.computeVertexNormals(); return g;
   })();
   for (const k of LAYOUT.kickers) {
-    const m = new THREE.Mesh(kickGeo, mat(0xdfe8f6, { roughness: 0.85 }));
+    const m = new THREE.Mesh(kickGeo, mat(0xb9cbe6, { roughness: 0.9 }));
     const p0 = at(k.s - k.len / 2, k.t); m.position.copy(p0);
     m.quaternion.setFromAxisAngle(new V3(0, 1, 0), Math.atan2(COURSE.ux, COURSE.uz));
     // the ramp's scale: its length along the run, its width, its lip; tilted with the piste
@@ -88,17 +97,35 @@ export function createSki(ctx) {
     lip.position.copy(at(k.s - 0.15, k.t, k.lip)); lip.quaternion.copy(m.quaternion); group.add(lip);
   }
   // the gates: two poles with a panel each, red and blue in turn; the next one to pass glows a little
-  const poleGeo = new THREE.CylinderGeometry(0.05, 0.05, 2.1, 6).translate(0, 1.05, 0), panelGeo = new THREE.BoxGeometry(0.9, 0.75, 0.03).translate(0, 1.45, 0);
+  const poleGeo = new THREE.CylinderGeometry(0.06, 0.06, 3, 6).translate(0, 1.5, 0), panelGeo = new THREE.BoxGeometry(1.25, 1.05, 0.04).translate(0, 2.3, 0);
   const gateLook = LAYOUT.gates.map((g, i) => {
-    const col = i % 2 ? 0x2a62e8 : 0xe23a3a, m = mat(col, { emissive: col, emissiveIntensity: 0.15 }), grp = new THREE.Group();
+    const col = i % 2 ? 0x1747d6 : 0xe0201c, m = mat(col, { emissive: col, emissiveIntensity: 0.25, roughness: 0.6 }), grp = new THREE.Group();
     for (const side of [-1, 1]) {
       const p = at(g.s, g.t + side * (GATE_HALF + 0.2));
       const pole = new THREE.Mesh(poleGeo, mat(0xf4f4f4)); pole.position.copy(p); grp.add(pole);
-      const pan = new THREE.Mesh(panelGeo, m); pan.position.copy(p).add(new V3(-COURSE.uz, 0, COURSE.ux).multiplyScalar(side * 0.48));
+      const pan = new THREE.Mesh(panelGeo, m); pan.position.copy(p).add(new V3(-COURSE.uz, 0, COURSE.ux).multiplyScalar(side * 0.66));
       pan.rotation.y = Math.atan2(COURSE.ux, COURSE.uz) + Math.PI / 2 + Math.PI / 2; grp.add(pan);
     }
     group.add(grp); return { m, grp };
   });
+  // orange safety nets along both edges of the piste, from the start gate to below the finish: they mark the line and
+  // hold the skier on the piste (a bump into one costs speed: see step)
+  const NET = COURSE.W - 1, netS0 = -2, netS1 = FINISH_S + 40;
+  {
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64; const c = cv.getContext('2d');
+    c.strokeStyle = '#ff6a10'; c.lineWidth = 5; c.strokeRect(0, 0, 64, 64); c.lineWidth = 3; c.beginPath(); c.moveTo(32, 0); c.lineTo(32, 64); c.moveTo(0, 32); c.lineTo(64, 32); c.stroke();
+    c.fillStyle = '#ff6a10'; c.fillRect(0, 0, 64, 9);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.RepeatWrapping; tex.magFilter = THREE.LinearFilter;
+    const netMat = mat(0xffffff, { map: tex, alphaTest: 0.4, transparent: false, side: THREE.DoubleSide, emissive: 0x401000 });
+    for (const side of [-1, 1]) {
+      const n = Math.ceil((netS1 - netS0) / 2.5), pos = [], uv = [], idx = [];
+      for (let i = 0; i <= n; i++) { const s = netS0 + (netS1 - netS0) * i / n, b = at(s, side * NET); pos.push(b.x, b.y + 0.05, b.z, b.x, b.y + 1.15, b.z); uv.push(s / 1.6, 0, s / 1.6, 1); if (i < n) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+      const mesh = new THREE.Mesh(g, netMat); mesh.frustumCulled = false; group.add(mesh);
+    }
+    const posts = []; for (let s = netS0; s <= netS1; s += 10) for (const side of [-1, 1]) posts.push({ s, t: side * NET });
+    instanced(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 5).translate(0, 0.65, 0), mat(0x3a3f48), posts, (o, p, q, sc) => { p.copy(at(o.s, o.t)); q.identity(); sc.set(1, 1, 1); });
+  }
   // the start: a hut, the rack with the skis, the start gate's wand and banner; the finish: an arch and a fence
   const wood = mat(0x8a5a33), roof = mat(0x9b2c2c), white = mat(0xf2f4f8), dark = mat(0x23262d);
   const turnTo = (o) => { o.rotation.y = Math.atan2(COURSE.ux, COURSE.uz); return o; };
@@ -125,7 +152,8 @@ export function createSki(ctx) {
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     const g = new THREE.Group(), w = 14;
     for (const side of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.35, 5, 0.35), dark); p.position.copy(at(s, side * w / 2, 2.5)); g.add(p); }
-    const b = new THREE.Mesh(new THREE.PlaneGeometry(w, 2.2), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })); b.position.copy(at(s, 0, 5)); b.rotation.y = Math.atan2(COURSE.ux, COURSE.uz) + Math.PI; g.add(b);
+    // two faces back to back, so the word reads from above and from below
+    for (const back of [0, 1]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(w, 2.2), new THREE.MeshBasicMaterial({ map: tex })); b.position.copy(at(s, 0, 5)); b.rotation.y = Math.atan2(COURSE.ux, COURSE.uz) + Math.PI * (back ? 0 : 1); g.add(b); }
     group.add(g); return g;
   };
   banner(0, 'START', '#1f5fd6'); banner(FINISH_S, 'FINISH', '#d63a2a');
@@ -201,7 +229,7 @@ body.skiing #goal,body.skiing #gems,body.skiing #arrow,body.skiing #arrowD,body.
     player.setMode('walk'); P.ski = step; P.grounded = true;
     skis.forEach((m) => group.add(m)); glow.visible = false;
     R.on = true; R.st = 'ready'; R.t = R.pen = R.bonus = 0; R.next = 0; R.passed = R.missed = 0; R.finished = null;
-    gateLook.forEach((g) => g.m.emissiveIntensity = 0.15);
+    gateLook.forEach((g) => g.m.emissiveIntensity = 0.25);
     sync(); btns.classList.add('on');
     if (!R.toldKeys || atGate !== 'quiet') { const k = keys(); say(tip, k[0], k[1] + ' · ' + k[2]); tip.classList.add('on'); tipT = 7; R.toldKeys = true; }
   }
@@ -230,16 +258,22 @@ body.skiing #goal,body.skiing #gems,body.skiing #arrow,body.skiing #arrowD,body.
     stepSkier(K, I, dt, W);
     sync();
     P.yawRate = K.yawRate; P.grounded = K.grounded; P.speed = Math.hypot(K.vx, K.vz); P.top = 34; P.moving = P.speed > 0.5 ? 1 : 0; P.turn = 0; P.hover = false;
-    toCourse(K.x, K.z, cs); const s = cs[0], t = cs[1];
+    toCourse(K.x, K.z, cs); let s = cs[0], t = cs[1];
+    // the nets: back onto the piste, slower
+    if (s > netS0 && s < netS1 && Math.abs(t) > NET - 0.5 && Math.abs(t) < NET + 1.5 && K.y - pisteH(s) < 1.6) {
+      const sg = Math.sign(t), rx = -COURSE.uz, rz = COURSE.ux, vt = K.vx * rx + K.vz * rz;
+      if (vt * sg > 0) { const k = vt * sg; K.vx -= rx * sg * k * 1.35; K.vz -= rz * sg * k * 1.35; K.vx *= 0.82; K.vz *= 0.82; if (k > 4) toast('Into the net', 'Keep between the orange nets', 1300); }
+      t = sg * (NET - 0.5); fromCourse(s, t, xz); K.x = xz[0]; K.z = xz[1]; sync();
+    }
     // the race's lines: the start gate starts the clock, each gate is passed or missed, the finish stops it
     if (R.st === 'ready' && was < 0 && s >= 0) { R.st = 'run'; R.t = 0; try { audio.boostKick && audio.boostKick(); } catch {} tip.classList.remove('on'); }
     if (R.st === 'run') {
       while (R.next < LAYOUT.gates.length && s >= LAYOUT.gates[R.next].s) {
         const g = LAYOUT.gates[R.next], ok = Math.abs(t - g.t) <= GATE_HALF;
         if (ok) { R.passed++; try { audio.ring && audio.ring(); } catch {} } else { R.missed++; R.pen += MISS; toast('Missed gate', '+' + MISS + ' s', 1400); }
-        gateLook[R.next].m.emissiveIntensity = ok ? 0.05 : 0.02; R.next++;
+        gateLook[R.next].m.emissiveIntensity = ok ? 0.1 : 0.02; R.next++;
       }
-      if (R.next < LAYOUT.gates.length) gateLook[R.next].m.emissiveIntensity = 0.6 + 0.3 * Math.sin(performance.now() / 160);
+      if (R.next < LAYOUT.gates.length) gateLook[R.next].m.emissiveIntensity = 0.7 + 0.3 * Math.sin(performance.now() / 160);
       if (s >= FINISH_S) finish();
       else if (Math.abs(t) > COURSE.W + COURSE.WB + 18 || s < -COURSE.before - 20) { toast('Off the course', 'Back to the start gate', 2000); toStart('gate', 'quiet'); }
     }
@@ -254,12 +288,27 @@ body.skiing #goal,body.skiing #gems,body.skiing #arrow,body.skiing #arrowD,body.
   // the ski area (the hut, the piste, the run-out): the game's own goal line, arrow and gear meter step aside, and its
   // first-minute guide waits (main.js asks holdsGuide)
   let inArea = false;
+  const camMine = { p: 0, d: 1, u: 0 };   // what the skis add to the camera (P.cam.fx), taken back off the piste
   const holdsGuide = () => inArea;
+  // the picture on the piste: a screen full of sunlit snow made the game's bloom a white veil over everything (pure red
+  // read pink): on the piste the bloom and the exposure ease off, so the snow keeps its lines and the trees their green
+  const lookK = { bloom: 0.45, exposure: 0.88 };
+  let lookT = 0;
+  function look(fx) { lookT += ((inArea ? 1 : 0) - lookT) * 0.05; if (lookT < 0.001) return; fx.bloom *= 1 - (1 - lookK.bloom) * lookT; fx.exposure *= 1 - (1 - lookK.exposure) * lookT; }
   // ---- each frame, before player.update
   function pre(dt, I) {
     toCourse(P.pos.x, P.pos.z, cs);
     const area = !!K || (cs[0] > -COURSE.before - 25 && cs[0] < COURSE.L + COURSE.after + 30 && Math.abs(cs[1]) < COURSE.W + COURSE.WB + 15 && P.pos.y < pisteH(cs[0]) + 60);
-    if (area !== inArea) { inArea = area; document.body.classList.toggle('skiing', area); }
+    if (area !== inArea) {
+      inArea = area; document.body.classList.toggle('skiing', area);
+      // the game's ring trail and the gems' beams would cross the race's view: hidden on the piste
+      try { if (rings && rings.mesh) rings.mesh.material.visible = !area; } catch {}
+      try { if (gems && gems.items) for (const o of gems.items) if (o.beam) o.beam.material.visible = !area; } catch {}
+    }
+    // the chase camera on skis: a little closer and lower, tilted down the slope to show the next gates
+    { const fx = P.cam.fx, want = K ? { p: -0.02 - 0.45 * Math.atan(pisteSlopeAt(Math.max(0, cs[0]))), d: 0.86, u: -0.25 } : { p: 0, d: 1, u: 0 };
+      const k = 1 - Math.exp(-3 * dt), dp = (want.p - camMine.p) * k, dd = (want.d - camMine.d) * k, du = (want.u - camMine.u) * k;
+      fx.pitch += dp; fx.dist *= (camMine.d + dd) / camMine.d; fx.up += du; camMine.p += dp; camMine.d += dd; camMine.u += du; }
     if (tipT > 0) { tipT -= dt; if (tipT <= 0) tip.classList.remove('on'); }
     if (R.st === 'run') R.t += dt;
     if (!K) {
@@ -366,5 +415,5 @@ body.skiing #goal,body.skiing #gems,body.skiing #arrow,body.skiing #arrowD,body.
     }
     list.prepend(box);
   }
-  return { pre, post, dive, toStart, holdsGuide, lab: addLab, R, get K() { return K; }, ground, LAYOUT, skisOff, MEDALS, toCourse, fromCourse, onKicker, rack, COURSE };
+  return { pre, post, look, lookK, dive, toStart, holdsGuide, lab: addLab, group, R, get K() { return K; }, ground, LAYOUT, skisOff, MEDALS, toCourse, fromCourse, onKicker, rack, COURSE };
 }

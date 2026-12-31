@@ -69,17 +69,20 @@ void skiCut(vec2 pw, inout TerrainOut o) {
   o.h += d * k;
 }
 `;
-// the piste's snow in the land's colour (biome.js): groomed white, faint lines down the run, a blue line at each edge
+// the piste's snow in the land's colour (biome.js): groomed corduroy down the run (blue in its grooves), darker
+// untouched snow along both edges, then the mountain
 export const SKI_COLOUR_GLSL = /* glsl */`
 vec3 skiSnow(vec3 c, vec3 p) {
   vec2 dp = p.xz - vec2(${f(C.ax)}, ${f(C.az)});
   float s = dot(dp, vec2(${f(C.ux)}, ${f(C.uz)})), t = dot(dp, vec2(${f(-C.uz)}, ${f(C.ux)})), a = abs(t);
-  if (s < ${f(-C.before - 30)} || s > ${f(C.L + C.after + 30)} || a > ${f(C.W + 12.)}) return c;
-  float k = (1. - smoothstep(${f(C.W + 2.)}, ${f(C.W + 12.)}, a)) * smoothstep(${f(-C.before - 30)}, ${f(-C.before)}, s) * (1. - smoothstep(${f(C.L + C.after)}, ${f(C.L + C.after + 30)}, s));
-  float lines = .94 + .06 * smoothstep(.35, .5, abs(fract(t * .9) - .5));
-  vec3 snow = vec3(.86, .9, .98) * lines;
-  float edge = (1. - smoothstep(.25, .6, abs(a - ${f(C.W - 1.5)}))) * step(.5, fract(s * .1)) * step(0., s) * step(s, ${f(C.L)});
-  snow = mix(snow, vec3(.12, .3, .85), edge);
+  if (s < ${f(-C.before - 30)} || s > ${f(C.L + C.after + 30)} || a > ${f(C.W + 14.)}) return c;
+  float k = (1. - smoothstep(${f(C.W + 4.)}, ${f(C.W + 14.)}, a)) * smoothstep(${f(-C.before - 30)}, ${f(-C.before)}, s) * (1. - smoothstep(${f(C.L + C.after)}, ${f(C.L + C.after + 30)}, s));
+  float g = abs(fract(t * .7) - .5) * 2.;
+  float groove = smoothstep(.55, .95, g);
+  vec3 snow = mix(vec3(.70, .76, .88), vec3(.42, .53, .78), groove * .6);
+  snow *= .96 + .04 * sin(s * .9 + t * .3);
+  float rough = smoothstep(${f(C.W - 4.)}, ${f(C.W + 1.)}, a);
+  snow = mix(snow, vec3(.55, .61, .74), rough);
   return mix(c, snow, k);
 }
 `;
