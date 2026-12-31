@@ -109,9 +109,12 @@ async function boot() {
 
   let sceneHold = false;
   let lakeQuiet = 0, lakeIn = false; const lakeWord = (t) => /lake|dog/i.test(t);
+  const nyBig = () => document.documentElement.classList.contains('nybig');   // (the New Year's countdown and its big words: src/game/newyear.js)
   const toast = (t, sub, ms = 3600) => {
     if (performance.now() < lakeQuiet && !lakeWord(t)) { laterQ.push([t, sub, ms, null, performance.now() + 12000]); return; }
     if (sceneHold) { laterQ.push([t, sub, ms, null, performance.now() + 12000]); return; }
+    if (nyBig()) { laterQ.push([t, sub, ms, null, performance.now() + 25000]); return; }
+    toast.last = [t, sub, ms];
     // (toast.poke: the ducklings are counted on the next frame, so their line joins the words at once)
     const e = $('toast'); e.innerHTML = t + (sub ? `<small>${sub}</small>` : ''); e.dataset.low = ''; e.dataset.duck = ''; toast.poke = true; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => { e.classList.remove('on'); toast.box = null; }, ms);
     // where it is on the screen, so that the goal's arrow steps back when it would sit on the words
@@ -124,7 +127,9 @@ async function boot() {
   const isStale = (q) => (typeof q[4] === 'function' ? q[4]() : !!q[4] && performance.now() > q[4]);
   let holdWords = () => false, sceneWas = false, sceneQuiet = 0;
   { const now = toast; setInterval(() => {
-    const on = $('toast').classList.contains('on');
+    let on = $('toast').classList.contains('on');
+    // (words already on the screen when the New Year's big words come go back in the line, first, and come after them)
+    if (on && nyBig() && toast.last) { laterQ.unshift([...toast.last, null, performance.now() + 25000]); laterNow = null; clearTimeout(toast.t); $('toast').classList.remove('on'); toast.box = null; on = false; }
     if (laterNow && (!on || $('toast').dataset.low !== '1')) { if (on && performance.now() - laterNow.t < 1500 && !laterNow.q[5]) { laterNow.q[5] = 1; laterQ.unshift(laterNow.q); } laterNow = null; }   // (put back once at most: "New trick: Mach 1" came 4 times, cut short by each speed card)
     for (let i = laterQ.length - 1; i >= 0; i--) if (isStale(laterQ[i])) laterQ.splice(i, 1);   // (gone stale: see toast)
     const k = performance.now() < lakeQuiet ? laterQ.findIndex((q) => lakeWord(q[0])) : 0;
@@ -1732,7 +1737,7 @@ async function boot() {
   tricks.add({ id: 'comet', name: 'Comet surf', how: 'Space: with the boat found, fly into a comet\'s tail' });
   tricks.add({ id: 'meteor', name: 'Falling star', how: 'Boat: take it in space, come down to 12 km and let it fall to the sea' });
   tricks.add({ id: 'stormshot', name: 'Storm shot', how: 'Boat: at the top of the waterspout, push up and hop: it shoots you into the storm cloud' });
-  holdWords = () => intro.on || labRides.spout.st.mode === 'lift' || !!space.scene || performance.now() < sceneQuiet;
+  holdWords = () => intro.on || labRides.spout.st.mode === 'lift' || !!space.scene || performance.now() < sceneQuiet || nyBig();
   { const a = labRides.spout.on.lift, b = labRides.surf.on.start, c = labRides.spout.on.cloud; labRides.spout.on.lift = () => { a(); tricks.hit('spout'); }; labRides.surf.on.start = () => { b(); tricks.hit('comet'); };
     labRides.spout.on.cloud = () => { c && c(); tricks.hit('stormshot'); }; }
   window.DV = { lab, labRides, P, player, gl, Q, camera, scene, duck, quest, rings, spray, boat, ramps, gems, tricks, creatures, ducklings, nest, lap, storm, pitLift, PIT, go, summonCar, toggleSize, TO, get wraps() { return wraps; }, get warps() { return warps; }, sea, life, sky, land, space, env, audio, auto, perf, give, save, slots, snap, renderer, enterRoom, exitRoom, ui, G, terrain, saves,
