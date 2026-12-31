@@ -98,7 +98,7 @@ async function boot() {
   await say('Growing kelp', 0.6);
   await loadDuckAsset();
   const duck = createDuck(); scene.add(duck.root);
-  const headLamp = createHeadLamp(wctx, duck);   // in the dark, a lamp on the duck's head turns on by itself
+  const headLamp = createHeadLamp(wctx, duck), lookV = new THREE.Vector3();   // in the dark, a lamp on the duck's head turns on by itself
   duck.setGait(realWalk);
 
   // ---- sound (built on the first gesture)
@@ -328,14 +328,17 @@ async function boot() {
         sw: Q.soft ? 1 : 0, cls: Q.cls, gms: g.gpuMs > 0 && g.clock ? Math.min(999, Math.round(g.gpuMs)) : undefined };
     } catch (e) { return {}; }
   };
+  let liveLast = 1, liveAt = -1e9;
+  const showLive = (n) => { const el = $('liveNow'); if (!el) return; if (n >= 1) liveLast = n; const on = !telBlocked() && shareOn(); el.style.display = on ? '' : 'none'; if (on) el.innerHTML = `<b>${liveLast.toLocaleString('en-US')}</b> playing now`; };
+  const askLive = () => { liveAt = performance.now(); showLive(-1); if (!telBlocked() && shareOn()) tel.askLive(); };
   const tel = createTelemetry({ build: BUILD_TIME, version: document.documentElement.dataset.version || 'main',
     state: () => {
       const dn = perf.n - telWas.n, ds = perf.sum - telWas.sum; telWas.n = perf.n; telWas.sum = perf.sum;
       return { gems: Object.keys(save.gems || {}).slice(0, 16), journal: creatures.count || 0, photos: creatures.photos || 0, tricks: tricks.count || 0,
         q: Q.auto ? 'auto' : ['high', 'mid', 'low'][Q.tier] || 'auto', fps: ds > 0 ? Math.round((1000 * dn) / ds) : undefined, ...telPerf() };
     },
-    live: (n) => { const el = $('liveNow'); if (!el) return; el.style.display = n >= 1 ? '' : 'none'; if (n >= 1) el.innerHTML = `<b>${n.toLocaleString('en-US')}</b> playing now`; } });
-  if (!telBlocked() && shareOn()) setTimeout(function liveLoop() { if (menu) tel.askLive(); setTimeout(liveLoop, 30000); }, 3000);
+    live: (n) => showLive(n) });
+  showLive(-1); setTimeout(function liveLoop() { if (menu) askLive(); setTimeout(liveLoop, 30000); }, 300);
   const gems = createGems({ scene, on: {
     got(d, n) {
       save.gems[d.id] = 1; store(save); gemPow(); showGems(); gemCard(d, n); tel.ev('gem', d.id);
@@ -385,7 +388,8 @@ async function boot() {
       if (first) { if (time - nestSay.last > 20) { save.nestTold = 1; nestSay.owed = false; nestSay.add = 0; nestSay.last = time; toastLater('A duckling hatched', 'They live on the Nest, a small world in space · one more for each new thing you do', 4800); } }
       else if (e.classList.contains('on') && !e.dataset.duck) {
         const a = nestSay.add || 1, w = '+' + a + (a > 1 ? ' ducklings' : ' duckling') + ' · ' + n + ' on the Nest', sm = e.querySelector('small');
-        if (sm) sm.textContent += ' · ' + w; else e.insertAdjacentHTML('beforeend', '<small>' + w + '</small>');
+        // (added as text after what is there: rewriting the line's text dropped its <br>, and the wings' landing words ran into the next line)
+        if (sm) sm.insertAdjacentText('beforeend', ' · ' + w); else e.insertAdjacentHTML('beforeend', '<small>' + w + '</small>');
         e.dataset.duck = '1'; nestSay.owed = false; nestSay.add = 0;
       } else if (!nestSay.since) nestSay.since = time;
       else if (time - nestSay.since > 20) { nestSay.owed = false; nestSay.add = 0; nestSay.since = 0; } // (no words came to carry it: the Nest's own count says it)
@@ -570,16 +574,12 @@ async function boot() {
   };
   const overSpot = (spot, worldId, h) => { // h metres above a spot on a world's ground
     const wd = (space.worlds || []).find((w) => w.id === worldId); if (!wd || !spot) return false;
-    unlock(4); space.toLocal(tw.copy(wd.c)); const cx = tw.x, cy = tw.y, cz = tw.z; tv.copy(spot).sub(tw).normalize(); // the way up there
+    unlock(4); space.toLocal(tw.copy(wd.c)); tv.copy(spot).sub(tw).normalize(); // the way up there
     tw.set(1, 0, 0).addScaledVector(tv, -tv.x).normalize(); // a way along the ground
     tv.multiplyScalar(h).addScaledVector(tw, h * 2.2).add(spot);
     // (level, facing it, h up and 2.2 h to the side: the spot shows about a quarter of the way down the picture. Nose
     // down, 0.8 h to the side, the duck flew ahead into the ground at its cruising pace, which looked like sinking)
-    // Level with the ground under the duck, not under the spot: on a world as small as Bramble the two differ by 0.3 rad,
-    // and the duck, nose up for its own ground, cruised up and away from the Amount gem
-    const ux = tv.x - cx, uy = tv.y - cy, uz = tv.z - cz, uu = ux * ux + uy * uy + uz * uz || 1;
-    let dx = spot.x - tv.x, dy = spot.y - tv.y, dz = spot.z - tv.z; const k = (dx * ux + dy * uy + dz * uz) / uu; dx -= k * ux; dy -= k * uy; dz -= k * uz;
-    player.place(tv.x, tv.z, tv.y); hold('jet', atan2(dx, -dz), Math.asin(clamp(dy / (Math.hypot(dx, dy, dz) || 1), -1, 1))); return true;
+    player.place(tv.x, tv.z, tv.y); hold('jet'); P.yaw = P.cam.yaw = face(spot.x, spot.z); return true;
   };
   const GO = {
     spout() { const s = storm.home; unlock(2); save.ride = 2; save.sky = 0; store(save); applyParts(); onEarth(s.x, 2, s.z, () => labRides.toSpout()); return 'The waterspout'; }, // FROM LAB
@@ -912,7 +912,7 @@ async function boot() {
   // ---- menu
   let dropTop = 0; // the highest point of the boat's current fall
   let menu = true, hudStats = params.has('stats'), played = false; // played: the first Dive in is behind us (the menu is then a pause)
-  const ui = (m) => { if (inRoom) return; if (m && !menu) { snapSoon(); remember(); saves.touch(); slots.render(); showTricks(); } menu = m; if (!m) played = true; body.className = (m ? 'm' : 'g') + (body.classList.contains('t') ? ' t' : ''); };
+  const ui = (m) => { if (inRoom) return; if (m && !menu) { if (performance.now() - liveAt > 8000) askLive(); else showLive(-1); snapSoon(); remember(); saves.touch(); slots.render(); showTricks(); } menu = m; if (!m) played = true; body.className = (m ? 'm' : 'g') + (body.classList.contains('t') ? ' t' : ''); };
   let firstMove = false, warmRest = null; // (warmRest: the first screen's warm-up, while it waits: 'Letting the light in')
   $('go').onclick = () => {
     if (warmRest) warmRest(); // (Dive in before the first screen's warm-up ran: it runs now)
@@ -985,7 +985,7 @@ async function boot() {
   const setMus = (on) => { musicOn = on; try { localStorage.setItem('duckventure.music', on ? '1' : '0'); } catch (e) { /* private mode */ } audio.setMusic(on); showMus(); };
   $('musOn').onclick = () => setMus(true); $('musOff').onclick = () => setMus(false); audio.setMusic(musicOn); showMus();
   const showTel = () => { const on = shareOn(); $('telOn').className = on ? 'on' : ''; $('telOff').className = on ? '' : 'on'; };
-  $('telOn').onclick = () => { setShare(true); showTel(); }; $('telOff').onclick = () => { setShare(false); showTel(); const el = $('liveNow'); if (el) el.style.display = 'none'; }; showTel();
+  $('telOn').onclick = () => { setShare(true); showTel(); askLive(); }; $('telOff').onclick = () => { setShare(false); showTel(); const el = $('liveNow'); if (el) el.style.display = 'none'; }; showTel();
   let bedOn = true; try { bedOn = localStorage.getItem('duckventure.bed') !== '0'; } catch (e) { /* private mode */ }
   const showBed = () => { $('bedOn').className = bedOn ? 'on' : ''; $('bedOff').className = bedOn ? '' : 'on'; };
   const setBed = (on) => { bedOn = on; try { localStorage.setItem('duckventure.bed', on ? '1' : '0'); } catch (e) { /* private mode */ } audio.setAmbience(on); showBed(); };
@@ -1118,7 +1118,7 @@ async function boot() {
   // the level the stick's gauge shows, and the speed line in space says: the stick's own while it is shown, else the gear
   const stickK = () => { const s = input.state.stick; return (s.on || s.wait) && s.thumb ? Math.min(s.lvl, stickTop()) : P.boostHeld ? (stickTop() > 4 ? P.gear : P.lg) + 1 : 1; };
   const stickDot = stick.querySelector('.dot'), stickLv = stick.querySelector('.lv'), stickRest = $('stickRest'), lvShown = { n: 0, k: -1, rest: null };
-  let goalText = '', gearText = '', rush = 0, gearMWas = '', wingClimb = 0; const gearTip = $('gearTip'), gearM = $('gearM');
+  let stopWas = false, goalText = '', gearText = '', rush = 0, gearMWas = '', wingClimb = 0; const gearTip = $('gearTip'), gearM = $('gearM');
 
   let paused = false, veilT = 1;
   // CSS's "ease", cubic-bezier(.25, .1, .25, 1): x(t) solved by a few Newton steps, then y(t)
@@ -1292,7 +1292,9 @@ async function boot() {
     }
     if (boatItem && !boatItem.got && boat.chainTop.y > -100) { boatItem.pos.x = boat.chainTop.x; boatItem.pos.z = boat.chainTop.z; }
     const upright = sail || P.mode === 'drive';
-    duck.animate({ onStep, mode: upright ? 'walk' : P.mode === 'climb' ? 'swim' : P.mode, size: P.size, grounded: P.mode === 'drive' ? true : P.grounded, gait: upright ? 0 : clamp(hypot(P.vel.x, P.vel.z) / P.top, 0, 1), dist: hypot(P.vel.x, P.vel.z) * dt / (5 * P.size), speed: P.speed / 4 / Math.pow(P.size, 0.36), moving: P.moving, boost: P.boost, turn: P.turn, climb: P.climb, dt });
+    duck.animate({ onStep, mode: upright ? 'walk' : P.mode === 'climb' ? 'swim' : P.mode, size: P.size, grounded: P.mode === 'drive' ? true : P.grounded, gait: upright ? 0 : clamp(hypot(P.vel.x, P.vel.z) / P.top, 0, 1), dist: hypot(P.vel.x, P.vel.z) * dt / (5 * P.size), speed: P.speed / 4 / Math.pow(P.size, 0.36), moving: P.moving, boost: P.boost, turn: P.turn, climb: P.climb, dt,
+      // with the head lamp on, the head looks where the camera looks, as the lamp does (src/game/headlamp.js)
+      look: headLamp.on > 0.02 ? (camera.getWorldDirection(lookV), atan2(sin(atan2(lookV.x, -lookV.z) - P.yaw), cos(atan2(lookV.x, -lookV.z) - P.yaw))) : undefined });
 
     // the world's light on the duck (the same formulas as the shaders)
     const y = away ? 1 : P.pos.y, sunV = G.uSun.value; // (on another world: no sea, daylight)
@@ -1304,7 +1306,7 @@ async function boot() {
       hemi.groundColor.copy(hemi.color).multiplyScalar(0.35);
     } else { sun.color.setRGB(1.7 * 2.4, 1.6 * 2.4, 1.45 * 2.4); hemi.color.setRGB(0.8, 1.1, 1.5); hemi.groundColor.setRGB(0.45, 0.42, 0.36); }
     { const L = daynight.st.light, A = daynight.st.amb; sun.color.r *= L[0]; sun.color.g *= L[1]; sun.color.b *= L[2]; hemi.color.r *= A[0]; hemi.color.g *= A[1]; hemi.color.b *= A[2]; hemi.groundColor.r *= A[0]; hemi.groundColor.g *= A[1]; hemi.groundColor.b *= A[2]; }   // (day and night)
-    headLamp.update(dt, P, daynight.st.lamps, away || inRoom || !duck.root.visible);   // (src/game/headlamp.js)
+    headLamp.update(dt, P, daynight.st.lamps, away || inRoom || !duck.root.visible, camera);   // (src/game/headlamp.js)
     { const k = headLamp.on; hemi.color.r += 0.05 * k; hemi.color.g += 0.045 * k; hemi.color.b += 0.035 * k; }   // (the lamp's spill on the duck itself)
     sun.position.copy(P.pos).addScaledVector(sunV, 50); sun.target.position.copy(P.pos);
     lightUniforms.uSunCol.value.copy(sun.color); lightUniforms.uSkyCol.value.copy(hemi.color); lightUniforms.uGroundCol.value.copy(hemi.groundColor);
@@ -1408,8 +1410,11 @@ async function boot() {
         if (was && !sceneHold) for (let i = laterQ.length - 1; i >= 0; i--) if (laterQ[i][4]) laterQ.splice(i, 1); }
       const gearOk = !menu && P.mode === 'jet' && P.pos.y > 12000;
       const onRail = !menu && P.mode === 'drive' && P.veh && P.veh.rail;
+      const flyNow = !menu && (P.mode === 'fly' || P.mode === 'jet') && !P.sky && !P.drop && !P.loops, holdNow = flyNow && !!input.state.brake;
+      if (holdNow && !stopWas) { save.stopN = (save.stopN | 0) + 1; store(save); } stopWas = holdNow;
+      const spaceStop = flyNow && (save.stopN | 0) <= 3 && (touchUI() ? P.pos.y > 12000 : true);
       const inPit = !menu && !away && PIT && P.pos.y < PIT.top - 5 && hypot(deltaW(P.pos.x - PIT.x), deltaW(P.pos.z - PIT.z)) < PIT.r2; // (1,025 kg/m3 of sea water, 9.81 m/s2, plus the air above)
-      const gt = inPit ? `Depth <b>${round(-P.pos.y)} m</b> · pressure <b>${((101325 + 1025 * 9.81 * -P.pos.y) / 1e6).toFixed(2)} MPa</b>` : onRail ? (save.gems.time ? '' : `Lap <b>${max(lap.pct, 0)} %</b> · ${touchUI() ? 'tap the stick and hold' : 'hold Shift'}: faster and faster`) : gemSeen && time < gemSeen.until && !menu ? `The <b>${gemSeen.name}</b> gem is near: follow its beam` : ''; // (the gears: the meter on the left)
+      const gt = inPit ? `Depth <b>${round(-P.pos.y)} m</b> · pressure <b>${((101325 + 1025 * 9.81 * -P.pos.y) / 1e6).toFixed(2)} MPa</b>` : onRail ? (save.gems.time ? '' : `Lap <b>${max(lap.pct, 0)} %</b> · ${touchUI() ? 'tap the stick and hold' : 'hold Shift'}: faster and faster`) : gemSeen && time < gemSeen.until && !menu ? `The <b>${gemSeen.name}</b> gem is near: follow its beam` : spaceStop ? (P.stopT > 0 && P.pos.y > 12000 ? (touchUI() ? 'Stopped · let go of <b>Stop</b> and push the stick to go on' : 'Stopped · hold <b>Shift</b> and let go of Space to go on') : (touchUI() ? 'Hold <b>Stop</b> to stop and look around' : 'Hold <b>Space</b> to stop and look around')) : ''; // (the gears: the meter on the left)
       if (gt !== gearText) { gearText = gt; if (gt) gearTip.innerHTML = gt; gearTip.classList.toggle('on', !!gt); }
       showOff();
       if (!save.toldClimb && !menu && !away && P.mode === 'fly' && !P.boostHeld && P.vel.y > 4) {
