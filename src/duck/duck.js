@@ -210,7 +210,6 @@ export function createDuck() {
       T[5] = 0.95; headPitch = -0.15 - 0.3 * s.climb; // the neck folds back so the head rides level, looking where it goes
       headYaw = 0.6 * s.turn;
     }
-    if (s.look !== undefined) headYaw = clamp(s.look, -0.9, 0.9);   // (the head lamp on: the head looks where the camera looks, main.js)
     if (real) { T[7] += headYaw; T[8] += -0.25 * s.turn; }
     else { T[6] = D[6] + headPitch - (s.mode === 'walk' ? 0 : D[6]); T[7] = headYaw; T[8] = -0.25 * s.turn; body3[0] = body3[1] = body3[2] = 0; }
     // the trunk bobs, rolls and pitches with the real gait
