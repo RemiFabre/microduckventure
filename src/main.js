@@ -1180,7 +1180,7 @@ async function boot() {
     if ((space.world || null) !== wasAway) { wasAway = space.world || null; if (wasAway) tel.ev('enter', 'world:' + wasAway.id); setGround(away ? space.world.ground : null); P.dry = away; P.grav = away ? space.world.g : 1; quest.away = away; rings.mesh.visible = !away; boat.group.visible = ramps.group.visible = false; life.group.visible = !away; spray.mesh.visible = !away; }
     carsNear(I);
     petDog(I);
-    ball.kick(I, I === input.state);
+    ball.kick(I, I === input.state, dt);
     if (P.veh && P.sizeT > 1.5) stepOut();
     if (PIT && !away && P.mode === 'walk' && P.size < 1.5 && save.gems.pressure) {
       const dx = deltaW(P.pos.x - PIT.x), dz = deltaW(P.pos.z - PIT.z), r = hypot(dx, dz);
@@ -1659,6 +1659,7 @@ async function boot() {
   tricks.add({ id: 'comet', name: 'Comet surf', how: 'Space: with the boat found, fly into a comet\'s tail' });
   tricks.add({ id: 'meteor', name: 'Falling star', how: 'Boat: take it in space, come down to 12 km and let it fall to the sea' });
   tricks.add({ id: 'stormshot', name: 'Storm shot', how: 'Boat: at the top of the waterspout, push up and hop: it shoots you into the storm cloud' });
+  ball.useTricks(tricks); // (the beach ball's three badges: a volley, a great round, a perfect round)
   holdWords = () => labRides.spout.st.mode === 'lift' || !!space.scene || performance.now() < sceneQuiet;
   { const a = labRides.spout.on.lift, b = labRides.surf.on.start, c = labRides.spout.on.cloud; labRides.spout.on.lift = () => { a(); tricks.hit('spout'); }; labRides.surf.on.start = () => { b(); tricks.hit('comet'); };
     labRides.spout.on.cloud = () => { c && c(); tricks.hit('stormshot'); }; }

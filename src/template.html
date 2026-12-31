@@ -365,6 +365,23 @@ body.t #kick .key, body:not(.t) #kick .tap { display: none; }
 body.t #kick { box-sizing: border-box; width: clamp(72px, 20vmin, 104px); height: clamp(72px, 20vmin, 104px); padding: 0; bottom: calc(max(1.6em, env(safe-area-inset-bottom)) + clamp(72px, 20vmin, 104px) + 1em); }
 @media (max-height: 460px) { body.t #kick { right: calc(max(1.1em, env(safe-area-inset-right)) + clamp(72px, 20vmin, 104px) + clamp(46px, 12.5vmin, 64px) + 1.8em); bottom: max(1.6em, env(safe-area-inset-bottom)); } }
 body.scene #kick { display: none !important; }
+/* the kick's power bar: it fills while Space (or KICK) is held; a white mark shows the last kick's power */
+#kick .pow { display: none; position: absolute; left: 8%; right: 8%; bottom: -1.05em; height: .55em; border-radius: 999px; background: #0b2a44cc; box-shadow: 0 0 0 2px #ffffffaa; pointer-events: none; }
+#kick.charging .pow { display: block; }
+#kick .pow b { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, #7dffb0, #ffe14d 55%, #ff5a36); clip-path: inset(0 100% 0 0 round 999px); }
+#kick.full .pow b { filter: brightness(1.35); }
+#kick .pow u { position: absolute; top: -.3em; bottom: -.3em; width: 3px; margin-left: -1.5px; border-radius: 2px; background: #fff; opacity: 0; }
+body.t #kick .pow { left: 16%; right: 16%; bottom: 14%; height: 12%; }
+/* the beach ball's round, while its target is there: a dot per kick (gold: bullseye, white: a hit, dark: a miss), the points, the best round */
+#ballRound { position: absolute; left: 50%; top: calc(max(.7em, env(safe-area-inset-top)) + 4.4em); transform: translateX(-50%); display: none; align-items: center; gap: .7em; padding: .45em 1em; border-radius: 999px; background: #0b2a44b8; color: #fff; font: 800 max(13px, .95em)/1 system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
+#ballRound.on { display: flex; }
+body.scene #ballRound, body.m #ballRound { display: none !important; }
+#ballRound .dots { display: flex; gap: .3em; }
+#ballRound .dots i { width: .75em; height: .75em; border-radius: 50%; box-shadow: inset 0 0 0 2px #ffffffb0; }
+#ballRound .dots i.h { background: #fff; } #ballRound .dots i.b { background: #ffd23a; box-shadow: 0 0 6px #ffd23a; } #ballRound .dots i.m { background: #0b2a44; box-shadow: inset 0 0 0 2px #ffffff55; }
+#ballRound .best { color: #ffe14d; font-weight: 700; }
+#ballRound .best:empty { display: none; }
+@media (max-width: 640px) { #ballRound { font-size: .85em; top: calc(max(.7em, env(safe-area-inset-top)) + 5.6em); } }
 body.scene :is(#ballMark, #ballMarkD), body:has(#gemPanel.on) :is(#ballMark, #ballMarkD) { opacity: 0 !important; }
 #guideArrow { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; transition: opacity .3s; pointer-events: none; }
 #guideArrow.on { opacity: 1; }
@@ -485,7 +502,8 @@ body.scene :is(#ballMark, #ballMarkD), body:has(#gemPanel.on) :is(#ballMark, #ba
   <button id="sizeBtn" class="hb" aria-label="Giant or tiny" title="Giant or tiny · G" style="display:none"><svg viewBox="0 0 24 24"><path id="sizeIco" d=""/></svg><span class="cap" id="sizeCap"></span></button>
   <button id="look" class="hb" aria-label="Look around: drag from here, tap to recentre"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg></button>
   <button id="raceChip" style="display:none"></button>
-  <button id="kick" class="hb" aria-label="Kick the ball"><span class="key">Space: kick</span><span class="tap">Kick</span></button>
+  <div id="ballRound" aria-live="polite"><span class="dots"></span><span class="pts"></span><span class="best"></span></div>
+<button id="kick" class="hb" aria-label="Kick the ball: hold to charge, let go to kick"><span class="key">Hold Space: kick</span><span class="tap">Kick</span><i class="pow"><b></b><u></u></i></button>
   <button id="jump" class="hb">Jump</button>
 </div>
 <div id="ui"></div>

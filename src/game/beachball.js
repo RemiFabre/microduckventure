@@ -3,13 +3,16 @@
 // starts. The duck pushes it by walking (swimming, sailing, flying) into it; it rolls, bounces off the ground, trees,
 // rocks and houses with a boing, and floats on the sea. A push sends it a few metres. It stays by its island: a
 // current washes it back to the beach, and a wave throws it back when it is taken too far out.
-// Within 5.5 m of its centre, on any side, Space (or the KICK button) shoots it at a giant target in the sky over the sea
-// (skytarget.js), which is there while the duck is near the ball. The way the duck faces and how far the ball is decide
-// where on the target it lands. The ball then comes back beside the duck.
+// Within 5.5 m of its centre, on any side, Space (or the KICK button) held charges a kick and let go shoots the ball at a
+// giant target in the sky over the sea (skytarget.js), which is there while the duck is near the ball. The way the duck
+// faces and how long the kick was charged decide where on the target it lands; a quick tap pops the ball up instead, and
+// a shot while the ball is in the air is a volley, worth twice. Five shots make a round: its total shows in the sky, the
+// best round is kept, a great round sets off fireworks and a perfect one (five bullseyes) makes the ball golden.
+// The ball then drops back in front of the duck.
 // Two draw calls (the ball, its soft shadow), two shader programs, built at load with the rest.
 //   const ball = createBeachBall(ctx)   after the land, the quest and the boat exist
 //   ball.start()                        puts the duck on the beach, facing the ball
-//   ball.kick(I, byPlayer)              in the frame, before the player: takes the Space that kicks
+//   ball.kick(I, byPlayer, dt)          in the frame, before the player: takes the Space that charges and kicks
 //   ball.update(dt, away)               in the frame, after the player and the land
 //   ball.mark(dt, hud)                  in the frame, after the goal's arrow: the ball's marker (ballmark.js)
 // ============================================================================
@@ -19,6 +22,7 @@ import { terrain, O as TO, WORLD } from '../world/terrain.js';
 import { FLOAT } from './player.js';
 import { createBallMark } from './ballmark.js';
 import { createSkyTarget } from './skytarget.js';
+import { createBallFx } from './ballfx.js';
 import { sin, cos, min, max, abs, hypot, atan2, exp, clamp } from '../core/math.js';
 
 const { ceil } = Math;
@@ -35,9 +39,15 @@ const LOST = 400;          // this far from the duck, it goes back to its beach
 // the shot: its speed over the ground, its own light gravity (it stays in view all the way), the target's distance from
 // the duck's place on the beach, and its middle's height over the ball there
 const SHOT = 66, SHOT_G = 5, AWAY = 230, OVER = 30;
-// where it lands on the target, in metres from the middle: SIDE for each radian the duck faces beside it, 1 for each
-// metre the ball is nearer or further than BEST; never more than MOST each way
-const SIDE = 30, BEST = AWAY - 12, MOST = 17;
+// where it lands on the target, in metres from the middle: SIDE for each radian the duck faces beside it, LIFT for the
+// kick's power away from PBEST (up when stronger, down when weaker); never more than MOST each way, which can miss
+const SIDE = 30, MOST = 40, LIFT = 64, PBEST = 0.62, LUCK = 0.7;
+// the charge: Space (or KICK) held fills the power from 0 to 1 in FILL seconds; let go below TAP, it is a light kick
+// that pops the ball up (for a volley), above it a shot at the target. VOLLEY: metres over the ground or the sea that
+// make a shot a volley, worth twice its score
+const FILL = 1.25, TAP = 0.22, VOLLEY = 0.35;
+// rounds: ROUND shots, their scores added up; GREAT or more is a great round (fireworks), ROUND bullseyes a perfect one
+const ROUND = 5, GREAT = 250;
 const REACH = 5.5, REACH_SEA = 6.7, HIGH = 4.2;   // metres from the duck to the ball's centre to kick it: on foot, from the boat; up or down
 const SEE = 16, UNSEE = 26;   // the same, to show the target, to hide it
 const TILT = 0.2;          // how much the camera looks up while the target is there, in radians
@@ -54,6 +64,7 @@ const FRAG = /* glsl */`
 ${GLSL_COMMON}
 layout(location = 0) out highp vec4 fragColor;
 in vec3 vWp; in vec3 vN; in vec3 vL;
+uniform float uGold;
 vec3 panel(float i) {
   i = mod(i, 3.);
   return i < .5 ? vec3(.80, .035, .03) : i < 1.5 ? vec3(.88, .87, .84) : vec3(.95, .60, .03);
@@ -64,10 +75,12 @@ void main() {
   vec3 c = f < .5 ? mix(panel(i + 2.), panel(i), .5 + .5 * sat(f / w)) : mix(panel(i + 1.), panel(i), .5 + .5 * sat((1. - f) / w));
   float cap = abs(l.y), cw = max(fwidth(cap), .002);
   c = mix(c, vec3(.88, .87, .84), smoothstep(.955 - cw, .955 + cw, cap));
+  // the golden ball, won with a perfect round: gold and cream panels, and a brighter shine
+  c = mix(c, c.b > .5 ? vec3(1., .86, .45) : c.g > .3 ? vec3(.98, .70, .16) : vec3(.80, .46, .06), uGold);
   float ndl = sat(dot(n, uSun)), wrap = sat(dot(n, uSun) * .6 + .4);
   vec3 h = normalize(uSun + v);
   vec3 col = c * (sunE(vWp.y) * mix(ndl, wrap, .35) * .62 + amb(vWp, n, 1.));
-  col += sunE(vWp.y) * pow(sat(dot(n, h)), 90.) * .5;
+  col += sunE(vWp.y) * pow(sat(dot(n, h)), mix(90., 40., uGold)) * (.5 + .5 * uGold);
   col += amb(vWp, reflect(-v, n), 1.) * .12 * pow(1. - sat(dot(n, v)), 4.);
   fragColor = fin(applyMedium(col, vWp));
 }`;
@@ -87,7 +100,8 @@ export function beachStart(save, hasProgress, test) {
 }
 
 export function createBeachBall({ scene, camera, P, player, land, quest, ramps, life, space, save, store, audio, toast, buzz, touchUI, keys, isMenu, gl }) {
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(R, 36, 24), worldMaterial({ vert: VERT, frag: FRAG }));
+  const gold = { value: save.ballGold ? 1 : 0 };
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(R, 36, 24), worldMaterial({ vert: VERT, frag: FRAG, uniforms: { uGold: gold } }));
   const dark = { value: 0 };
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), worldMaterial({ vert: VERT, frag: FRAG_SHADOW, uniforms: { uDark: dark },
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
@@ -97,15 +111,36 @@ export function createBeachBall({ scene, camera, P, player, land, quest, ramps, 
 
   const pos = mesh.position, vel = new THREE.Vector3(), spin = new THREE.Vector3(), axis = new THREE.Vector3(), eye = new THREE.Vector3(), dq = new THREE.Quaternion();
   const n = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-  let time = 0, near = [], spare = [], nearT = 0, nearX = 1e9, nearZ = 1e9, boingT = 0, kickT = 0, wet = false, keepT = 0, waveT = 0, waveSaid = false, strayT = 0;
+  let time = 0, near = [], spare = [], nearT = 0, nearX = 1e9, nearZ = 1e9, boingT = 0, kickT = 0, wet = false, keepT = 0, waveT = 0, waveSaid = false, strayT = 0, dropT = 0;
   let settling = true, withDuck = false, hello = '', shown = false;
   const marker = createBallMark({ camera, P, pos, R });
-  const target = createSkyTarget(scene, camera); gl.renderer.initTexture(target.picture); gl.warmLater(target.group); target.best(save.ballBest);
-  // shot: the ball is on its way { t: seconds since the kick, end: when it was scored (-1: not yet) }
+  const target = createSkyTarget(scene, camera); gl.renderer.initTexture(target.picture); gl.warmLater(target.group);
+  const fire = createBallFx(scene, (big) => { audio.boostKick(); if (big) audio.trail(); else if (Math.random() < 0.4) audio.chirp(); }); gl.warmLater(fire.points);
+  // shot: the ball is on its way { t: seconds since the kick, end: when it was scored (-1: not yet), p: the kick's power,
+  // volley: kicked in the air, hit: it bounced off the target }
   // keyAt: when Space was pressed. The ball listens for it itself: the game's jump forgets a press after a quarter of a
-  // second, so a browser that draws slowly could miss the kick
-  let shot = null, asked = false, keyAt = -1e9, seen = false, btnOn = null, aimYaw = 0, aimY = 0;
-  addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat && !isMenu() && !/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || '')) keyAt = performance.now(); });
+  // second, so a browser that draws slowly could miss the kick. holdKey, holdBtn: Space, KICK held down
+  let shot = null, asked = false, keyAt = -1e9, seen = false, btnOn = null, aimYaw = 0, aimY = 0, holdKey = false, holdBtn = false;
+  // charge: seconds the kick has been charging (-1: not charging); lastP: the last shot's power, marked on the bar
+  let charge = -1, lastP = -1, powShown = -2, tricks = null;
+  // the round: n shots kicked, done of them scored, their total, how many bullseyes; endT: seconds until its result shows
+  const round = { n: 0, done: 0, total: 0, bulls: 0, endT: 0 };
+  // the round on the screen while the target is there: a dot for each kick (gold: a bullseye), its points, the best round
+  const board = document.getElementById('ballRound'), dots = board?.querySelector('.dots'), pts = board?.querySelector('.pts'), bestEl = board?.querySelector('.best');
+  const marks = [];
+  function tally() {
+    if (!board) return;
+    dots.innerHTML = Array.from({ length: ROUND }, (_, i) => `<i class="${i < round.done ? (marks[i] === 100 ? 'b' : marks[i] ? 'h' : 'm') : ''}"></i>`).join('');
+    pts.textContent = round.done ? round.total + ' points' : ROUND + ' kicks a round';
+    bestEl.textContent = save.ballRound ? 'Best round ' + save.ballRound : '';
+  }
+  let boardOn = null;
+  const showBoard = (on) => { if (on !== boardOn && board) { boardOn = on; board.classList.toggle('on', on); } };
+  tally();
+  const typing = (e) => /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || '');
+  addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.repeat && !isMenu() && !typing(e)) { keyAt = performance.now(); holdKey = true; } });
+  addEventListener('keyup', (e) => { if (e.code === 'Space') holdKey = false; });
+  addEventListener('blur', () => { holdKey = holdBtn = false; });
   const slope = (x, z) => { const h = terrain(x, z); return { h, s: hypot(TO[1], TO[2]) }; };
 
   // ---- the beach: from the island's peak outwards, first towards the wings: the first shore with open water beyond it
@@ -144,7 +179,7 @@ export function createBeachBall({ scene, camera, P, player, land, quest, ramps, 
 
   function put(x, z, up = 0) {
     shot = null; mesh.scale.setScalar(1);
-    pos.set(x, max(terrain(x, z), 0) + R + up, z); vel.set(0, 0, 0); spin.set(0, 0, 0); nearT = 0; wet = false; waveT = strayT = 0;
+    pos.set(x, max(terrain(x, z), 0) + R + up, z); vel.set(0, 0, 0); spin.set(0, 0, 0); nearT = 0; wet = false; waveT = strayT = dropT = 0;
     mesh.quaternion.setFromEuler(new THREE.Euler(0.45, 0.4, 0.5));
   }
   function placeDuck() {
@@ -219,7 +254,10 @@ export function createBeachBall({ scene, camera, P, player, land, quest, ramps, 
     if (gap < 0.02) {
       if (gap < 0) pos.addScaledVector(n, -gap);
       const vn = vel.dot(n);
-      if (vn < -1.3) { vel.addScaledVector(n, -vn * (1 + BOUNCE)); vel.x *= 0.85; vel.z *= 0.85; boing(-vn); } else if (vn < 0) vel.addScaledVector(n, -vn);
+      // (dropping back to the duck it bounces straight up and stays at its feet: on the beach's slope a bounce off the
+      // ground's slant sent it rolling 4 m away, out of reach)
+      if (vn < -1.3 && dropT > 0) { vel.y = -vel.y * BOUNCE; vel.x *= 0.3; vel.z *= 0.3; boing(-vn); }
+      else if (vn < -1.3) { vel.addScaledVector(n, -vn * (1 + BOUNCE)); vel.x *= 0.85; vel.z *= 0.85; boing(-vn); } else if (vn < 0) vel.addScaledVector(n, -vn);
       const v = vel.length(); if (v > 1e-4 && vn >= -1.3) vel.multiplyScalar(max(0, 1 - SAND * dt / v) * exp(-0.15 * dt));
       spin.crossVectors(n, vel).divideScalar(R);
     } else if (sub > 0) { axis.crossVectors(UP, vel).multiplyScalar(0.5 / R); spin.lerp(axis, 1 - exp(-2 * dt)); }
@@ -236,57 +274,117 @@ export function createBeachBall({ scene, camera, P, player, land, quest, ramps, 
     const w = spin.length(); if (w > 1e-3) mesh.quaternion.premultiply(dq.setFromAxisAngle(axis.copy(spin).divideScalar(w), w * dt)).normalize();
   }
 
-  // ---- the kick
-  const button = document.getElementById('kick');
-  button?.addEventListener('pointerdown', (e) => { e.preventDefault(); asked = true; button.classList.add('on'); });
-  for (const e of ['pointerup', 'pointercancel', 'pointerleave']) button?.addEventListener(e, () => button.classList.remove('on'));
+  // ---- the kick: hold Space (or KICK) to charge it, let go to kick. A light tap pops the ball up; a charged kick
+  // shoots it at the target, the harder the higher. In the air (popped, bouncing, dropping back), it is a volley
+  const button = document.getElementById('kick'), bar = button?.querySelector('.pow b'), tick = button?.querySelector('.pow u');
+  button?.addEventListener('pointerdown', (e) => { e.preventDefault(); asked = true; holdBtn = true; button.classList.add('on'); });
+  for (const e of ['pointerup', 'pointercancel', 'pointerleave']) button?.addEventListener(e, () => { holdBtn = false; button.classList.remove('on'); });
   const showKick = (on) => { if (on !== btnOn) { btnOn = on; document.getElementById('hud')?.classList.toggle('kick', on); } };
+  // the power bar in the KICK pill: p from 0 to 1 while it charges (-1: not charging); the last shot's power is marked
+  function power(p) {
+    const q = p < 0 ? -1 : Math.round(p * 100) / 100; if (q === powShown) return; powShown = q;
+    if (!button) return;
+    button.classList.toggle('charging', q >= 0); button.classList.toggle('full', q >= 1);
+    if (bar) bar.style.clipPath = `inset(0 ${((1 - max(0, q)) * 100).toFixed(1)}% 0 0 round 999px)`;
+    if (tick) { tick.style.left = (lastP * 100).toFixed(1) + '%'; tick.style.opacity = lastP >= 0 && q >= 0 ? 1 : 0; }
+  }
   const around = () => { const l = land.solidsNear(pos.x, pos.z, 16, spare); if (l) { spare = near; near = l; nearT = 0.5; nearX = pos.x; nearZ = pos.z; } };
   const kicker = () => P.size < 1.5 && P.mode !== 'drive' && P.mode !== 'climb';
-  const nextTo = () => shown && !shot && waveT <= 0 && !isMenu() && !space.scene && kicker() && abs(pos.y - P.pos.y) < HIGH
-    && hypot(pos.x - P.pos.x, pos.z - P.pos.z) < (P.mode === 'boat' ? REACH_SEA : REACH);
+  const ready = () => shown && !shot && waveT <= 0 && round.endT <= 0 && !isMenu() && !space.scene && kicker();
+  const reach = () => (P.mode === 'boat' ? REACH_SEA : REACH);
+  const nextTo = () => ready() && abs(pos.y - P.pos.y) < HIGH && hypot(pos.x - P.pos.x, pos.z - P.pos.z) < reach();
+  // near enough to start charging: a little further than a kick, and up to where a ball dropping back still is
+  const nearBy = () => ready() && pos.y - P.pos.y < HIGH + 9 && P.pos.y - pos.y < HIGH && hypot(pos.x - P.pos.x, pos.z - P.pos.z) < reach() + 3.5;
   const turnTo = (a) => atan2(sin(a), cos(a)), bearing = () => atan2(target.at.x - P.pos.x, P.pos.z - target.at.z), luck = () => Math.random() * 2 - 1;
+  const lift = () => pos.y - R - max(terrain(pos.x, pos.z), seaAt(pos.x, pos.z));
   // I: the player's input of this frame. The phone's JUMP still jumps beside the ball: KICK is its own button
-  function kick(I, byPlayer) {
-    const go = asked || performance.now() - keyAt < 1500 || (byPlayer && I.jump && !I.btn2); asked = false; keyAt = -1e9;
-    if (!go || !nextTo()) return;
-    I.jump = 0; I.brake = 0;
-    shot = { t: 0, end: -1 }; target.quiet(); pos.y += 0.15;
-    // at the target, a little beside its middle as the duck faces, lower from too far, higher from too near
+  function kick(I, byPlayer, dt) {
+    const now = performance.now(), fresh = asked || now - keyAt < 1500 || (byPlayer && I.jump && !I.btn2); asked = false; keyAt = -1e9;
+    const held = holdKey || holdBtn || (byPlayer && !!I.brake && !I.btn2);
+    if (charge < 0) { if (!fresh || !nearBy()) return; charge = 0; } else charge += dt;
+    if (!nearBy() && !nextTo()) { charge = -1; power(-1); return; }   // (walked off, or the ball went: no kick)
+    I.jump = 0; I.brake = 0;                                          // (while it charges, Space is the kick's)
+    const p = min(1, charge / FILL);
+    if (held) { power(p); return; }
+    charge = -1; power(-1);
+    if (!nextTo()) { audio.quack(0.5, -0.4); return; }                // let go out of reach: the kick misses the ball
+    if (p < TAP) pop(); else shoot(p);
+  }
+  // a light kick: the ball pops up in front of the duck, ready for a volley
+  function pop() {
+    let dx = pos.x - P.pos.x, dz = pos.z - P.pos.z; const d = hypot(dx, dz) || 1; dx /= d; dz /= d;
+    pos.y += 0.1; vel.set(dx * 1.4, 8.2, dz * 1.4); spin.set(dz, 0, -dx).multiplyScalar(3); dropT = 2.5;
+    audio.boing(1); buzz(12);
+  }
+  function shoot(p) {
+    const volley = lift() > VOLLEY;
+    if (round.n >= ROUND) { round.n = round.done = round.total = round.bulls = 0; }
+    round.n++;
+    shot = { t: 0, end: -1, p, volley, hit: false }; lastP = p; target.quiet(); pos.y += 0.15; mesh.scale.setScalar(1);
+    // at the target: beside its middle as the duck faces, higher the harder the kick, lower the softer
     const dx = target.at.x - pos.x, dz = target.at.z - pos.z, d = hypot(dx, dz) || 1, T = d / SHOT;
-    const ex = clamp(turnTo(P.yaw - bearing()) * SIDE, -MOST, MOST) + luck(), ey = clamp(BEST - d, -MOST, MOST) + luck();
+    const ex = clamp(turnTo(P.yaw - bearing()) * SIDE, -MOST, MOST) + luck() * LUCK, ey = clamp((p - PBEST) * LIFT, -MOST, MOST) + luck() * LUCK;
     vel.set((dx - dz / d * ex) / T, (target.at.y + ey - pos.y) / T + SHOT_G * T / 2, (dz + dx / d * ex) / T); spin.crossVectors(UP, vel).multiplyScalar(0.2);
-    audio.boostKick(); audio.boing(2); buzz([20, 30, 40]);
+    audio.boostKick(); audio.boing(1 + p); buzz(volley ? [30, 30, 50] : [20, 30, 40]);
   }
   function scored(score, hint) {
-    shot.end = shot.t; target.say(score, hint);
+    shot.end = shot.t;
+    const v = shot.volley && score > 0, pts = score * (v ? 2 : 1);
+    target.say(score, hint, v);
     if (score === 100) { audio.trail(); audio.pickup(-2); buzz([30, 40, 30, 40, 60]); }
     else if (score) { audio.ring(score === 50 ? 1046.5 : score === 20 ? 783.99 : 659.25, 1); buzz(25); } else audio.quack(0.85, -0.6);
-    if (score > (save.ballBest || 0)) { save.ballBest = score; store(save); target.best(score); }
+    if (v) { audio.chirp(); tricks?.hit('ballvolley'); }
+    if (score > (save.ballBest || 0)) { save.ballBest = score; store(save); }
+    marks[round.done] = score; round.done++; round.total += pts; if (score === 100) round.bulls++;
+    tally();
+    if (round.done >= ROUND) round.endT = 1.7;
   }
-  // the ball on its way: through the air, over whatever stands there, until it has passed the target
+  // the round's 5 shots are in: its total in the sky, the best round kept, and the rewards
+  function endRound() {
+    const best = save.ballRound || 0, t = round.total, perfect = round.bulls >= ROUND, great = t >= GREAT;
+    if (t > best) { save.ballRound = t; store(save); }
+    target.round(t, perfect ? 'Perfect round!' : t > best && best > 0 ? 'New best round!' : great ? 'Great round!' : best > t ? 'Best round: ' + best : '5 more kicks: beat it');
+    if (perfect) {
+      fire.show(target.at, 2); audio.trail();
+      tricks?.hit('ballround'); tricks?.hit('ballperfect');
+      if (!save.ballGold) { save.ballGold = 1; store(save); gold.value = 1; toast('Perfect round!', 'Five bullseyes · your beach ball is golden now', 6000); }
+      else toast('Perfect round!', 'Five bullseyes in five kicks', 4000);
+    } else if (great) {
+      fire.show(target.at, 1); audio.trail();
+      tricks?.hit('ballround');
+    } else if (t > best) audio.ring(1318.5, 1);
+    round.n = round.done = round.total = round.bulls = 0;
+    tally();
+  }
+  // the ball on its way: through the air, over whatever stands there, until it has passed the target. On the target it
+  // bounces off and falls
   function fly(dt) {
     const k = clamp(ceil(SHOT * dt / 0.7), 1, 24), h = dt / k;
     for (let i = 0; i < k; i++) {
-      const s0 = target.side(pos); vel.y -= SHOT_G * h; pos.addScaledVector(vel, h); shot.t += h;
-      if (shot.end < 0 && s0 > 0 && target.side(pos) <= 0) { const j = target.judge(pos); scored(j.score, j.hint); }
+      const s0 = target.side(pos); vel.y -= (shot.hit ? GRAV : SHOT_G) * h; pos.addScaledVector(vel, h); shot.t += h;
+      if (shot.end < 0 && s0 > 0 && target.side(pos) <= 0) {
+        const j = target.judge(pos); scored(j.score, j.hint);
+        if (j.on) { shot.hit = true; const nx = target.nx(), nz = target.nz(), vn = vel.x * nx + vel.z * nz; vel.x -= nx * vn * 1.3; vel.z -= nz * vn * 1.3; vel.y = 2; pos.addScaledVector(vel, h); }
+      }
       const g = max(terrain(pos.x, pos.z), 0) + R; if (pos.y < g) { pos.y = g; vel.y = max(vel.y, 0); }
     }
     const w = spin.length(); if (w > 1e-3) mesh.quaternion.premultiply(dq.setFromAxisAngle(axis.copy(spin).divideScalar(w), w * dt)).normalize();
     // (it grows a little on its way, to be seen against the target)
     mesh.scale.setScalar(1 + 1.2 * min(1, hypot(pos.x - P.pos.x, pos.z - P.pos.z) / AWAY));
   }
-  // back beside the duck, a little ahead of it, on free ground; to its own place when the duck now flies or drives
+  // back to the duck: it drops from the sky a little ahead of it, onto free ground, and bounces: a volley for a quick
+  // kick. To its own place when the duck now flies or drives
   function back() {
     if (!kicker()) { put(ballX(), ballZ()); return; }
-    const x0 = P.pos.x, z0 = P.pos.z, d = P.mode === 'boat' ? 4 : 2.9, sea = terrain(x0, z0) < 0.2; land.solidsNear(x0, z0, 10, spare);
-    let bx = x0 + sin(P.yaw + 0.15) * d, bz = z0 - cos(P.yaw + 0.15) * d;
-    for (const a of [0.15, -0.3, 0.6, -0.8, 1.1, -1.3, 1.7, -1.9, 2.5, 3.1]) {
+    const x0 = P.pos.x, z0 = P.pos.z, d = P.mode === 'boat' ? 4.2 : 3.2, sea = terrain(x0, z0) < 0.2; land.solidsNear(x0, z0, 10, spare);
+    // (to one side of the way the duck looks: dropping straight ahead it hid the target and its score from the camera)
+    let bx = x0 + sin(P.yaw + 0.62) * d, bz = z0 - cos(P.yaw + 0.62) * d;
+    for (const a of [0.62, -0.62, 0.9, -0.9, 1.2, -1.2, 0.35, -0.35, 1.7, -1.9, 2.5, 3.1]) {
       const x = x0 + sin(P.yaw + a) * d, z = z0 - cos(P.yaw + a) * d, g = slope(x, z);
       if ((!sea && (g.h < 0.2 || g.s > 0.32)) || spare.some((s) => hypot(s.x - x, s.z - z) < s.r + R + 0.2)) continue;
       bx = x; bz = z; break;
     }
-    put(bx, bz, 1.2); audio.chirp();
+    put(bx, bz, 6); vel.y = -2; dropT = 3; audio.chirp();
   }
 
   // wading into the sea with the boat chosen: the duck hops aboard, so that it can go on after the ball
@@ -300,13 +398,15 @@ export function createBeachBall({ scene, camera, P, player, land, quest, ramps, 
   function update(dt, away) {
     const here = !away && P.pos.y < 3000 && abs((space.earthAlt ?? P.pos.y) - P.pos.y) < 1;
     group.visible = shown = target.group.visible = here;
-    if (!here) { P.cam.tilt = P.cam.turn = P.cam.rise = 0; if (shot) put(ballX(), ballZ()); showKick(false); return; }
-    time += dt; boingT -= dt; kickT -= dt; waveT -= dt;
+    fire.update(dt, here);
+    if (!here) { P.cam.tilt = P.cam.turn = P.cam.rise = 0; if (shot) put(ballX(), ballZ()); showKick(false); showBoard(false); charge = -1; power(-1); return; }
+    time += dt; boingT -= dt; kickT -= dt; waveT -= dt; dropT -= dt;
+    if (round.endT > 0 && (round.endT -= dt) <= 0) endRound();
     // the Earth repeats: the ball is met at its nearest image, and so is its beach
     for (const o of [pos, home, spot]) { o.x += WORLD * Math.round((P.pos.x - o.x) / WORLD); o.z += WORLD * Math.round((P.pos.z - o.z) / WORLD); }
     if (settling && hypot(P.pos.x - home.x, P.pos.z - home.z) < 250) settle();
     if (hello && !isMenu()) {
-      if (hello === 'new') toast('Beach ball', touchUI() ? 'Thumb in the circle, bottom left: walk to the ball · KICK shoots it at the target' : `Arrows or ${keys()}: walk to the ball · Space near it: kick it at the target`, 9000);
+      if (hello === 'new') toast('Beach ball', touchUI() ? 'Thumb in the circle, bottom left: walk to the ball · hold KICK, let go to shoot at the target · 5 kicks a round' : `Arrows or ${keys()}: walk to the ball · hold Space, let go to kick it at the target · 5 kicks a round`, 9000);
       else toast('Beach ball', 'The ball is on the first island', 3600);
       hello = '';
     }
@@ -316,7 +416,7 @@ export function createBeachBall({ scene, camera, P, player, land, quest, ramps, 
     if (shot) {
       fly(dt);
       if (shot.end < 0 && shot.t > 10) scored(0);
-      if (shot.end >= 0 && shot.t - shot.end > 0.7) back();
+      if (shot.end >= 0 && shot.t - shot.end > (shot.hit ? 1.3 : 0.7)) back();
     } else if (far > LOST && hypot(pos.x - ballX(), pos.z - ballZ()) > 5) put(ballX(), ballZ(), hypot(P.pos.x - ballX(), P.pos.z - ballZ()) < 150 ? 12 : 0); // (in sight, it drops from the sky)
     else if (far < LOST) {
       if ((nearT -= dt) <= 0 || hypot(pos.x - nearX, pos.z - nearZ) > 8) around();
@@ -341,7 +441,7 @@ export function createBeachBall({ scene, camera, P, player, land, quest, ramps, 
       rise = clamp(atan2(target.top() - c.y, hypot(c.x - target.at.x, c.z - target.at.z)) - Math.atan(0.74 * Math.tan(camera.fov * Math.PI / 360)) - now, 0, 0.8);
     }
     P.cam.rise = rise;
-    showKick(nextTo());
+    showKick(nearBy() || charge >= 0); showBoard(seen && !space.scene);
 
     const g = terrain(pos.x, pos.z), up = max(0, pos.y - R - g); shadow.visible = g > -0.05 && up < 12;
     if (shadow.visible) {
@@ -353,7 +453,14 @@ export function createBeachBall({ scene, camera, P, player, land, quest, ramps, 
   aim();
   // where it was left, unless that is far from everything
   { const b = save.ball; if (Array.isArray(b) && b.length === 2 && b.every(Number.isFinite)) put(b[0], b[1]); else put(ballX(), ballZ()); }
-  return { mesh, group, pos, vel, spot, home, near: () => near, update, start, kick, target, shot: () => shot, welcome(fresh) { hello = fresh ? 'new' : 'back'; },
+  return { mesh, group, pos, vel, spot, home, near: () => near, update, start, kick, target, fire, round, shot: () => shot, charging: () => charge >= 0, welcome(fresh) { hello = fresh ? 'new' : 'back'; },
+    // the badges of the beach ball, in the journal's list of tricks
+    useTricks(t) {
+      tricks = t;
+      t.add({ id: 'ballvolley', name: 'Volley', how: 'Beach ball: kick it at the target while it is in the air. A quick tap pops it up', icon: 'M9 8a5 5 0 1 0 .01 0M16.5 7.5h4.5M17.5 11.5h3.5M16.5 15.5h4.5' });
+      t.add({ id: 'ballround', name: 'Great round', how: 'Beach ball: ' + GREAT + ' points or more in one round of 5 kicks', icon: 'M12 3a9 9 0 1 0 .01 0M12 7a5 5 0 1 0 .01 0M12 11a1 1 0 1 0 .01 0' });
+      t.add({ id: 'ballperfect', name: 'Perfect round', how: 'Beach ball: five bullseyes in one round of 5 kicks. The ball turns golden' });
+    },
     // (no marker over the shot, nor over its score)
     mark(dt, hud) { marker(dt, shown && !isMenu() && !space.scene && !shot && !target.saying(), hud); } };
 }
