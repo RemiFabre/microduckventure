@@ -292,22 +292,11 @@ async function boot() {
   const telWas = { n: 0, sum: 0 };
   const telArea = () => (inRoom ? 'room' : space.world ? 'world:' + space.world.id : P.pos.y > 100000 ? 'space' : P.pos.y > 12000 ? 'edge' : P.pos.y < -1.5 ? 'undersea' : P.pos.y > 400 ? 'sky' : P.mode === 'boat' || P.mode === 'swim' ? 'sea' : 'island');
   const telVeh = () => (P.veh ? P.veh.kind || 'vehicle' : { walk: 'foot', climb: 'foot', fly: 'wings', jet: 'jetpack' }[P.mode] || P.mode);
-  // how smooth the minute was, for Auto's tuning on real devices: the picture's rung (0 the best), the screen's refresh
-  // rate as one of the common rates (never the measured value, which could help tell devices apart), and the frames of
-  // the last minute of play that missed a refresh, per thousand (a phone at 54 frames a second can be a 60 Hz screen
-  // missing 1 in 10, or a 90 Hz one at 45 and 90 by turns: the frame rate alone cannot say)
-  const TEL_HZ = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 240];
-  const telPerf = () => {
-    try {
-      const g = gl.quality(), f = g.frames(60000), rate = 1000 / hz;
-      return { r: g.rung, hz: TEL_HZ.reduce((a, b) => (Math.abs(b - rate) < Math.abs(a - rate) ? b : a)), late: f.n >= 60 ? Math.round((1000 * f.slow) / f.n) : undefined };
-    } catch (e) { return {}; }
-  };
   const tel = createTelemetry({ build: BUILD_TIME, version: document.documentElement.dataset.version || 'main',
     state: () => {
       const dn = perf.n - telWas.n, ds = perf.sum - telWas.sum; telWas.n = perf.n; telWas.sum = perf.sum;
       return { gems: Object.keys(save.gems || {}).slice(0, 16), journal: creatures.count || 0, photos: creatures.photos || 0, tricks: tricks.count || 0,
-        q: Q.auto ? 'auto' : ['high', 'mid', 'low'][Q.tier] || 'auto', fps: ds > 0 ? Math.round((1000 * dn) / ds) : undefined, ...telPerf() };
+        q: Q.auto ? 'auto' : ['high', 'mid', 'low'][Q.tier] || 'auto', fps: ds > 0 ? Math.round((1000 * dn) / ds) : undefined };
     },
     live: (n) => { const el = $('liveNow'); if (!el) return; el.style.display = n >= 2 ? '' : 'none'; if (n >= 2) el.innerHTML = `<b>${n.toLocaleString('en-US')}</b> playing now`; } });
   if (!telBlocked() && shareOn()) setTimeout(function liveLoop() { if (menu) tel.askLive(); setTimeout(liveLoop, 30000); }, 3000);
@@ -524,6 +513,15 @@ async function boot() {
     goWait = { n: 0, f: () => !!space.world && space.world.id === id && (then && then(), true) };
     return true;
   };
+  { const a = save.atW, ok = Array.isArray(a) && a.length === 5 && typeof a[0] === 'string' && typeof a[4] === 'string' && a.slice(1, 4).every(Number.isFinite);
+    const wd = ok && !params.has('start') && !params.has('goto') && (space.worlds || []).find((w) => w.id === a[0]);
+    if (wd) {
+      const U = new THREE.Vector3(a[1], a[2], a[3]), up = U.clone().sub(wd.c).normalize(), m = a[4] === 'jet' ? 'fly' : a[4];
+      const put = () => { tp(tw.copy(U).addScaledVector(up, 1.5 * P.size), m); if (m === 'walk') P.grounded = false; return true; };
+      tp(tw.copy(U).addScaledVector(up, 300), 'fly');
+      goWait = { n: 0, f: () => !!space.world && space.world.id === a[0] && (put(), goWait = { n: 0, f: put }, true) };
+    } else if (a) delete save.atW;
+  }
   const beside = (v) => { // on foot beside a vehicle
     tv.set(((v.size && v.size.width) || 1.6) * 0.5 + 1.6, 1.2, 0).applyQuaternion(v.group.quaternion).add(v.pos);
     player.place(tv.x, tv.z, tv.y); hold('walk'); P.yaw = P.cam.yaw = face(v.pos.x, v.pos.z);
@@ -1594,7 +1592,11 @@ async function boot() {
     }
   }
   // remember where the duck is (every few seconds, and when the page is hidden)
-  const remember = () => { if (inRoom || space.world || keepAt) return; save.at = [round(P.pos.x), round(P.pos.y), round(P.pos.z), +P.yaw.toFixed(2), P.mode]; store(save); };
+  // (on a world: its place in the universe's coordinates, in save.atW, the Earth's place kept as it was; back on the
+  // Earth or in open space, atW goes. See the world's resume, by tp() above.)
+  const remember = () => { if (inRoom || keepAt) return;
+    if (space.world) { const u = space.toUniverse(tv.copy(P.pos)); save.atW = [space.world.id, round(u.x), round(u.y), round(u.z), P.veh || P.mode === 'climb' ? 'walk' : P.mode]; store(save); return; }
+    delete save.atW; save.at = [round(P.pos.x), round(P.pos.y), round(P.pos.z), +P.yaw.toFixed(2), P.mode]; store(save); };
   setInterval(() => { if (!menu) { remember(); saves.touch(); } }, 4000);
   addEventListener('pagehide', remember); document.addEventListener('visibilitychange', () => { if (document.hidden) remember(); });
   // New game, Games: the game in play is kept in the list, the page reloads, and saves.js puts the other one in place
