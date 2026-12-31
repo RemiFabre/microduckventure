@@ -907,7 +907,8 @@ async function boot() {
     // until the first step: say how to move (one line, then it never comes back)
     const tip = () => { if (!firstMove && !save.got.palms && !DV.pilot) toast(touchUI() ? 'Thumb in the circle, bottom left, to walk' : `Arrows or ${wasd()} to walk`, touchUI() ? 'Slide it left or right to turn · follow the arrow' : 'Left and right turn · Shift runs · Space jumps', 9000); };
     // the opening view, when it waits behind the menu: the screen is its own until it ends (as through a scene), then the line
-    if (intro.st.armed && intro.start()) { body.classList.add('scene', 'iz'); saves.touch(); intro.st.onEnd = () => { body.classList.remove('iz'); body.classList.toggle('scene', !!space.scene && !menu); tip(); }; } else tip();
+    // (the HUD comes back alone, the line a moment later: both at once made one 47 ms frame in WebKit's phone profile)
+    if (intro.st.armed && intro.start()) { body.classList.add('iz'); saves.touch(); intro.st.onEnd = () => { body.classList.remove('iz'); setTimeout(tip, 350); }; } else tip();
   };
   $('menuBtn').onclick = () => ui(true);
   // up and down reversed, for hands used to a plane's stick (push forward to dive): in the options, or I
@@ -1373,7 +1374,7 @@ async function boot() {
       const t = bey ? `Nothing out here · the nearest world, ${bey.name}, is behind you · <b>${kmTxt(bey.dist)}</b>` : g ? `${g.hint}${tip} · <b>${qs.dist < 1000 ? round(qs.dist) + ' m' : qs.dist < 99500 ? (qs.dist / 1000).toFixed(1) + ' km' : round(qs.dist / 1000).toLocaleString('en-US') + ' km'}</b>` : gems.count() < gems.total ? leftLine() : save.allGems && !save.lake ? (lakeNear ? `Lake Wampo · fly to the lake: follow the arrow · <b>${kmTxt(P.pos.distanceTo(space.spots.wampo))}</b>` : `Lake Wampo is open${away || P.pos.y < 9000 ? ' · fly up to space: its arrow shows the way' : ' · follow the star dust'} · <b>${kmTxt(P.pos.distanceTo(space.spots.wampo))}</b>`) : save.allGems && !save.dog ? `A big dog sleeps on the lake · <b>${kmTxt(lakeD)}</b>` : !save.allGems ? `All ${gems.total} gems` : !save.got.giant ? 'You found everything' : P.size > 1.5 ? `You found everything · ${touchUI() ? 'tap <b>Tiny</b>' : 'press <b>G</b>'} to be small again` : `You found everything · ${touchUI() ? 'tap <b>Giant</b>' : 'press <b>G</b>'} to grow big`;
       if (t !== goalText) { goalText = t; goal.innerHTML = t; if (time - nestFit.t > 0.5 || time < nestFit.t || !nestFit.left) { nestFit.t = time; fitNest(); } else { clearTimeout(nestFit.later); nestFit.later = setTimeout(fitNest, 600); } }
       if (space.scene === 'pet' && !(space.world && space.world.id === 'wampo')) space.scene = null;
-      body.classList.toggle('scene', (!!space.scene || intro.on) && !menu);
+      body.classList.toggle('scene', !!space.scene && !menu);
       if (space.scene && !sceneWas && laterNow && $('toast').classList.contains('on') && $('toast').dataset.low === '1') { laterQ.unshift(laterNow.q); laterNow = null; clearTimeout(toast.t); $('toast').classList.remove('on'); toast.box = null; }
       if (space.scene) sceneWas = true; else if (sceneWas) { sceneWas = false; sceneQuiet = performance.now() + 5000; }
       { const was = sceneHold; sceneHold = !!space.scene || intro.on || performance.now() < sceneQuiet;
