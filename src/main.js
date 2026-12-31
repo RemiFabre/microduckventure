@@ -385,7 +385,8 @@ async function boot() {
       if (first) { if (time - nestSay.last > 20) { save.nestTold = 1; nestSay.owed = false; nestSay.add = 0; nestSay.last = time; toastLater('A duckling hatched', 'They live on the Nest, a small world in space · one more for each new thing you do', 4800); } }
       else if (e.classList.contains('on') && !e.dataset.duck) {
         const a = nestSay.add || 1, w = '+' + a + (a > 1 ? ' ducklings' : ' duckling') + ' · ' + n + ' on the Nest', sm = e.querySelector('small');
-        if (sm) sm.textContent += ' · ' + w; else e.insertAdjacentHTML('beforeend', '<small>' + w + '</small>');
+        // (added as text after what is there: rewriting the line's text dropped its <br>, and the wings' landing words ran into the next line)
+        if (sm) sm.insertAdjacentText('beforeend', ' · ' + w); else e.insertAdjacentHTML('beforeend', '<small>' + w + '</small>');
         e.dataset.duck = '1'; nestSay.owed = false; nestSay.add = 0;
       } else if (!nestSay.since) nestSay.since = time;
       else if (time - nestSay.since > 20) { nestSay.owed = false; nestSay.add = 0; nestSay.since = 0; } // (no words came to carry it: the Nest's own count says it)
