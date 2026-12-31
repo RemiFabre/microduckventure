@@ -31,7 +31,7 @@ import { createLand } from './world/land/index.js';
 import * as realWalk from './world/land/gait.js';
 import { createSpace } from './world/space/index.js';
 import { loadDuckAsset, createDuck, makePartIcon } from './duck/duck.js';
-import { createPlayer, SPEED, GIANT } from './game/player.js';
+import { createPlayer, SPEED, GIANT, BOAT_CAM } from './game/player.js';
 import { createQuest, PARTS } from './game/quest.js';
 import { INV_KEY, INTRO_KEY } from './core/settings.js';
 import { createIntro, INTRO_AWAY } from './game/intro.js';
@@ -1705,7 +1705,7 @@ async function boot() {
     perfGet() { const n = min(perf.n, 4096), a = Array.from(perf.list.subarray(0, n)).sort((x, y) => x - y); return { n, avg: perf.sum / max(perf.n, 1), p50: a[n >> 1], p99: a[min(n - 1, Math.floor(n * 0.99))], max: perf.max }; } };
 
   const DV = window.DV;
-  DV.guide = guide; DV.light = light; DV.lookShop = lookShop;
+  DV.guide = guide; DV.light = light; DV.lookShop = lookShop; DV.boatCam = BOAT_CAM; // (the boat's camera, for the tests' frames)
   // tests and clips: DV.time(21) sets the local time where the duck is; DV.time(21, true) holds it there
   DV.daynight = daynight; DV.time = (h, hold) => { daynight.hold(); daynight.set(h, save.secs || 0, P.pos.x); if (hold) daynight.hold(h); return daynight.hour; };
   DV.motes = motes; DV.fireflies = fireflies; DV.lanterns = lanterns; // sea pass
