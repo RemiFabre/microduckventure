@@ -168,6 +168,10 @@ export function createFrame() {
   const q = new THREE.Quaternion(), qi = new THREE.Quaternion(), t = new THREE.Vector3();
   const F = {
     q, qi, t, rev: 0, turned: false,
+    // the Earth's turn: a universe point (x, z) is over the point (x + ex, z + ez) of the Earth's ground (within one
+    // period; whole periods, the wraps, change nothing). Moved with every shift (the Earth turning under a duck high
+    // up, index.js turn; the tunnel's recentre)
+    ex: 0, ez: 0,
     warped(dq, dt) { q.premultiply(dq).normalize(); t.applyQuaternion(dq).add(dt); qi.copy(q).invert(); F.turned = Math.abs(q.w) < 0.9999999; F.rev++; },
     toGame(v) { return (F.turned ? v.applyQuaternion(q) : v).add(t); },          // a universe point, in place
     toUniverse(v) { v.sub(t); return F.turned ? v.applyQuaternion(qi) : v; },    // a game point, in place
