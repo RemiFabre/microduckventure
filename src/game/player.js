@@ -13,12 +13,11 @@ export const GIANT = 40;                     // the giant duck stands 50 m
 const STAND = 0.117 * DUCK_SCALE;            // trunk height above the soles
 const R = 0.7;                               // collision radius while swimming or flying
 // speeds in m/s: [cruise, boost]. The jetpack's speeds grow with altitude (thin air, then none).
-export const SPEED = { walk: [6.2, 16], swim: [18, 46], boat: [24, 62], fly: [48, 165], jet: [150, 600] };
+export const SPEED = { walk: [6.2, 16], swim: [15, 46], boat: [24, 62], fly: [48, 165], jet: [150, 600] };
 export const FLOAT = 0.705;
 export const BOAT_CAM = { dist: 8.2, up: 3.3, pitch: -0.03 };
 export const jetGain = (alt) => min(1 + max(alt, 0) / 2500, 40);
 export const GEARS = [0.4, 0.7, 1];
-export const SWIM_GEARS = [0.22, 0.54, 1];
 export const FLY_GEARS = [0, 0.45, 1.3], WORLD_JET = [0.8, 1.25, 2], CALM = 25, CRUISE = 15;
 export const GEAR_FORGET = 0.6;
 
@@ -219,7 +218,7 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
       } else { P.lgOn = false; P.lgT += dt; if (P.lgT > GEAR_FORGET || brk) P.lg = 1; }
       if (inSpace) P.lg = 3; // (coming down from space with the boost held, the full boost holds)
       if (I.gear) P.lg = I.gear;
-      P.gk = geared ? (P.mode === 'fly' || P.mode === 'jet' ? FLY_GEARS : P.mode === 'swim' ? SWIM_GEARS : GEARS)[P.lg - 1] : 1;
+      P.gk = geared ? (P.mode === 'fly' || P.mode === 'jet' ? FLY_GEARS : GEARS)[P.lg - 1] : 1;
       P.gfx = damp(P.gfx, min(1, P.gk), 4, dt);
     }
     const gk = P.gk;
