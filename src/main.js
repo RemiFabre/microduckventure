@@ -150,7 +150,7 @@ async function boot() {
     onGear() { audio.boostKick(); audio.chirp(); buzz([10, 30, 20]); gl.fx.flash = 0.5; gearPop = performance.now(); },
     onShift(g, up) {
       // (on a phone the stick's levels are counted 1 to 4, the cruise being the first, as its small gauge shows them)
-      const t = touchUI(), again = t ? 'tap the stick: <b>faster</b>' : 'Shift again: <b>faster</b>', name = (k) => (t ? `Speed <b>${k + 1}</b> of 4 · ` : `Boost gear <b>${k}</b> of 3 · `);
+      const t = touchUI(), again = t ? 'tap the stick: <b>faster</b>' : 'Shift again: <b>faster</b>', low = t && (() => { try { return lowFly(); } catch { return false; } })(), name = (k) => (t ? (low ? `Speed <b>${k}</b> of 3 · ` : `Speed <b>${k + 1}</b> of 4 · `) : `Boost gear <b>${k}</b> of 3 · `); // (a phone flying low: 3 levels, the stick pushed ahead being gear 1, as its gauge shows)
       if (up) { gearPop = performance.now(); audio.chirp(); buzz([8, 20, 8]); shiftTip.t = name(g) + (g < 3 ? again : '<b>full speed</b>'); shiftTip.until = performance.now() + 1500; if (!save.toldGear) { save.toldGear = 1; store(save); } }
       else if (!save.toldGear) { save.toldGear = 1; store(save); shiftTip.t = name(1) + again; shiftTip.until = performance.now() + 4500; }
     },
@@ -909,8 +909,9 @@ async function boot() {
   let dropTop = 0; // the highest point of the boat's current fall
   let menu = true, hudStats = params.has('stats'), played = false; // played: the first Dive in is behind us (the menu is then a pause)
   const ui = (m) => { if (inRoom) return; if (m && !menu) { snapSoon(); remember(); saves.touch(); slots.render(); showTricks(); } menu = m; if (!m) played = true; body.className = (m ? 'm' : 'g') + (body.classList.contains('t') ? ' t' : ''); };
-  let firstMove = false;
+  let firstMove = false, warmRest = null; // (warmRest: the first screen's warm-up, while it waits: 'Letting the light in')
   $('go').onclick = () => {
+    if (warmRest) warmRest(); // (Dive in before the first screen's warm-up ran: it runs now)
     if (soundOn) audio.start(); ui(false); $('go').textContent = 'Resume'; if (!save.seen) { save.seen = 1; store(save); }
     // until the first step: say how to move (one line, then it never comes back)
     const tip = () => { if (!firstMove && !save.got.palms && !DV.pilot) toast(touchUI() ? 'Thumb in the circle, bottom left, to walk' : `Arrows or ${wasd()} to walk`, touchUI() ? 'Slide it left or right to turn · follow the arrow' : 'Left and right turn · Shift runs · Space jumps', 9000); };
@@ -930,7 +931,7 @@ async function boot() {
   // Shift is the boost: a Shift + click must stay a click on the game, never the browser's "open in a new window"
   // or "extend the selection"
   for (const n of ['click', 'auxclick', 'mousedown', 'selectstart', 'dragstart']) addEventListener(n, (e) => { if (!menu && !inRoom && (e.shiftKey || n === 'selectstart' || n === 'dragstart' || e.button === 1)) e.preventDefault(); }, true);
-  function setHow() { $('how').textContent = body.classList.contains('t') ? 'The left thumb moves the duck: put it in the circle at the bottom left and slide it, left and right to turn, up to go ahead. In the air, down comes down and the thumb off hovers. Tap it, a quick tap, to go faster, up to 3 times (the small gauge over the stick says 2, 3 and 4 of 4); a brake, or the thumb off for more than a second, brings back the cruise. The button on the right jumps on the ground, stops the duck in water, and in the air (UP) climbs while held. To land, come down to the ground. The arrows beside the vehicle name change vehicle. Once you have the star, the Giant button above JUMP makes you giant or tiny.' : `Arrows or ${wasd()} steer and move,` + ' the same everywhere: left and right turn, up and down climb and dive. Hold Shift to go fast; let go and press it again for a faster gear (3 in all). In the air the duck flies ahead by itself, calmly: hold Space to stop and look around (up and down then climb and come down), and let go to fly on. Space jumps on the ground and stops the duck in water. To land, come down to the ground. The keys 1 to 5 change vehicle, and ' + (azerty ? 'A' : 'Q') + ' and E step to the one before and after; G makes you giant or tiny once you have the star. Mouse: drag to steer, right button to go fast.'; }
+  function setHow() { $('how').textContent = body.classList.contains('t') ? 'The left thumb moves the duck: put it in the circle at the bottom left and slide it, left and right to turn, up to go ahead. In the air, down comes down and the thumb off hovers. Tap it, a quick tap, to go faster, up to 3 times, or 2 when flying low (the small gauge over the stick shows the speed); a brake, or the thumb off for more than a second, brings back the cruise. The button on the right jumps on the ground, stops the duck in water, and in the air (UP) climbs while held. To land, come down to the ground. The arrows beside the vehicle name change vehicle. Once you have the star, the Giant button above JUMP makes you giant or tiny.' : `Arrows or ${wasd()} steer and move,` + ' the same everywhere: left and right turn, up and down climb and dive. Hold Shift to go fast; let go and press it again for a faster gear (3 in all). In the air the duck flies ahead by itself, calmly: hold Space to stop and look around (up and down then climb and come down), and let go to fly on. Space jumps on the ground and stops the duck in water. To land, come down to the ground. The keys 1 to 5 change vehicle, and ' + (azerty ? 'A' : 'Q') + ' and E step to the one before and after; G makes you giant or tiny once you have the star. Mouse: drag to steer, right button to go fast.'; }
   setHow();
   // the "load" mark is cleared here and not only on pagehide: in a frame without storage, what is written while the page
   // is being left is lost, and the next load took the reload for a crash and lowered the quality
@@ -1731,7 +1732,9 @@ async function boot() {
   frame(performance.now());
   // and draw once everything that is not shown yet (flippers, wings, rings, spray, the sky from under the sea...),
   // through the real pipeline, so that no shader is first built in mid-game (50 to 130 ms each in Safari's engine)
-  warmDraw(() => { gl.frame(scene, camera); gl.warmSamples(scene, camera, false); });
+  const warmAll = () => warmDraw(() => { gl.frame(scene, camera); gl.warmSamples(scene, camera, false); });
+  if (renderer.extensions.has('KHR_parallel_shader_compile') || ['start', 'goto', 'play', 'pilot', 'at'].some((k) => params.has(k)) || (switched && switched.ok)) warmAll();
+  else warmRest = () => { warmRest = null; warmAll(); gl.frame(scene, camera); last = performance.now(); }; // (then the picture as it was, drawn again: the canvas shows what was drawn last; the next frame's interval leaves the draw out)
   frame(performance.now()); requestAnimationFrame(loop);
   await new Promise((done) => {
     const g = renderer.getContext(); let f = null;
@@ -1750,6 +1753,9 @@ async function boot() {
   await say('Ready', 1);
   setTimeout(() => Q.keep('load', ''), 15e3);
   body.className = 'm' + (body.classList.contains('t') ? ' t' : '');
+  // once the first screen is shown: a finished game's Lake Wampo made behind it (no longer at load, nor at the first climb:
+  // space.prepareLake), then the warm-up above where it waits (it draws the lake's programs too)
+  requestAnimationFrame(() => setTimeout(() => { if (menu && !inRoom) try { space.prepareLake(); } catch (e) { console.warn('lake', e); } if (warmRest) warmRest(); }, 100));
   if (params.has('start')) { start(params.get('start'));
     // (a "Before the last gem" game, once made, is a game like any other: the address no longer asks for it, so a reload
     // (a change of graphics in Options, a phone's tab come back) resumes it instead of making it over again)
