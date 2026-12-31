@@ -343,7 +343,9 @@ body:not(.g) #nyBig, body.scene #nyBig { display: none; }
   function showBig() {
     const big = S.phase === 'count' && S.clock > 0 ? String(Math.ceil(S.clock)) : S.phase === 'finale' && S.finT < 3.4 ? 'Happy New Year!' : '';
     if (bigEl.textContent !== big && big) bigEl.textContent = big;
-    bigEl.classList.toggle('on', !!big); document.documentElement.classList.toggle('nybig', !!big); // (no toast under the big words; on <html>: the game sets the body's classes whole)
+    // (no toast under the big words, nor over the year that follows them: nybig holds through the hush, see update;
+    // on <html>: the game sets the body's classes whole)
+    bigEl.classList.toggle('on', !!big); document.documentElement.classList.toggle('nybig', !!big || S.hush);
   }
 
   // ---- when: the New Year on the player's own calendar, once per saved game and New Year
@@ -441,7 +443,7 @@ body:not(.g) #nyBig, body.scene #nyBig { display: none; }
     // the goal (its ring, beam, arrow and distance) steps out of the sky while the countdown and the finale run
     const hush = S.phase === 'count' || S.phase === 'finale' || (S.phase === 'after' && S.finT < 6);
     if (quest) quest.hush += ((hush ? 1 : 0) - quest.hush) * Math.min(1, dt * 2);
-    document.documentElement.classList.toggle('nyhush', hush);
+    document.documentElement.classList.toggle('nyhush', hush); S.hush = hush;
     showBig();
   }
   // after the game's own post settings: more glow while the bursts are lit
