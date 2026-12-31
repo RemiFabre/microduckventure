@@ -328,14 +328,17 @@ async function boot() {
         sw: Q.soft ? 1 : 0, cls: Q.cls, gms: g.gpuMs > 0 && g.clock ? Math.min(999, Math.round(g.gpuMs)) : undefined };
     } catch (e) { return {}; }
   };
+  let liveLast = 1, liveAt = -1e9;
+  const showLive = (n) => { const el = $('liveNow'); if (!el) return; if (n >= 1) liveLast = n; const on = !telBlocked() && shareOn(); el.style.display = on ? '' : 'none'; if (on) el.innerHTML = `<b>${liveLast.toLocaleString('en-US')}</b> playing now`; };
+  const askLive = () => { liveAt = performance.now(); showLive(-1); if (!telBlocked() && shareOn()) tel.askLive(); };
   const tel = createTelemetry({ build: BUILD_TIME, version: document.documentElement.dataset.version || 'main',
     state: () => {
       const dn = perf.n - telWas.n, ds = perf.sum - telWas.sum; telWas.n = perf.n; telWas.sum = perf.sum;
       return { gems: Object.keys(save.gems || {}).slice(0, 16), journal: creatures.count || 0, photos: creatures.photos || 0, tricks: tricks.count || 0,
         q: Q.auto ? 'auto' : ['high', 'mid', 'low'][Q.tier] || 'auto', fps: ds > 0 ? Math.round((1000 * dn) / ds) : undefined, ...telPerf() };
     },
-    live: (n) => { const el = $('liveNow'); if (!el) return; el.style.display = n >= 1 ? '' : 'none'; if (n >= 1) el.innerHTML = `<b>${n.toLocaleString('en-US')}</b> playing now`; } });
-  if (!telBlocked() && shareOn()) setTimeout(function liveLoop() { if (menu) tel.askLive(); setTimeout(liveLoop, 30000); }, 3000);
+    live: (n) => showLive(n) });
+  showLive(-1); setTimeout(function liveLoop() { if (menu) askLive(); setTimeout(liveLoop, 30000); }, 300);
   const gems = createGems({ scene, on: {
     got(d, n) {
       save.gems[d.id] = 1; store(save); gemPow(); showGems(); gemCard(d, n); tel.ev('gem', d.id);
@@ -909,7 +912,7 @@ async function boot() {
   // ---- menu
   let dropTop = 0; // the highest point of the boat's current fall
   let menu = true, hudStats = params.has('stats'), played = false; // played: the first Dive in is behind us (the menu is then a pause)
-  const ui = (m) => { if (inRoom) return; if (m && !menu) { snapSoon(); remember(); saves.touch(); slots.render(); showTricks(); } menu = m; if (!m) played = true; body.className = (m ? 'm' : 'g') + (body.classList.contains('t') ? ' t' : ''); };
+  const ui = (m) => { if (inRoom) return; if (m && !menu) { if (performance.now() - liveAt > 8000) askLive(); else showLive(-1); snapSoon(); remember(); saves.touch(); slots.render(); showTricks(); } menu = m; if (!m) played = true; body.className = (m ? 'm' : 'g') + (body.classList.contains('t') ? ' t' : ''); };
   let firstMove = false, warmRest = null; // (warmRest: the first screen's warm-up, while it waits: 'Letting the light in')
   $('go').onclick = () => {
     if (warmRest) warmRest(); // (Dive in before the first screen's warm-up ran: it runs now)
@@ -982,7 +985,7 @@ async function boot() {
   const setMus = (on) => { musicOn = on; try { localStorage.setItem('duckventure.music', on ? '1' : '0'); } catch (e) { /* private mode */ } audio.setMusic(on); showMus(); };
   $('musOn').onclick = () => setMus(true); $('musOff').onclick = () => setMus(false); audio.setMusic(musicOn); showMus();
   const showTel = () => { const on = shareOn(); $('telOn').className = on ? 'on' : ''; $('telOff').className = on ? '' : 'on'; };
-  $('telOn').onclick = () => { setShare(true); showTel(); }; $('telOff').onclick = () => { setShare(false); showTel(); const el = $('liveNow'); if (el) el.style.display = 'none'; }; showTel();
+  $('telOn').onclick = () => { setShare(true); showTel(); askLive(); }; $('telOff').onclick = () => { setShare(false); showTel(); const el = $('liveNow'); if (el) el.style.display = 'none'; }; showTel();
   let bedOn = true; try { bedOn = localStorage.getItem('duckventure.bed') !== '0'; } catch (e) { /* private mode */ }
   const showBed = () => { $('bedOn').className = bedOn ? 'on' : ''; $('bedOff').className = bedOn ? '' : 'on'; };
   const setBed = (on) => { bedOn = on; try { localStorage.setItem('duckventure.bed', on ? '1' : '0'); } catch (e) { /* private mode */ } audio.setAmbience(on); showBed(); };
@@ -1115,7 +1118,7 @@ async function boot() {
   // the level the stick's gauge shows, and the speed line in space says: the stick's own while it is shown, else the gear
   const stickK = () => { const s = input.state.stick; return (s.on || s.wait) && s.thumb ? Math.min(s.lvl, stickTop()) : P.boostHeld ? (stickTop() > 4 ? P.gear : P.lg) + 1 : 1; };
   const stickDot = stick.querySelector('.dot'), stickLv = stick.querySelector('.lv'), stickRest = $('stickRest'), lvShown = { n: 0, k: -1, rest: null };
-  let goalText = '', gearText = '', rush = 0, gearMWas = '', wingClimb = 0; const gearTip = $('gearTip'), gearM = $('gearM');
+  let stopWas = false, goalText = '', gearText = '', rush = 0, gearMWas = '', wingClimb = 0; const gearTip = $('gearTip'), gearM = $('gearM');
 
   let paused = false, veilT = 1;
   // CSS's "ease", cubic-bezier(.25, .1, .25, 1): x(t) solved by a few Newton steps, then y(t)
@@ -1407,8 +1410,11 @@ async function boot() {
         if (was && !sceneHold) for (let i = laterQ.length - 1; i >= 0; i--) if (laterQ[i][4]) laterQ.splice(i, 1); }
       const gearOk = !menu && P.mode === 'jet' && P.pos.y > 12000;
       const onRail = !menu && P.mode === 'drive' && P.veh && P.veh.rail;
+      const flyNow = !menu && (P.mode === 'fly' || P.mode === 'jet') && !P.sky && !P.drop && !P.loops, holdNow = flyNow && !!input.state.brake;
+      if (holdNow && !stopWas) { save.stopN = (save.stopN | 0) + 1; store(save); } stopWas = holdNow;
+      const spaceStop = flyNow && (save.stopN | 0) <= 3 && (touchUI() ? P.pos.y > 12000 : true);
       const inPit = !menu && !away && PIT && P.pos.y < PIT.top - 5 && hypot(deltaW(P.pos.x - PIT.x), deltaW(P.pos.z - PIT.z)) < PIT.r2; // (1,025 kg/m3 of sea water, 9.81 m/s2, plus the air above)
-      const gt = inPit ? `Depth <b>${round(-P.pos.y)} m</b> · pressure <b>${((101325 + 1025 * 9.81 * -P.pos.y) / 1e6).toFixed(2)} MPa</b>` : onRail ? (save.gems.time ? '' : `Lap <b>${max(lap.pct, 0)} %</b> · ${touchUI() ? 'tap the stick and hold' : 'hold Shift'}: faster and faster`) : gemSeen && time < gemSeen.until && !menu ? `The <b>${gemSeen.name}</b> gem is near: follow its beam` : ''; // (the gears: the meter on the left)
+      const gt = inPit ? `Depth <b>${round(-P.pos.y)} m</b> · pressure <b>${((101325 + 1025 * 9.81 * -P.pos.y) / 1e6).toFixed(2)} MPa</b>` : onRail ? (save.gems.time ? '' : `Lap <b>${max(lap.pct, 0)} %</b> · ${touchUI() ? 'tap the stick and hold' : 'hold Shift'}: faster and faster`) : gemSeen && time < gemSeen.until && !menu ? `The <b>${gemSeen.name}</b> gem is near: follow its beam` : spaceStop ? (P.stopT > 0 && P.pos.y > 12000 ? (touchUI() ? 'Stopped · let go of <b>Stop</b> and push the stick to go on' : 'Stopped · hold <b>Shift</b> and let go of Space to go on') : (touchUI() ? 'Hold <b>Stop</b> to stop and look around' : 'Hold <b>Space</b> to stop and look around')) : ''; // (the gears: the meter on the left)
       if (gt !== gearText) { gearText = gt; if (gt) gearTip.innerHTML = gt; gearTip.classList.toggle('on', !!gt); }
       showOff();
       if (!save.toldClimb && !menu && !away && P.mode === 'fly' && !P.boostHeld && P.vel.y > 4) {
