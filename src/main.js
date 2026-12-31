@@ -1735,7 +1735,10 @@ async function boot() {
   await say('Ready', 1);
   setTimeout(() => Q.keep('load', ''), 15e3);
   body.className = 'm' + (body.classList.contains('t') ? ' t' : '');
-  if (params.has('start')) start(params.get('start'));
+  if (params.has('start')) { start(params.get('start'));
+    // (a "Before the last gem" game, once made, is a game like any other: the address no longer asks for it, so a reload
+    // (a change of graphics in Options, a phone's tab come back) resumes it instead of making it over again)
+    if (params.get('start') === 'lastgem' && save.test === 'lastgem') try { const q = new URLSearchParams(location.search); q.delete('start'); const s = q.toString().replace(/=(&|$)/g, '$1'); history.replaceState(history.state, '', location.pathname + (s ? '?' + s : '') + location.hash); } catch (e) { /* the address stays */ } }
   if (params.has('goto') && lab.go(params.get('goto'))) { params.delete('goto'); params.set('play', ''); } // LAB: the lab's own ids first (spout, comet, ...; the Lab panel), and straight into the game as the game's own ?goto does
   if (params.has('goto')) setTimeout(() => go(params.get('goto')), 600); // ?goto=pit, ramp, storm, summit, far, home, space, a world's or a vehicle's id, star, reactor, volcano, hole
   if (params.has('at')) { // ?at=x,z[,height above the ground]: put the duck there (looks and tests far from home)
