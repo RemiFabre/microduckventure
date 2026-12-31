@@ -303,7 +303,18 @@ export function createLab(ctx) {
   };
   const W = () => quest.spots.wings, B = () => quest.spots.boat;
   const face = (x, z) => { P.yaw = atan2(x - P.pos.x, -(z - P.pos.z)); P.cam.yaw = P.yaw; };
+  // the places, one button each, first in the Lab (the same jumps as the test shortcuts' list, key T)
+  const PLACES = () => {
+    const sp = ctx.space || {}, at = (group) => ([id, name]) => ({ id: 'at-' + id, group, name, note: '', place: true, stay: true, go() { ctx.goto(id); } });
+    const worlds = (sp.places || []).filter((p) => p.id !== 'home' && p.id !== 'hole' && (sp.worlds || []).some((w) => w.id === p.id)).map((p) => [p.id, p.name]);
+    return [
+      ...[['start', 'The start'], ['home', 'Home island'], ['pit', 'The pit'], ['ramp', 'Boat ramp'], ['storm', 'Storm cloud'], ['spout', 'The waterspout'], ['summit', 'Snowy summit'], ['far', 'Far side']].map(at('Places on the Earth')),
+      ...[['space', 'Above the Earth'], ['comet', 'Comet surfing'], ...worlds, ['star', sp.bramble ? 'Bramble' : 'The star'], ['reactor', 'The reactor'], ['volcano', 'The volcano'], ['hole', 'The black hole'],
+        ['nest', 'The Nest'], ['light', 'The deep hole'], ['wampo', 'Lake Wampo'], ['wampoDog', 'The sleeping dog'], ['wampoEar', "The dog's secret"]].map(at('Places in space')),
+    ];
+  };
   const GOTO = [
+    ...(ctx.goto ? PLACES() : []),
     // the game's content: every trick, every creature and every place there is (the game's own lists, done ones ticked);
     // their buttons left the first screen (a save's own progress goes to the journal)
     { id: 'alltricks', group: 'The game\'s content', name: 'Every trick', note: 'The whole list, the ones you did ticked', stay: true, list: true, go() { const t = $('tricks'); if (t) { t.classList.add('on'); t.scrollTop = 0; } } },
@@ -432,7 +443,7 @@ export function createLab(ctx) {
       let grp = '';
       for (const g of GOTO) {
         if (g.group !== grp) { grp = g.group; const h = document.createElement('h3'); h.textContent = grp; list.appendChild(h); }
-        const b = document.createElement('button'); b.className = 'lgo'; b.innerHTML = `<b>${g.name}</b><small>${g.note}</small>`;
+        const b = document.createElement('button'); b.className = g.place ? 'lgo lp' : 'lgo'; b.innerHTML = `<b>${g.name}</b>${g.note ? `<small>${g.note}</small>` : ''}`;
         b.onclick = () => { if (g.toggle) { go(g.id); b.querySelector('b').textContent = g.name; return; } $('labPanel').classList.remove('on'); go(g.id); if (!g.stay) ctx.play(); };
         list.appendChild(b);
       }
