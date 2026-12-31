@@ -76,7 +76,7 @@ export function createSpace(ctx) {
     return wd;
   });
   let cur = null, frameDt = 0, gearK = 0, earthAlt = 1e9;
-  const flowG = new THREE.Vector3(), homeG = new THREE.Vector3(), carry = new THREE.Vector3(), lastCarry = new THREE.Vector3(); let carryT = 0;   // the current that carries the duck (the game's axes, m/s); the game's home; a river's current alone (for the speed shown); the river's current as the duck left it (over a waterfall's edge)
+  const flowG = new THREE.Vector3(), homeG = new THREE.Vector3(), carry = new THREE.Vector3(), lastCarry = new THREE.Vector3(), toyL = new THREE.Vector3(), toyN = new THREE.Vector3(), toyU = new THREE.Vector3(); let carryT = 0;   // the current that carries the duck (the game's axes, m/s); the game's home; a river's current alone (for the speed shown); the river's current as the duck left it (over a waterfall's edge)
 
   // ---- places worth an arrow: home, then every world and the giant, found or not (the game draws the arrows
   // and saves which are found)
@@ -375,6 +375,15 @@ export function createSpace(ctx) {
     // straight down the cliff's face, inside its rock as drawn, the camera with it)
     else if (cur && cur.flow && dtT > 0 && P.mode === 'walk' && !P.grounded && !hole.busy && carryT < 6 && lastCarry.lengthSq() > 0) { carryT += dtT; P.pos.addScaledVector(lastCarry, dtT); flowG.add(lastCarry); carry.copy(lastCarry); }
     else lastCarry.set(0, 0, 0);
+    // Lake Wampo's big finds on its floor are solid (under.js): pushed out of their skin, as from a rock
+    if (wampo && cur && cur.id === 'wampo' && !hole.busy) {
+      F.toUniverse(toyL.copy(P.pos)).sub(wampo.dogO); toyL.set(toyL.dot(wampo.dx), toyL.dot(wampo.m), toyL.dot(wampo.dz));
+      const rad = 0.5 * P.size, d = wampo.under.solid(toyL, toyN);
+      if (d < rad) {
+        F.dirToGame(toyU.set(0, 0, 0).addScaledVector(wampo.dx, toyN.x).addScaledVector(wampo.m, toyN.y).addScaledVector(wampo.dz, toyN.z));
+        P.pos.addScaledVector(toyU, rad - d); const vn = P.vel.dot(toyU); if (vn < 0) P.vel.addScaledVector(toyU, -vn);
+      }
+    }
     handOver();
     if (api.scene) { beyondT = 0; beyond.on = false; haveU = false; } else outThere(pU, P, dtT);
     // found: the duck has come within a radius of its ground (a small world: within 3 km)

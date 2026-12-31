@@ -597,5 +597,27 @@ export function createUnder(air, { floorAt, S, V, pond, tier }) {
     finds.update(dt, time, c, st);
     school(time);
   }
-  return { group, update, list, get places() { return places; }, loops: LOOPS, swimAt, flY };
+  // ---- the big finds are solid (space/index.js pushes the duck out, as from a rock): a swimmer went through the ball,
+  // the bone, the sunk boat and the clam at full speed, the camera inside them. The sculpted ones by the very shape
+  // their skin is made from; the boat's hull a long round, the clam a flat round (their sail and open shell let through)
+  const SOLID = { catfish: catfish().D, ball: ball().D, bone: bone().D,
+    boat: (x, y, z) => hypot(x + 0.012, y - 0.013, z - max(-0.40, min(0.40, z))) - 0.16,
+    clam: (x, y, z) => { const a = x / 0.55, b = (y - 0.24) / 0.26, c = z / 0.62, k0 = sqrt(a * a + b * b + c * c), k1 = sqrt((a / 0.55) ** 2 + (b / 0.26) ** 2 + (c / 0.62) ** 2); return k0 * (k0 - 1) / max(k1, 1e-6); } };
+  const sP = new V3();
+  // p: a point in the lake's axes (m). Returns how far it is from the nearest big find's skin (m; below 0, inside) and
+  // sets n to the way out from it (the lake's axes); 1e9 with nothing near
+  function solid(p, n) {
+    if (!places) return 1e9;
+    let best = 1e9;
+    for (const id in SOLID) {
+      const pl = places[id], D = SOLID[id]; if (!pl) continue;
+      const s = pl.size; sP.copy(p).sub(pl.o); const x = sP.dot(pl.x) / s, y = sP.dot(pl.up) / s, z = sP.dot(pl.z) / s;
+      if (x * x + y * y + z * z > 4) continue;                    // (every shape fits within 2 of its sizes)
+      const d = D(x, y, z) * s; if (d >= best) continue;
+      best = d; const e = 0.01;
+      n.set(0, 0, 0).addScaledVector(pl.x, D(x + e, y, z) - D(x - e, y, z)).addScaledVector(pl.up, D(x, y + e, z) - D(x, y - e, z)).addScaledVector(pl.z, D(x, y, z + e) - D(x, y, z - e)).normalize();
+    }
+    return best;
+  }
+  return { group, update, list, get places() { return places; }, loops: LOOPS, swimAt, flY, solid };
 }
