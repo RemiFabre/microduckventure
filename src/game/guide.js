@@ -1,6 +1,6 @@
 // The mini guide: the first minute of a new game, one short line at a time at the bottom of the screen.
 //   1. walk: the thumb (or the arrow keys)          4. press the boost again: faster, up to 3 times
-//   2. jump through a ring set just ahead           5. rush up to the surface and leap out of the water
+//   2. jump (a ring ahead is only scenery)          5. rush up to the surface and leap out of the water
 //   3. follow the goal's arrow to the webbed feet   6. an arrow on the button of the duck's room
 // It never holds the duck: it only reads what the duck does. Each step ends when it is done, or after a while, so
 // nobody waits on it. It runs once: its step is kept in the save (save.guide: the step under way, then 'done'), and a
@@ -51,7 +51,7 @@ export function createGuide({ scene, camera, P, save, store, fresh, touch, keys,
   function text(s) {
     const T = touch();
     if (s === 1) return T ? 'Slide your thumb to <b>walk</b> and steer' : `<b>Arrow keys</b> or <b>${keys()}</b> to walk`;
-    if (s === 2) return T ? 'Tap <b>JUMP</b> to hop through the ring' : 'Press <b>Space</b> to jump through the ring';
+    if (s === 2) return T ? 'Tap <b>JUMP</b> to jump' : 'Press <b>Space</b> to jump';
     if (s === 3) return 'Follow the gold arrow to your <b>webbed feet</b>';
     if (s === 4) return button() ? 'Hold <b>BOOST</b> to go fast · tap it again: <b>faster</b>, up to 3 times'
       : T ? 'Tap the stick: <b>faster</b> · up to 3 times' : 'Hold <b>Shift</b> to go fast · press it again: <b>faster</b>, up to 3 times';
@@ -77,13 +77,10 @@ export function createGuide({ scene, camera, P, save, store, fresh, touch, keys,
       const x = b ? b.left + b.width / 2 : max(70, 0.22 * W), y = b ? b.top + b.height / 2 : H - max(120, 0.15 * H);
       point(x, y, 0, 'thumb'); return;
     }
-    if (step === 2 && ring.visible) {
-      // over the ring, pointing down at it; under it, pointing up, when over it would sit among the top buttons
-      rv.copy(ring.position); rv.y += 1.1; rv.project(camera);
-      let y = (-rv.y * 0.5 + 0.5) * H - 26, a = PI;
-      if (y < 0.2 * H) { rv.copy(ring.position); rv.y -= 1.1; rv.project(camera); y = (-rv.y * 0.5 + 0.5) * H + 26; a = 0; }
-      if (rv.z > 1 || Math.abs(rv.x) > 0.95 || y < 0.2 * H || y > 0.9 * H) { noPoint(); return; }
-      point((rv.x * 0.5 + 0.5) * W, y, a); return;
+    if (step === 2) {
+      // on a phone, beside the JUMP button; never at the ring
+      const b = T ? centre($('jump')) : null; if (!b) { noPoint(); return; }
+      point(b.left - 30, b.top + b.height / 2, PI / 2, 'side'); return;
     }
     if (step === 5) { const b = line.getBoundingClientRect(); point(W / 2, b.top - 34, 0); return; }
     if (step === 6) {
@@ -113,6 +110,13 @@ export function createGuide({ scene, camera, P, save, store, fresh, touch, keys,
     if (busy()) { line.classList.remove('on'); noPoint(); return; }
     // the ring of step 2 fades away once threaded or passed
     if (ringFade > 0) { ringFade -= dt; ring.material.opacity = 0.95 * max(0, ringFade / 0.6); ring.scale.setScalar(1 + 0.6 * (1 - ringFade / 0.6)); if (ringFade <= 0) ring.visible = false; }
+    // the ring set ahead at the jump's step: scenery a jump may go through (that still counts, with its chime); it fades
+    // once well passed or left far behind, whatever step the guide is on
+    if (ring.visible && ringFade <= 0) {
+      if (threaded()) { onRing(); ringFade = 0.6; ringHit = true; }
+      else if (rv.copy(P.pos).sub(ring.position).dot(rn) > 8 || hypot(P.pos.x - ring.position.x, P.pos.z - ring.position.z) > 30) ringFade = 0.6;
+      else ring.scale.setScalar(1 + 0.06 * Math.sin(performance.now() / 200));
+    }
     if (wait > 0) { wait -= dt; if (wait <= 0) wait = 0; else return; } // (a pause between two steps: the next line does not tread on the last)
     // the feet's and the leap's lines wait for the big words of the moment to go (up to 4 s): two texts at once are
     // read as neither. What the duck does meanwhile still counts (a leap made before its line showed ends the step).
@@ -120,21 +124,14 @@ export function createGuide({ scene, camera, P, save, store, fresh, touch, keys,
     if (holding) held += dt;
     else { t += dt; if (!shown) { line.innerHTML = text(step); shown = true; } }
     if (step === 1 && !toastGone) { toastGone = true; hideToast(); } // (the old one-line walking hint: the guide says it now)
-    const lineOn = !holding && !(step === 3 && t > LIMIT[3]) && !(step === 2 && !ring.visible && ringFade <= 0);
+    const lineOn = !holding && !(step === 3 && t > LIMIT[3]);
     line.classList.toggle('on', lineOn);
     const goOn = I && (I.go || Math.abs(I.y) > 0.3 || Math.abs(I.x) > 0.3);
     let done = false, next = step;
     if (step === 1) { if (goOn) st.go += dt; done = hypot(P.pos.x - st.x0, P.pos.z - st.z0) > 2.5 || st.go > 1.5; }
     else if (step === 2) {
-      if (ring.visible && ringFade <= 0) {
-        if (threaded()) { onRing(); ringFade = 0.6; ringHit = true; done = true; }
-        else {
-          const dx = ring.position.x - P.pos.x, dz = ring.position.z - P.pos.z, ahead = dx * Math.sin(P.yaw) - dz * Math.cos(P.yaw);
-          if (rv.copy(P.pos).sub(ring.position).dot(rn) > 0.5 || ahead < -1 || hypot(dx, dz) > 16) { ringFade = 0.6; done = true; }
-        }
-      }
-      // a pulse, so the eye finds it
-      if (ring.visible && ringFade <= 0) ring.scale.setScalar(1 + 0.06 * Math.sin(t * 5));
+      // any jump ends it (6.2 m/s up from the floor; walking never climbs that fast)
+      if (P.vel.y > 4 && !P.grounded) done = true;
     } else if (step === 3) { done = !!save.got.palms; }
     else if (step === 4) {
       const lg = P.lg || 1; if (lg > st.lg) st.rises++; st.lg = lg;
@@ -152,7 +149,6 @@ export function createGuide({ scene, camera, P, save, store, fresh, touch, keys,
       // the webbed feet: their own big words come first (2.5 s); after the ring, a breath
       const pause = next === 4 ? 2.5 : next === 6 ? 0 : 0.6;
       line.classList.remove('on'); noPoint();
-      if (step === 2 && ring.visible && ringFade <= 0) ringFade = 0.6; // (not threaded in time: it fades all the same)
       if (step === 3 && !save.got.palms) { line.classList.remove('on'); return; } // (the line has gone; the feet still wait)
       go(next); wait = pause; return;
     }
