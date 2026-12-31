@@ -335,7 +335,7 @@ export function createNewYear(ctx) {
 #nyBig.on { opacity: .92; }
 @media (max-aspect-ratio: 4/5) { #nyBig { top: 30%; } }
 html.nybig #toast { visibility: hidden; }
-html.nyhush #arrow, html.nyhush #arrowD { opacity: 0 !important; }
+html.nyhush #arrow, html.nyhush #arrowD, html.nyhush #rideOff { opacity: 0 !important; }
 body:not(.g) #nyBig, body.scene #nyBig { display: none; }
 `;
   document.head.appendChild(css);
