@@ -37,7 +37,7 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
     speed: 0, top: 11, surge: 0, hover: false, boost: 0, moving: 0, turn: 0, climb: 0, prone: 0, restT: 0, skimT: 0, boostHeld: false, runT: 0,
     size: 1, sizeT: 1, under: true,
     // fx: for films (the trailer): dist multiplies the distance, fov adds degrees, yaw and pitch orbit the duck, up lifts the camera (in duck sizes)
-    cam: { yaw: 0, pitch: -0.12, dist: 4.6, lag: 0, fov: 58, shake: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), fx: { dist: 1, fov: 0, yaw: 0, pitch: 0, up: 0 },
+    cam: { yaw: 0, pitch: -0.12, dist: 4.6, lag: 0, tilt: 0, turn: 0, tiltNow: 0, turnNow: 0, fov: 58, shake: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), fx: { dist: 1, fov: 0, yaw: 0, pitch: 0, up: 0 },
       // aim: for a ride that climbs steeply (the comet surf): k = 1 looks exactly along yaw and pitch, from dist behind the duck and up above its line (in duck sizes); fx still turns it (the eye button)
       aim: { k: 0, yaw: 0, pitch: 0, dist: 7, up: 1.7 } },
     fwd: new THREE.Vector3(0, 0, -1), frozen: 0,
@@ -572,7 +572,9 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
     // (the boost's own widening and shake grow with the gear: gear 3 gives all of it, as before the gears)
     C.fov = damp(C.fov, baseFov + 13 * sf * sf + 7 * P.boost * P.gfx * ek + 6 * min(P.surge, 1) * still, 3.5, dt);
     C.shake = damp(C.shake, P.boost * 0.35 * P.gfx * ek, 5, dt);
-    const X = C.fx, cyw = C.yaw + X.yaw, cpt = P.loops ? wrapPi(C.pitch + X.pitch) : clamp(C.pitch + X.pitch, -1.5, 1.5), ccp = cos(cpt); // (LAB loops: no clamp)
+    // (tilt, turn: what the beach ball's target adds to the view, beachball.js)
+    C.tiltNow = damp(C.tiltNow, C.tilt, 3, dt); C.turnNow = damp(C.turnNow, C.turn, 4, dt);
+    const X = C.fx, cyw = C.yaw + X.yaw + C.turnNow, cpt = P.loops ? wrapPi(C.pitch + X.pitch) : clamp(C.pitch + X.pitch + C.tiltNow, -1.5, 1.5), ccp = cos(cpt); // (LAB loops: no clamp)
     v.set(sin(cyw) * ccp, sin(cpt), -cos(cyw) * ccp); // where the camera looks
     // LAB loops: past the vertical the view's up turns with it (the world's up below 86 degrees, as before)
     if (P.loops) { camUp(cyw, cpt, wo); cu.set(0, 1, 0).lerp(wo, sstep(1.5, 1.7, abs(cpt))).normalize(); } else cu.set(0, 1, 0);

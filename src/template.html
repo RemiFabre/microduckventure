@@ -356,11 +356,12 @@ body.t #stickRest { display: block; }
 #ballMark, #ballMarkD { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .3s; pointer-events: none; }
 #ballMark svg { position: absolute; left: calc(-20 * var(--u)); top: calc(-20 * var(--u)); width: calc(40 * var(--u)); height: calc(40 * var(--u)); overflow: visible; filter: drop-shadow(0 1px 3px #000a); }
 #ballMarkD { width: calc(60 * var(--u)); margin: calc(-6 * var(--u)) 0 0 calc(-30 * var(--u)); text-align: center; font: 800 calc(12 * var(--u))/1 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 3px #000, 0 0 8px #000c; white-space: nowrap; }
-/* KICK, only beside the ball: over JUMP on a phone (left of the eye when it lies down); with a keyboard, a pill that names its key */
+/* KICK, only near the ball: over JUMP on a phone (left of the eye when it lies down); with a keyboard, a pill beside the duck that names its key */
 #kick { display: none; right: max(1.1em, env(safe-area-inset-right)); bottom: calc(max(1.6em, env(safe-area-inset-bottom)) + 5em); padding: .7em 1.2em; border-radius: 999px; font: 800 max(13px, .9em)/1 system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; background: #c8281ecc; box-shadow: inset 0 0 0 2px #ffe14d; touch-action: none; cursor: pointer; }
 #hud.kick #kick { display: grid; }
 #kick.on { transform: scale(.92); filter: brightness(1.3); }
-body:not(.t) #kick::after { content: 'Space'; margin-top: .5em; font-size: .8em; color: #ffe9a8; }
+body:not(.t) #kick { right: auto; left: calc(50% + 7em); bottom: 30%; font-size: max(16px, 1.1em); letter-spacing: .02em; text-transform: none; white-space: nowrap; }
+body.t #kick .key, body:not(.t) #kick .tap { display: none; }
 body.t #kick { box-sizing: border-box; width: clamp(72px, 20vmin, 104px); height: clamp(72px, 20vmin, 104px); padding: 0; bottom: calc(max(1.6em, env(safe-area-inset-bottom)) + clamp(72px, 20vmin, 104px) + 1em); }
 @media (max-height: 460px) { body.t #kick { right: calc(max(1.1em, env(safe-area-inset-right)) + clamp(72px, 20vmin, 104px) + clamp(46px, 12.5vmin, 64px) + 1.8em); bottom: max(1.6em, env(safe-area-inset-bottom)); } }
 body.scene #kick { display: none !important; }
@@ -484,7 +485,7 @@ body.scene :is(#ballMark, #ballMarkD), body:has(#gemPanel.on) :is(#ballMark, #ba
   <button id="sizeBtn" class="hb" aria-label="Giant or tiny" title="Giant or tiny · G" style="display:none"><svg viewBox="0 0 24 24"><path id="sizeIco" d=""/></svg><span class="cap" id="sizeCap"></span></button>
   <button id="look" class="hb" aria-label="Look around: drag from here, tap to recentre"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg></button>
   <button id="raceChip" style="display:none"></button>
-  <button id="kick" class="hb" aria-label="Kick the ball">Kick</button>
+  <button id="kick" class="hb" aria-label="Kick the ball"><span class="key">Space: kick</span><span class="tap">Kick</span></button>
   <button id="jump" class="hb">Jump</button>
 </div>
 <div id="ui"></div>

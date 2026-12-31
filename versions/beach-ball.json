@@ -1,10 +1,10 @@
 {
   "name": "Beach ball",
   "line": "A big striped beach ball on the first island: push it, or kick it at a target in the sky.",
-  "text": "A big red, white and yellow beach ball waits in front of the duck when a new game starts. Walk into it and it rolls a few metres, and bounces off rocks and trees with a boing. Stand next to it and kick it hard at the giant target high in the sky: 10, 20 or 50 points, or the very small bullseye. The ball comes straight back for another try, and your best score stays under the target. It also floats on the sea, where the boat can push it.",
-  "try": "A new game starts beside the ball. Turn the duck towards the target and press Space next to the ball (KICK on a phone). Turn a little, or step back or closer, to aim. In a saved game: pause, Lab, Beach ball.",
+  "text": "A big red, white and yellow beach ball waits in front of the duck when a new game starts. Walk into it and it rolls a few metres, and bounces off rocks and trees with a boing. Stand near it and kick it hard at the giant target in the sky over the sea: 10, 20 or 50 points, or the very small bullseye. The ball comes straight back for another try, and your best score stays under the target. It also floats on the sea, where the boat can push it.",
+  "try": "A new game starts beside the ball. Within 3 metres of the ball, press Space (KICK on a phone): it flies at the target. Turn a little, or step closer or back, to aim. In a saved game: pause, Lab, Beach ball.",
   "changes": [
-    "A powerful kick next to the ball: Space, or a KICK button that shows only there",
+    "A powerful kick within 3 metres of the ball, on any side: Space, or a KICK button",
     "A giant target in the sky while the duck is near the ball: 10, 20, 50 and a tiny bullseye",
     "The score shows big in the sky, with a hint to aim better; the best score is kept",
     "After each shot the ball comes back beside the duck",

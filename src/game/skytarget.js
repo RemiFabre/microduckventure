@@ -1,5 +1,5 @@
 // ============================================================================
-// The beach ball's target: a giant bullseye high in the sky, out over the sea in front of the beach. It is there while
+// The beach ball's target: a giant bullseye in the sky, far out over the sea in front of the beach. It is there while
 // the duck is near the ball. Three rings worth 10, 20 and 50 points, and a very small middle: the bullseye.
 // The score of a shot shows big across it, the best score stands under it.
 // Everything written on it is drawn once, at load, in one picture; three draw calls at most, one shader program.
@@ -16,7 +16,7 @@ import { abs, hypot, atan2, min, max } from '../core/math.js';
 
 const RING = [[2, 100], [7.5, 50], [14, 20], [22, 10]];   // how far from the middle, in metres, and what it is worth (100: the bullseye)
 const SHOW = 3.2;                                          // how long a score stays, in seconds
-const HINTS = ['too low: step back', 'too high: step closer', 'too far left', 'too far right'];
+const HINTS = ['too low: step closer', 'too high: step back', 'too far left: turn right', 'too far right: turn left'];
 
 const VERT = /* glsl */`
 ${GLSL_COMMON}
@@ -71,7 +71,7 @@ export function createSkyTarget(scene) {
     m.position.set(0, up, front); m.renderOrder = order; m.visible = false; group.add(m);
     return { m, show(v) { u.uShow.value = v; m.visible = v > 0.01; }, cell(c, cw, ch) { u.uCell.value.set(c[0] / 1024, 1 - (c[1] + ch) / 1024, cw / 1024, ch / 1024); } };
   };
-  const face = piece(512 / 250 * 22, 512 / 250 * 22, 0, 0, 23), score = piece(46, 11.5, 0, 1.5, 25), hint = piece(34, 4.25, -8, 1.5, 25), best = piece(26, 6.5, -26, 0, 24);
+  const face = piece(512 / 250 * 22, 512 / 250 * 22, 0, 0, 23), score = piece(46, 11.5, 0, 1.5, 25), hint = piece(34, 4.25, -8, 1.5, 25), best = piece(24, 6, -25, 0, 24);
   face.cell([0, 0], 512, 512);
 
   const at = group.position; let nx = 0, nz = 1, op = 0, sayT = 0, hinted = false, bested = false;
