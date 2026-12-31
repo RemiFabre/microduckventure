@@ -96,13 +96,12 @@ export function createGems({ scene, on = {} }) {
     const g = new THREE.Group(); g.visible = false; group.add(g);
     const u = { uTime: G.uTime, uCam: G.uCam, uCol: { value: new THREE.Vector3(...def.color) }, uOn: { value: 0 }, uH: { value: 160 }, uZone: { value: 1500 }, uAxis: { value: 1 }, uSolid: { value: 0 }, uLong: { value: 0 }, uBw: { value: 1 }, uGlow: { value: 0 }, uFar: { value: new THREE.Vector3(...(def.farCol || def.color)) } };
     const mat = (frag, extra, vert = V) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: vert, fragmentShader: frag, uniforms: u, ...extra });
-    const cOn = { value: 0 };
-    const crystal = new THREE.Mesh(geo, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: V, fragmentShader: F_GEM, uniforms: { ...u, uOn: cOn }, transparent: true })); // (in the see-through pass, after the storm's puffs: it shows inside its cloud)
+    const crystal = new THREE.Mesh(geo, mat(F_GEM, { transparent: true })); // (in the see-through pass, after the storm's puffs: it shows inside its cloud)
     const halo = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat(F_HALO, def.id === 'distance' ? { ...addBlend, blendDst: THREE.OneMinusSrcAlphaFactor } : addBlend));
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 1, 1, 16, 6, true).translate(0, 0.5, 0), mat(F_BEAM, { ...addBlend, blendDst: THREE.OneMinusSrcAlphaFactor }, V_BEAM)); // (alpha 0 = light added)
     crystal.frustumCulled = halo.frustumCulled = beam.frustumCulled = false; crystal.renderOrder = 29; beam.renderOrder = 30; halo.renderOrder = 31;
     g.add(beam, halo, crystal);
-    return { def, id: def.id, group: g, crystal, halo, beam, u, cOn, pos: g.position, home: new THREE.Vector3(), placed: false, got: false, earth: true, live: null, upv: null, aim: null, need: null, r: 3.4, mag: 16, zone: 1500, beamH: 160, lift: 0, pulled: false, pullT: 0, saidAt: -1e9, seen: false };
+    return { def, id: def.id, group: g, crystal, halo, beam, u, pos: g.position, home: new THREE.Vector3(), placed: false, got: false, earth: true, live: null, upv: null, aim: null, need: null, r: 3.4, mag: 16, zone: 1500, beamH: 160, lift: 0, pulled: false, pullT: 0, saidAt: -1e9, seen: false };
   });
   const by = (id) => items.find((o) => o.id === id), tmp = new THREE.Vector3(), AY = new THREE.Vector3(0, 1, 0);
 
@@ -178,7 +177,7 @@ export function createGems({ scene, on = {} }) {
       o.here = here;
       if (!here) { o.group.visible = false; o.u.uOn.value = 0; o.on = 0; continue; }
       const d = o.pos.distanceTo(P.pos), dc = o.far ? farStep(o, camera, P) : o.pos.distanceTo(camera.position);
-      o.on = damp(o.on ?? o.u.uOn.value, 1, 2.5, dt); o.group.visible = marks > 0; o.u.uOn.value = o.on * marks; o.cOn.value = o.on; o.u.uZone.value = o.far ? 1e8 : o.zone; o.u.uH.value = o.beamH;
+      o.on = damp(o.on ?? o.u.uOn.value, 1, 2.5, dt); o.group.visible = marks > 0; o.u.uOn.value = o.on * marks; o.u.uZone.value = o.far ? 1e8 : o.zone; o.u.uH.value = o.beamH;
       // from far it stays a bright point a few pixels wide; close, it is the size of the duck
       const k = min(max(1, dc / 55), 40) * (0.8 + 0.25 * max(1, P.size * 0.3));
       o.crystal.scale.setScalar(k); o.crystal.rotation.y += dt * 1.5; o.crystal.position.y = 0.35 * k * sin(G.uTime.value * 1.6 + o.pos.x);
