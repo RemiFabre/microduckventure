@@ -58,20 +58,25 @@ if (part === 'all' || part === 'boat') {
   R.keysQE = { afterQ: q1.ride + ' / ' + q1.mode, afterE: q2.ride + ' / ' + q2.mode };
   // 6. the Freedom jump: where the boat flies. Flat out from 300 m; then at cruising speed with a hop on the lip
   const arc = (keys, hopAt) => page.evaluate(([r, hopAt]) => new Promise((res) => {
-    const P = DV.P, o = DV.gems.by('freedom'); let top = 0, at = 0, dmin = 1e9, v = 0, hopped = false, air = 0, t0 = performance.now(); const pts = [];
+    const P = DV.P, o = DV.gems.by('freedom'); let top = 0, at = 0, dmin = 1e9, v = 0, lg = 0, hopped = false, air = 0, t0 = performance.now(); const pts = [];
     (function f() {
       const s = (P.pos.x - r.x) * r.dx + (P.pos.z - r.z) * r.dz, side = (P.pos.x - r.x) * -r.dz + (P.pos.z - r.z) * r.dx;
       if (hopAt !== null && !hopped && s > hopAt) { hopped = true; dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ' })); setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code: 'Space', key: ' ' })), 60); }
-      if (s > 0 && P.pos.y > 1.2) { air++; if (air % 6 === 0) pts.push([Math.round(s), +P.pos.y.toFixed(1)]); if (P.pos.y > top) { top = P.pos.y; at = s; v = Math.hypot(P.vel.x, P.vel.z); } }
+      if (s > 0 && P.pos.y > 1.2) { air++; if (air % 6 === 0) pts.push([Math.round(s), +P.pos.y.toFixed(1)]); if (P.pos.y > top) { top = P.pos.y; at = s; v = Math.hypot(P.vel.x, P.vel.z); lg = P.lg; } }
       dmin = Math.min(dmin, o.pos.distanceTo(P.pos));
-      if (o.got || s > 160 || performance.now() - t0 > 12000) res({ got: o.got, top: +top.toFixed(1), topAt: Math.round(at), kmhAtTop: Math.round(v * 3.6), dmin: +dmin.toFixed(1), side: +side.toFixed(1), pts }); else requestAnimationFrame(f);
+      if (o.got || s > 160 || performance.now() - t0 > 12000) res({ got: o.got, top: +top.toFixed(1), topAt: Math.round(at), kmhAtTop: Math.round(v * 3.6), gearAtTop: lg, dmin: +dmin.toFixed(1), side: +side.toFixed(1), pts }); else requestAnimationFrame(f);
     })();
   }), [f.ramp, hopAt]);
   await toward(150); await page.waitForTimeout(400);
   await page.keyboard.down('ArrowUp'); const slow = await arc(null, -1.5); await page.keyboard.up('ArrowUp'); R.freedomSlowHop = slow;
   const gotSlow = slow.got; await page.waitForTimeout(600);
   await toward(300); await page.waitForTimeout(400);
-  await page.keyboard.down('Shift'); await page.keyboard.down('ArrowUp'); const fast = await arc(null, null); await page.keyboard.up('Shift'); await page.keyboard.up('ArrowUp'); R.freedomFlatOut = fast;
+  // flat out is gear 3 since the gears came: Shift tapped up as a player does (a new press within 0.6 s of letting go is
+  // one gear up, player.js), then held all the way; the gem must be got
+  await page.keyboard.down('ArrowUp');
+  for (let i = 0; i < 2; i++) { await page.keyboard.down('Shift'); await page.waitForTimeout(90); await page.keyboard.up('Shift'); await page.waitForTimeout(90); }
+  await page.keyboard.down('Shift'); await page.waitForTimeout(90); const gear = await page.evaluate(() => DV.P.lg);
+  const fast = await arc(null, null); await page.keyboard.up('Shift'); await page.keyboard.up('ArrowUp'); R.freedomFlatOut = { gearTapped: gear, ...fast };
   R.freedomNote = gotSlow ? 'the slow run already took the gem: the flat-out numbers show the arc only' : '';
   await page.waitForTimeout(500); await page.screenshot({ path: `${out}_freedom.png` });
   await page.close();
@@ -121,4 +126,10 @@ if (part === 'all' || part === 'drive') {
   await page.close();
 }
 console.log(JSON.stringify({ ...R, errs }));
+// the Freedom gem must be taken flat out (gear 3), and not at a cruise with a hop
+if (R.freedomFlatOut) {
+  const fl = R.freedomFlatOut, sl = R.freedomSlowHop || {}, ok = fl.got && fl.gearTapped === 3 && !sl.got;
+  console.log(`${ok ? 'PASS' : 'FAIL'} the Freedom gem flat out in gear 3: ${JSON.stringify({ gearTapped: fl.gearTapped, gearAtTop: fl.gearAtTop, got: fl.got, kmhAtTop: fl.kmhAtTop, top: fl.top, dmin: fl.dmin, slowHopGot: !!sl.got })}`);
+  if (!ok) process.exitCode = 1;
+}
 await browser.close();
