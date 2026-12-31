@@ -229,6 +229,9 @@ async function boot() {
   const applyParts = (now) => { const r = rideNow(); P.gearMax = (save.got.reactor ? 5 : 3) + (save.allGems ? 1 : 0); P.can.swim = !!save.got.palms && r >= 1; P.can.boat = !!save.got.boat && r === 2; P.can.fly = !!save.got.wings && r >= 3; P.can.jet = !!save.got.jet && r >= 4; P.skyBoat = !!save.sky && !!save.got.boat && r >= 3; showSize(); showRide(); player.setSize(save.got.giant && !save.small ? GIANT : 1, now); duck.setParts({ palms: +!!save.got.palms, wings: +!!save.got.wings, jet: +!!save.got.jet }); showDucklings(); };
   if ((save.got.wings || save.got.jet) && !save.got.boat) { save.got.boat = 1; store(save); } // a game from before the boat existed
   applyParts(true);
+  // (the ?start=lastgem link opened over a real game: that game only hands over to the test game, and its duck was never
+  // put back where it was; saving its place now wrote the first sea floor over the place it had)
+  const keepAt = !!resumeAt && params.get('start') === 'lastgem' && save.test !== 'lastgem' && saves.hasProgress(save);
   if (resumeAt && !params.has('start')) { // come back where the duck was (a flying duck comes back gliding)
     const [x, y, z, yaw, m] = resumeAt, mode = m === 'jet' ? 'fly' : m;
     if (mode === 'walk') player.place(x, z); else player.place(x, z, Math.max(y, terrain(x, z) + 2 * P.size));
@@ -1564,7 +1567,7 @@ async function boot() {
     }
   }
   // remember where the duck is (every few seconds, and when the page is hidden)
-  const remember = () => { if (inRoom || space.world) return; save.at = [round(P.pos.x), round(P.pos.y), round(P.pos.z), +P.yaw.toFixed(2), P.mode]; store(save); };
+  const remember = () => { if (inRoom || space.world || keepAt) return; save.at = [round(P.pos.x), round(P.pos.y), round(P.pos.z), +P.yaw.toFixed(2), P.mode]; store(save); };
   setInterval(() => { if (!menu) { remember(); saves.touch(); } }, 4000);
   addEventListener('pagehide', remember); document.addEventListener('visibilitychange', () => { if (document.hidden) remember(); });
   // New game, Games: the game in play is kept in the list, the page reloads, and saves.js puts the other one in place
