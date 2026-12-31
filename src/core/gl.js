@@ -297,7 +297,7 @@ export function createGL(canvas, Q) {
     st.px = R.px; st.pix = max(PIXMIN, st.top * R.px); st.det = R.det; st.water = R.water;
     st.aa = look ? look.aa : min(Q.AA, R.aa); st.rays = min(Q.RAYN, look ? look.rays : R.rays); st.nb = min(NB, look ? look.bloom : R.bloom);
     mRays.uniforms.uN.value = st.rays; G.uDet.value = st.det;
-    mRays.uniforms.uWL.value = !look && r >= 4 ? Math.log2(Q.WATER / 256) : 0;
+    mRays.uniforms.uWL.value = !look && r >= 6 ? Math.log2(Q.WATER / 256) : 0;
     if (sceneRT) resize();
   }
   // what Auto learnt on this device, kept for the next visit (a step lighter scenery when it lived on the lowest rungs)
