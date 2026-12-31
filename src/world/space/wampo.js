@@ -413,9 +413,8 @@ export function createWampo({ Q }, U, L, F, big, wd) {
     sunG.copy(G.uSun0.value);
     const fovK = 2 / (camera.projectionMatrix.elements[5] * Math.max(G.uRes.value.y, 1));
     const awake = reachy.update(F, camU, dt, time, st.open, sunG, fovK, 0.34 * Math.max(0, Math.min(1, (RS - dW) / 1800)));
-    // the cloud opens as the giant wakes; it is open at once for whoever is already under it (the camera, or the duck: a
-    // game come back to at the lake opens with a view from far above the cloud, src/game/intro.js)
-    const under = dW < RS - 30 || (st.open && !!pU && pU.distanceTo(wd.c) < RS - 30);
+    // the cloud opens as the giant wakes; it is open at once for whoever is already under it
+    const under = dW < RS - 30;
     open = under ? 1 : Math.max(0, Math.min(1, open + (st.open && awake > 0.6 ? dt / 5 : st.open ? 0 : -dt / 3)));
     uShell.value.set(dW - RS, open * open * (3 - 2 * open), wd.r, 0);
     shell.visible = dW < (st.open ? 9e6 : 2.6e6);

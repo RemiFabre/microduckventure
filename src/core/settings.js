@@ -10,20 +10,19 @@
 //   the addresses of SET_FROM and only where the page has no value of its own.
 // ============================================================================
 export const INV_KEY = 'duckventure.invY';
-export const INTRO_KEY = 'duckventure.intro';   // the opening view (src/game/intro.js): '0' off, '1' on (on when not set)
 const LAB = ['dvLabGiants2', 'dvLabRivers2', 'dvLabRoute', 'dvLabLoops2', 'dvLabOneFly2', 'dvLabFlipInv', 'dvLabHoleEnd2', 'dvLabComets2', 'dvLabForm'];
 export const SHARED_KEYS = Object.freeze([
   'duckventure.music', 'duckventure.bed',        // music, background sounds: '1' or '0'
   'duckventure.gfx', 'duckventure.auto.v1',      // graphics: 'auto' or '0' '1' '2'; what Auto learnt on this device (JSON)
   'duckventure.softOk', 'duckventure.igpu',      // notices told once ('1')
   'duckventure.share',                           // anonymous play data: 'on' or 'off'
-  INV_KEY, INTRO_KEY,
+  INV_KEY,
   ...LAB,                                        // the Lab's switches: '1' or '0'
 ]);
 const B = /^[01]$/;
 export const CARRY = Object.freeze({
   'duckventure.music': B, 'duckventure.bed': B, 'duckventure.gfx': /^(auto|[012])$/,
-  'duckventure.softOk': /^1$/, 'duckventure.igpu': /^1$/, 'duckventure.share': /^(on|off)$/, [INV_KEY]: B, [INTRO_KEY]: B,
+  'duckventure.softOk': /^1$/, 'duckventure.igpu': /^1$/, 'duckventure.share': /^(on|off)$/, [INV_KEY]: B,
   ...Object.fromEntries(LAB.map((k) => [k, B])),
 });                                              // (duckventure.auto.v1 stays out: free-form, and learnt per device anyway)
 export const SET_MAX = 1024;                     // characters of a #set= value (all the keys set: about 450)
