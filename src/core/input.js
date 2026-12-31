@@ -19,6 +19,7 @@
 // second drove ahead).
 // ============================================================================
 import { hypot, min, max, abs, clamp } from './math.js';
+const META = /^(Meta|OS)(Left|Right)$/; // Cmd on a Mac, the Windows key elsewhere
 
 export function createInput(el, opts = {}) {
   const S = { x: 0, y: 0, go: 0, boost: 0, back: 0, jump: 0, brake: 0, touch: false, any: false, lvl: 0, sg: 0, stick: { on: false, thumb: false, wait: false, x0: 0, y0: 0, x: 0, y: 0, lx: 0, ly: 0, r: 60, lvl: 1 } };
@@ -80,9 +81,13 @@ export function createInput(el, opts = {}) {
   addEventListener('keydown', (e) => {
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+    // (a key pressed with Cmd held is a shortcut, and on a Mac its key-up never comes: it is never held here)
+    if (e.metaKey && !META.test(e.code)) return;
     if (!e.repeat) { keys.add(e.code); if (e.code === 'Space') jumpAt = performance.now(); onAny(); S.any = true; opts.onKey?.(e.code); }
   });
-  addEventListener('keyup', (e) => keys.delete(e.code));
+  // On a Mac, a key let go while Cmd is down sends no key-up (a screenshot taken while walking): when Cmd is let go,
+  // every key is let go too, so the duck never walks on by itself
+  addEventListener('keyup', (e) => { keys.delete(e.code); if (META.test(e.code)) keys.clear(); });
   const letGo = () => { keys.clear(); ptr = -1; S.stick.on = false; lvl = 1; liftAt = -1e9; wasTap = false; btnBrake = 0; btnBoost = 0; mouseBoost = 0; };
   addEventListener('blur', letGo); document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
   const K = (...c) => (c.some((k) => keys.has(k)) ? 1 : 0);
