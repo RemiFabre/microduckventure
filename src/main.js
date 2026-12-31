@@ -1579,7 +1579,7 @@ async function boot() {
     const rest = !s.on && !s.wait; if (rest !== lvShown.rest) { lvShown.rest = rest; stickRest.classList.toggle('off', !rest); }
   }
   let lastW = 0, lastH = 0;
-  const IDLE = { x: 0, y: 0, go: 0, boost: 0 };
+  const IDLE = { x: 0, y: 0, go: 0, boost: 0, idle: 1 };   // (idle: nobody holds the controls, behind the title or the opening view: a flier hovers)
 
   function start(st) {
     if (st === 'lastgem') { lastGem(); return; }

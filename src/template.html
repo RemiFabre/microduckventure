@@ -184,8 +184,7 @@ body.t .game .del:not(.sure) { min-width: 44px; padding: 0; font-size: 1.05em; }
 /* ---- in-game HUD */
 #hud { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .5s; }
 .g #hud { opacity: 1; }
-body.iz #hud { opacity: 0; transition: none; }
-body.iz #hud * { pointer-events: none !important; }   /* (the unseen buttons take no tap: the tap that skips the view only skips it) */   /* the opening view: no HUD until it ends, then the HUD fades in */
+body.iz #hud { opacity: 0; transition: none; }   /* the opening view: no HUD until it ends, then the HUD fades in */
 body.scene :is(#arrow, #arrowD, #goal, #gems, #snd, #shot, #jrn, #nest, #sizeBtn, #ride, #rideOff, #look, #jump, #stickRest, #gearTip, #spd, #gearM, #stick, #verHud, #savedTick, .pl) { opacity: 0 !important; pointer-events: none !important; transition: opacity .6s; }
 #goal {
   position: absolute; left: 50%; top: max(.7em, env(safe-area-inset-top)); transform: translateX(-50%); max-width: 84vw;

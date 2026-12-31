@@ -180,7 +180,7 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
   function setMode(m) { if (P.mode !== m) { const from = P.mode; P.mode = m; events.onMode?.(m, from); } }
 
   function update(dt, I) {
-    if (P.frozen > 0) { P.frozen -= dt; I = { x: 0, y: 0, go: 0, boost: 0 }; }
+    if (P.frozen > 0) { P.frozen -= dt; I = { x: 0, y: 0, go: 0, boost: 0, idle: 1 }; }
     if (cos(P.pitch) < 0 && !(P.loops && (P.mode === 'fly' || P.mode === 'jet'))) upright(); // LAB loops
     if (P.size !== P.sizeT) { P.size = damp(P.size, P.sizeT, 1.4, dt); if (abs(P.size - P.sizeT) < 0.01 * P.sizeT) P.size = P.sizeT; }
     const S = P.size, Sw = pow(S, 0.36), Sf = pow(S, 0.4), slow = pow(S, 0.3), big = S > 1.5;
@@ -418,7 +418,7 @@ export function createPlayer({ duck, camera, events = {}, solids = () => null })
       // (swimming, left or right alone turns the duck on the spot, as on foot, in the boat and hovering: it swam ahead in a
       // circle. Up or down still swim, the nose that way; the boost swims ahead)
       const turnOnly = P.mode === 'swim' && !boost && abs(I.y) < 0.15;
-      const hoverAir = low && !boost && (brake || (!!I.touch && P.lgT > GEAR_FORGET));
+      const hoverAir = low && !boost && (brake || I.idle || (!!I.touch && P.lgT > GEAR_FORGET));   // (I.idle: nobody at the controls, behind the title, the opening view or a frozen moment: it hovers, it never flies off alone)
       const cruiseT = hoverAir && tf && tAhead > 0.15 && !brake;   // (the stick pushed ahead at the lowest gear: a calm flight ahead)
       const vAxis = tf ? vIn : (abs(I.y) > 0.15 ? I.y : 0) + (upBtn ? 1 : 0);   // up (+) and down (-), as the player says it
       const sNow = hypot(vel.x, vel.y, vel.z), slowing = hoverAir && !cruiseT && sNow > 6 * Sf * pF && vAxis === 0 && vel.dot(P.fwd) > 0.7 * sNow;   // (slowing down from flight ahead to the hover: it still steers; up or down, it goes straight up or down)
