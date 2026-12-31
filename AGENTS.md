@@ -30,6 +30,9 @@ player controls; plain words on screen.
 Less of: menus and pop-ups; repeated effects; turbo everywhere;
 text walls; features you only find by reading a manual.
 
+If your version has a goal (find, race, score), make it take skill: no beam or arrow straight to it, a rival or a
+score that can beat you, and a clear way to get better.
+
 Controls are the same in every vehicle and world: arrows or WASD steer, Shift boosts, Space jumps, takes off or
 stops, 1 to 5 change vehicle, Escape pauses everything. Every action has a key AND an on-screen button. The invert
 setting flips up and down only, never forward and back.

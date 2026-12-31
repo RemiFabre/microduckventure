@@ -362,7 +362,7 @@ export function createSpace(ctx) {
     // goes below it
     if (cur) api.clearance = Math.max(0, P.pos.y - cur.ground(P.pos.x, P.pos.z));
     flowG.set(0, 0, 0); carry.set(0, 0, 0);
-    if (api.gravity > 0 && dtT > 0 && !hole.busy && (P.mode === 'jet' || P.mode === 'fly') && !P.hover && !P.grounded) {
+    if (api.gravity > 0 && dtT > 0 && !hole.busy && (P.mode === 'jet' || P.mode === 'fly') && !P.hover && P.boostHeld && !P.grounded) {
       const R = Math.min(best.r, 120000), alt = cur === best ? Math.max(0, P.pos.y - best.ground(P.pos.x, P.pos.z)) : bd;
       if (alt < R && alt > 0.5) {
         const s = 1 - alt / R, vv = Math.min(Math.max(20, Math.min(450, 0.006 * best.r)) * s * s, 6 + 0.04 * alt) * api.gravity;

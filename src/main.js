@@ -924,7 +924,7 @@ async function boot() {
   // Shift is the boost: a Shift + click must stay a click on the game, never the browser's "open in a new window"
   // or "extend the selection"
   for (const n of ['click', 'auxclick', 'mousedown', 'selectstart', 'dragstart']) addEventListener(n, (e) => { if (!menu && !inRoom && (e.shiftKey || n === 'selectstart' || n === 'dragstart' || e.button === 1)) e.preventDefault(); }, true);
-  function setHow() { $('how').textContent = body.classList.contains('t') ? 'The left thumb moves the duck: put it in the circle at the bottom left and slide it, left and right to turn, up to go ahead. In the air, down comes down and the thumb off hovers. Tap it, a quick tap, to go faster, up to 3 times (the small gauge over the stick says 2, 3 and 4 of 4); a brake, or the thumb off for more than a second, brings back the cruise. The button on the right jumps on the ground, stops the duck in water, and in the air (UP) climbs while held. To land, come down to the ground. The arrows beside the vehicle name change vehicle. Once you have the star, the Giant button above JUMP makes you giant or tiny.' : `Arrows or ${wasd()} steer and move,` + ' the same everywhere: left and right turn, up and down climb and dive. Hold Shift to go fast; let go and press it again for a faster gear (3 in all). In the air, without Shift the duck hovers. Space jumps on the ground and stops the duck in water and air. To land, come down to the ground. The keys 1 to 5 change vehicle, and ' + (azerty ? 'A' : 'Q') + ' and E step to the one before and after; G makes you giant or tiny once you have the star. Mouse: drag to steer, right button to go fast.'; }
+  function setHow() { $('how').textContent = body.classList.contains('t') ? 'The left thumb moves the duck: put it in the circle at the bottom left and slide it, left and right to turn, up to go ahead. In the air, down comes down and the thumb off hovers. Tap it, a quick tap, to go faster, up to 3 times (the small gauge over the stick says 2, 3 and 4 of 4); a brake, or the thumb off for more than a second, brings back the cruise. The button on the right jumps on the ground, stops the duck in water, and in the air (UP) climbs while held. To land, come down to the ground. The arrows beside the vehicle name change vehicle. Once you have the star, the Giant button above JUMP makes you giant or tiny.' : `Arrows or ${wasd()} steer and move,` + ' the same everywhere: left and right turn, up and down climb and dive. Hold Shift to go fast; let go and press it again for a faster gear (3 in all). In the air the duck flies ahead by itself, calmly: hold Space to stop and look around (up and down then climb and come down), and let go to fly on. Space jumps on the ground and stops the duck in water. To land, come down to the ground. The keys 1 to 5 change vehicle, and ' + (azerty ? 'A' : 'Q') + ' and E step to the one before and after; G makes you giant or tiny once you have the star. Mouse: drag to steer, right button to go fast.'; }
   setHow();
   // the "load" mark is cleared here and not only on pagehide: in a frame without storage, what is written while the page
   // is being left is lost, and the next load took the reload for a crash and lowered the quality
@@ -1155,13 +1155,13 @@ async function boot() {
     if (perf.n < 4096) perf.list[perf.n] = dtr; perf.n++; perf.sum += dtr; if (dtr > perf.max) perf.max = dtr;
     const tDt = window.__fixedDt || 0; if (tDt) dt = tDt;
 
-    if (inRoom) { aState.mode = 'room'; room.update(dt, time); room.render(); return; } // (the game's sound steps back in the room, and its tune stops)
+    if (inRoom) { aState.mode = 'room'; room.update(dt, time); room.render(); tel.tick(dt, document.visibilityState === 'visible', 'room', null); return; } // (the game's sound steps back in the room, and its tune stops)
     if (!menu && !lowRate && dtr > 0 && dtr < 250) { hzGaps[hzN++ % 90] = dtr; if (hzN % 90 === 0) hz = recheckRefresh(hzGaps, hz); }
     gl.st.hz = hz; if (!lowRate) gl.adapt(dtr, menu, CAP && FPS > 0 ? Math.max(1, Math.floor(1000 / FPS / hz + 0.2)) * hz : hz); // (20 frames a second behind the menu are a choice, not a slow GPU. A frame is judged by the interval it was meant for: the cap's step on the screen's refresh measured at boot, at 60 Hz too, where a missed refresh is the judder the eye sees; never by the gaps between callbacks, which grow with the load)
     if (!menu) gl.place(worldId() + (!space.world && storm.pos.distanceTo(P.pos) < 700 ? ' storm' : '')); // (each place keeps its own quality rung: the storm's never dims the fair sky)
     if (gl.st.W !== lastW || gl.st.H !== lastH) { lastW = gl.st.W; lastH = gl.st.H; camera.aspect = lastW / lastH; camera.updateProjectionMatrix(); }
 
-    if ((menu && played || postcard.isOpen() || postcard.isBusy()) && !auto.on && !tDt && !goWait) { time -= dt; G.uTime.value = time; aState.speed = 0; aState.boost = 0; gl.frame(scene, camera); return; }
+    if ((menu && played || postcard.isOpen() || postcard.isBusy()) && !auto.on && !tDt && !goWait) { time -= dt; G.uTime.value = time; aState.speed = 0; aState.boost = 0; gl.frame(scene, camera); tel.tick(dt, false, 'menu'); return; }   // (the play data's clock runs on in a pause: a paused player still counts as playing now. Only the HUD's tick sent the heartbeat, so a pause over 2 minutes dropped out of the count)
     if (DV.pilot && !menu && !inRoom) pilot(dt);
     P.vmax = space.clearance < 1e8 ? 0.5 * space.clearance : Infinity;   // gears: no faster than half the distance to the nearest ground per second
     // once a game, out among the stars: why most stars have no name
@@ -1579,7 +1579,7 @@ async function boot() {
     const rest = !s.on && !s.wait; if (rest !== lvShown.rest) { lvShown.rest = rest; stickRest.classList.toggle('off', !rest); }
   }
   let lastW = 0, lastH = 0;
-  const IDLE = { x: 0, y: 0, go: 0, boost: 0 };
+  const IDLE = { x: 0, y: 0, go: 0, boost: 0, idle: 1 };   // (idle: nobody holds the controls, behind the title or the opening view: a flier hovers)
 
   function start(st) {
     if (st === 'lastgem') { lastGem(); return; }
@@ -1735,7 +1735,10 @@ async function boot() {
   await say('Ready', 1);
   setTimeout(() => Q.keep('load', ''), 15e3);
   body.className = 'm' + (body.classList.contains('t') ? ' t' : '');
-  if (params.has('start')) start(params.get('start'));
+  if (params.has('start')) { start(params.get('start'));
+    // (a "Before the last gem" game, once made, is a game like any other: the address no longer asks for it, so a reload
+    // (a change of graphics in Options, a phone's tab come back) resumes it instead of making it over again)
+    if (params.get('start') === 'lastgem' && save.test === 'lastgem') try { const q = new URLSearchParams(location.search); q.delete('start'); const s = q.toString().replace(/=(&|$)/g, '$1'); history.replaceState(history.state, '', location.pathname + (s ? '?' + s : '') + location.hash); } catch (e) { /* the address stays */ } }
   if (params.has('goto') && lab.go(params.get('goto'))) { params.delete('goto'); params.set('play', ''); } // LAB: the lab's own ids first (spout, comet, ...; the Lab panel), and straight into the game as the game's own ?goto does
   if (params.has('goto')) setTimeout(() => go(params.get('goto')), 600); // ?goto=pit, ramp, storm, summit, far, home, space, a world's or a vehicle's id, star, reactor, volcano, hole
   if (params.has('at')) { // ?at=x,z[,height above the ground]: put the duck there (looks and tests far from home)

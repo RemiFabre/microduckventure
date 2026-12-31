@@ -114,7 +114,9 @@ export function createIntro({ camera, P, space, ground, ready }) {
     if (was && st.onEnd) { const f = st.onEnd; st.onEnd = null; f(); }
   }
   // any key, tap, click or wheel: straight to the duck
-  const skip = () => { if (st.on) end(); };
+  // (the press that skips does only that: Escape no longer opens the pause menu behind it, nor the other keys with a
+  // panel of their own; the arrows and the rest still reach the duck, so the first press already moves it)
+  const skip = (e) => { if (!st.on) return; end(); if (e && e.type === 'keydown' && /^(Escape|KeyT|KeyN|KeyI)$/.test(e.code)) e.stopPropagation(); };
   const EV = ['keydown', 'pointerdown', 'touchstart', 'wheel'];
   function listen(on) { for (const n of EV) (on ? addEventListener : removeEventListener)(n, skip, { capture: true, passive: true }); }
 

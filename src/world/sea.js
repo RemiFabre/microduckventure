@@ -111,7 +111,16 @@ void main() {
 #else
   vec3 gw = vec3(0.);
 #endif
-  fragColor = fin(applyMedium(c, p) * (1. - .45 * ring) * (1. - .3 * pk) + gw); // sea pass
+  // at night (src/game/daynight.js) the shores glow: blue sparks in the wet sand where the small waves lap, coming and
+  // going with them, a thin bright line round every island seen from the air
+  vec3 bio = vec3(0.);
+  if (uNk.z > .01 && p.y > -1.4 && p.y < .6 && uCam.y > -.5) {
+    float lap = .5 + .5 * sin(uTime * 1.1 - dot(p.xz, vec2(.045, .031)) * 3. + big * 9.);
+    float edge = ss(-1.4, -.35, p.y) * ss(.6, .05 + .35 * lap, p.y);
+    float sp = mix(ss(.62, .95, C.b * .55 + B.a * .45 + .22 * sin(uTime * 2.3 + hgt * 47.)), .55, ss(60., 300., dist)); // (far: the sparks' mean, a soft line)
+    bio = vec3(.08, .7, 1.) * edge * (.18 + 1.6 * sp * lap) * uNk.z * mix(.7, 1., ss(900., 60., dist));
+  }
+  fragColor = fin(applyMedium(c, p) * (1. - .45 * ring) * (1. - .3 * pk) + gw + bio); // sea pass
 }`;
 
 // ---------------------------------------------------------------- the glow that rises from the pit: what shows it from afar
