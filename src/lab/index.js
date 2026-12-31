@@ -26,7 +26,6 @@ import { createStorm } from '../game/storm.js';
 import * as THREE from 'three';
 import { atan2, hypot, max, PI } from '../core/math.js';
 import { GIANTS, setGiants } from '../game/giants.js';
-import { newYearLab } from '../game/newyear.js';
 
 
 export function createLab(ctx) {
@@ -283,7 +282,6 @@ export function createLab(ctx) {
   };
   const GOTO = [
     ...(ctx.goto ? PLACES() : []),
-    ...(ctx.goto ? newYearLab(ctx) : []),
     // the game's content: every trick, every creature and every place there is (the game's own lists, done ones ticked);
     // their buttons left the first screen (a save's own progress goes to the journal)
     { id: 'alltricks', group: 'The game\'s content', name: 'Every trick', note: 'The whole list, the ones you did ticked', stay: true, list: true, go() { const t = $('tricks'); if (t) { t.classList.add('on'); t.scrollTop = 0; } } },

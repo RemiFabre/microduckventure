@@ -9,7 +9,6 @@ import { G, lightUniforms, SUN0 } from './core/shaderlib.js';
 import { createDayNight } from './game/daynight.js';
 import { createFireflies } from './game/fireflies.js';
 import { createLanterns } from './game/lanterns.js';
-import { createNewYear } from './game/newyear.js';
 import { createHeadLamp } from './game/headlamp.js';
 import { createInput } from './core/input.js';
 import { createAudio } from './core/audio.js';
@@ -414,8 +413,6 @@ async function boot() {
     return createStorm({ scene, x: j.x + ux * 900 - uz * 1500, z: j.z + uz * 900 + ux * 1500, y: 430, on: { inside() { flash.v = max(flash.v, 0.5); buzz(25); } } }); })();
   // FROM LAB: the waterspout under the storm cloud, comet surfing in space (game/rides.js)
   labRides = createRides({ scene, P, player, boat, duck, storm, space, camera, save, audio, toast, buzz, flash, G, applyParts: () => applyParts(), moorBoat: () => moorBoat(), touchUI: () => touchUI() });
-  // the New Year's show: the first night on the Earth during the New Year (src/game/newyear.js; ?newyear=1 shows it any day)
-  const newYear = createNewYear({ scene, Q, camera, P, audio, toast, terrain, save, store, isMenu: () => menu, force: params.get('newyear') === '1' });
   // LAB: the experiments (waterspout, comet surfing, manta, stunt park, sky sea, ghost race) and the jump menu
   lab = createLab({ scene, P, player, quest, boat, rings, ramps, life, duck, createDuck, lookShop, isMenu: () => menu, audio, toast, buzz, flash, terrain, G, space, camera, save, storm, rides: labRides, goto: (id) => go(id), applyParts: () => applyParts(), moorBoat: () => moorBoat(), start: (st) => start(st), touchUI: () => touchUI(), $, ui: (m) => ui(m), play: () => $('go').click(), skipGuide: () => guide.skip() });
   gems.put('current', { x: storm.home.x, z: storm.home.z, y: storm.home.y + 10, zone: 3000, beamH: -430, mag: 60, r: 5 });
@@ -577,12 +574,16 @@ async function boot() {
   };
   const overSpot = (spot, worldId, h) => { // h metres above a spot on a world's ground
     const wd = (space.worlds || []).find((w) => w.id === worldId); if (!wd || !spot) return false;
-    unlock(4); space.toLocal(tw.copy(wd.c)); tv.copy(spot).sub(tw).normalize(); // the way up there
+    unlock(4); space.toLocal(tw.copy(wd.c)); const cx = tw.x, cy = tw.y, cz = tw.z; tv.copy(spot).sub(tw).normalize(); // the way up there
     tw.set(1, 0, 0).addScaledVector(tv, -tv.x).normalize(); // a way along the ground
     tv.multiplyScalar(h).addScaledVector(tw, h * 2.2).add(spot);
     // (level, facing it, h up and 2.2 h to the side: the spot shows about a quarter of the way down the picture. Nose
     // down, 0.8 h to the side, the duck flew ahead into the ground at its cruising pace, which looked like sinking)
-    player.place(tv.x, tv.z, tv.y); hold('jet'); P.yaw = P.cam.yaw = face(spot.x, spot.z); return true;
+    // Level with the ground under the duck, not under the spot: on a world as small as Bramble the two differ by 0.3 rad,
+    // and the duck, nose up for its own ground, cruised up and away from the Amount gem
+    const ux = tv.x - cx, uy = tv.y - cy, uz = tv.z - cz, uu = ux * ux + uy * uy + uz * uz || 1;
+    let dx = spot.x - tv.x, dy = spot.y - tv.y, dz = spot.z - tv.z; const k = (dx * ux + dy * uy + dz * uz) / uu; dx -= k * ux; dy -= k * uy; dz -= k * uz;
+    player.place(tv.x, tv.z, tv.y); hold('jet', atan2(dx, -dz), Math.asin(clamp(dy / (Math.hypot(dx, dy, dz) || 1), -1, 1))); return true;
   };
   const GO = {
     spout() { const s = storm.home; unlock(2); save.ride = 2; save.sky = 0; store(save); applyParts(); onEarth(s.x, 2, s.z, () => labRides.toSpout()); return 'The waterspout'; }, // FROM LAB
@@ -1110,6 +1111,7 @@ async function boot() {
 
   // ---- frame
   const camVel = new THREE.Vector3(), lastCam = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
+  let spinS = -1; const spinQ = new THREE.Quaternion(), spinT = new THREE.Vector3();   // the clock (save.secs) when the Earth last turned under the duck (below)
   const auto = { on: false, x: 0, y: 0, go: 0, boost: 0, cruise: 1 };
   const perf = { n: 0, sum: 0, max: 0, list: new Float32Array(4096) };
   let last = 0, time = 0, hudT = 0, expo = 0.62, stepPhase = 0, igpuTold = false, hzN = 0; const hzGaps = new Float32Array(90);
@@ -1199,7 +1201,6 @@ async function boot() {
     const away = !!space.world;
     // the time of day where the duck is (src/game/daynight.js); in the petting room and on the other worlds, day
     daynight.update(save.secs || 0, P.pos.x, P.pos.z, away || inRoom, env.alt || 0, env.under ? Math.max(0, -camera.position.y) : 0);
-    newYear.update(dt, away || inRoom, env, daynight.st.night);
     P.pace = away && space.world.pace || 1;   // (a world built to a giant's measure: the duck moves at a giant's pace there, player.js)
     { const dry = away && !space.world.sea; if (P.dry !== dry && (space.world || null) === wasAway) P.dry = dry; }   // a lake to go down into: over it the game's y = 0 is its water's level (space.world.sea)
     // Lake Wampo opens when every gem is found (or for a test visit); the trail of star dust leads there until the duck has been
@@ -1267,6 +1268,8 @@ async function boot() {
     player.update(dt, I);
     if (P.brk && I === input.state && !(P.mode === 'jet' && P.pos.y > 12000)) input.dropGear();   // (held in space, the gear stays: player.js) // a brake brings the phone's stick back to the cruise
     guide.update(dt, I);
+    { const s = save.secs || 0, dx = away || inRoom || !space.turn || spinS < 0 ? 0 : -daynight.spin(space.earthAlt) * Math.min(Math.max(s - spinS, 0), 0.25); spinS = s;
+      if (dx) { player.shift(dx, 0); space.turn(dx); rings.shift(dx, 0); gems.warped(spinQ, spinT.set(dx, 0, 0)); lastCam.x += dx; } }
     if (!away && (Math.abs(P.pos.x) >= HALFW || Math.abs(P.pos.z) >= HALFW) && (space.shift || P.pos.y < 9000)) {
       const dx = wrapW(P.pos.x) - P.pos.x, dz = wrapW(P.pos.z) - P.pos.z;
       player.shift(dx, dz); if (space.shift) { space.shift(dx, dz); rings.shift(dx, dz); } wraps++;
@@ -1310,7 +1313,6 @@ async function boot() {
       hemi.groundColor.copy(hemi.color).multiplyScalar(0.35);
     } else { sun.color.setRGB(1.7 * 2.4, 1.6 * 2.4, 1.45 * 2.4); hemi.color.setRGB(0.8, 1.1, 1.5); hemi.groundColor.setRGB(0.45, 0.42, 0.36); }
     { const L = daynight.st.light, A = daynight.st.amb; sun.color.r *= L[0]; sun.color.g *= L[1]; sun.color.b *= L[2]; hemi.color.r *= A[0]; hemi.color.g *= A[1]; hemi.color.b *= A[2]; hemi.groundColor.r *= A[0]; hemi.groundColor.g *= A[1]; hemi.groundColor.b *= A[2]; }   // (day and night)
-    if (!away && !inRoom) newYear.duckLight(hemi);   // (the fireworks' light on the duck)
     headLamp.update(dt, P, daynight.st.lamps, away || inRoom || !duck.root.visible, camera);   // (src/game/headlamp.js)
     { const k = headLamp.on; hemi.color.r += 0.05 * k; hemi.color.g += 0.045 * k; hemi.color.b += 0.035 * k; }   // (the lamp's spill on the duck itself)
     sun.position.copy(P.pos).addScaledVector(sunV, 50); sun.target.position.copy(P.pos);
@@ -1378,7 +1380,7 @@ async function boot() {
     v3.copy(P.pos).addScaledVector(P.fwd, 60).project(camera);
     gl.fx.blurX = clamp(v3.x * 0.5 + 0.5, 0.25, 0.75); gl.fx.blurY = clamp(v3.y * 0.5 + 0.5, 0.25, 0.75);
     flash.v = damp(flash.v, 0, 6, dt); gl.fx.flash = flash.v * flash.v * 0.6;
-    gl.fx.bloom = under ? 1 : 0.7; gl.fx.lift.value = under ? 1 : 0; if (!under && !away) newYear.post(gl.fx);
+    gl.fx.bloom = under ? 1 : 0.7; gl.fx.lift.value = under ? 1 : 0;
     labRides.post(gl.fx); // FROM LAB: the storm's mood (grey, dark, pale, lit by the lightning), after the game's own settings
     gl.frame(scene, camera);
 
@@ -1739,7 +1741,6 @@ async function boot() {
   // tests and clips: DV.time(21) sets the local time where the duck is; DV.time(21, true) holds it there
   DV.headLamp = headLamp; DV.daynight = daynight; DV.time = (h, hold) => { daynight.hold(); daynight.set(h, save.secs || 0, P.pos.x); if (hold) daynight.hold(h); return daynight.hour; };
   DV.motes = motes; DV.fireflies = fireflies; DV.lanterns = lanterns; // sea pass
-  DV.newYear = newYear;
   DV.intro = intro;
   if (soundOn) audio.prepare(); // (the sound's graph is built here, behind the loading screen; the first tap only resumes it)
   await say('Letting the light in', 0.95);
