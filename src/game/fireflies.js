@@ -19,14 +19,15 @@ void main() {
   vec3 w = vec3(p.x, y, p.y);
   // where: on land, meadows (not the beach, not high up, not on steep rock); when: the evening and the night
   float d = distance(w, uCam), on = ss(1.5, 4., T.h) * ss(170., 110., T.h) * ss(.55, .35, length(T.g)) * T.land;
-  float a = uNk.w * on * ss(uBox * .5, uBox * .34, d) * ss(.6, 2., d);
+  float dh = distance(w.xz, uCam.xz);   // (faded by the distance along the ground: from the follow camera, up behind the duck, they show below)
+  float a = uNk.w * on * ss(uBox * .5, uBox * .34, dh) * ss(.6, 2., d) * ss(140., 70., d);
   // the blink: a glow that swells and fades, then a rest
   float bl = pow(max(sin(t * (1.1 + 1.3 * hu(u + 4u)) + s * 30.), 0.), 3.);
   a *= .15 + .85 * bl;
   if (a < .01) { gl_Position = vec4(2., 2., 2., 1.); return; }
   // never smaller than a couple of pixels: far ones grow and dim instead of flickering
-  float px = d * 2. * length(uCU) * uRes.w, wd = max(.13, px * 2.2);
-  a *= min(.13 / wd, 1.) * .6 + .4;
+  float px = d * 2. * length(uCU) * uRes.w, wd = max(.14, px * 2.8);
+  a *= min(.14 / wd, 1.) * .35 + .65;
   vec3 v = w + (normalize(uCR) * q.x + normalize(uCU) * q.y) * wd;
   gl_Position = projectionMatrix * viewMatrix * vec4(bend(v), 1.);
   vUv = q; vA = a;
