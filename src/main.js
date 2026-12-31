@@ -570,10 +570,8 @@ async function boot() {
     const wd = (space.worlds || []).find((w) => w.id === worldId); if (!wd || !spot) return false;
     unlock(4); space.toLocal(tw.copy(wd.c)); tv.copy(spot).sub(tw).normalize(); // the way up there
     tw.set(1, 0, 0).addScaledVector(tv, -tv.x).normalize(); // a way along the ground
-    tv.multiplyScalar(h).addScaledVector(tw, h * 2.2).add(spot);
-    // (level, facing it, h up and 2.2 h to the side: the spot shows about a quarter of the way down the picture. Nose
-    // down, 0.8 h to the side, the duck flew ahead into the ground at its cruising pace, which looked like sinking)
-    player.place(tv.x, tv.z, tv.y); hold('jet'); P.yaw = P.cam.yaw = face(spot.x, spot.z); return true;
+    tv.multiplyScalar(h).addScaledVector(tw, h * 0.8).add(spot);
+    player.place(tv.x, tv.z, tv.y); hold('jet'); P.yaw = P.cam.yaw = face(spot.x, spot.z); P.pitch = -0.9; return true; // (looking down at it: 0.8 h to the side, h up)
   };
   const GO = {
     spout() { const s = storm.home; unlock(2); save.ride = 2; save.sky = 0; store(save); applyParts(); onEarth(s.x, 2, s.z, () => labRides.toSpout()); return 'The waterspout'; }, // FROM LAB
