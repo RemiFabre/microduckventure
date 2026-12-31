@@ -1027,10 +1027,7 @@ async function boot() {
   const perf = { n: 0, sum: 0, max: 0, list: new Float32Array(4096) };
   let last = 0, time = 0, hudT = 0, expo = 0.62, stepPhase = 0, igpuTold = false, hzN = 0; const hzGaps = new Float32Array(90);
   const arrow = $('arrow'), arrowD = $('arrowD'), goal = $('goal'), spd = $('spd'), stick = $('stick'), fpsEl = $('fps');
-  // (flying under the edge of space the stick pushed ahead is the calm pace, gear 1 itself: 3 levels there, calm, gear 2
-  // and gear 3; player.js counts a tap there one gear higher)
-  const lowFly = () => (P.mode === 'fly' || P.mode === 'jet') && P.pos.y < 12000 && !P.sky && !P.drop;
-  const stickTop = () => (P.mode === 'jet' && P.pos.y > 12000 ? P.gearMax + 1 : lowFly() ? 3 : 4); // the stick's levels: the cruise and the gears
+  const stickTop = () => (P.mode === 'jet' && P.pos.y > 12000 ? P.gearMax + 1 : 4); // the stick's levels: the cruise and the gears
   // the level the stick's gauge shows, and the speed line in space says: the stick's own while it is shown, else the gear
   const stickK = () => { const s = input.state.stick; return (s.on || s.wait) && s.thumb ? Math.min(s.lvl, stickTop()) : P.boostHeld ? (stickTop() > 4 ? P.gear : P.lg) + 1 : 1; };
   const stickDot = stick.querySelector('.dot'), stickLv = stick.querySelector('.lv'), stickRest = $('stickRest'), lvShown = { n: 0, k: -1, rest: null };
@@ -1318,7 +1315,7 @@ async function boot() {
         wingClimb += 0.1;
         if (wingClimb > 20 || P.pos.y > 2000) { save.toldClimb = 1; store(save); toast('There should be a faster way of doing this...', save.got.jet ? (touchUI() ? 'Tap the stick ▸ the rockets' : 'Shift ▸ the rockets') : (touchUI() ? 'Tap the stick ▸ faster' : 'Shift ▸ faster'), 5200); }
       } else if (P.mode !== 'fly' || P.vel.y < -2) wingClimb = 0;
-      const tUI = touchUI(), gTop = gearOk ? P.gearMax : tUI && lowFly() ? 2 : 3;   // (a phone flying low: 3 levels, 1 of 3 the calm pace)
+      const tUI = touchUI(), gTop = gearOk ? P.gearMax : 3;
       const gOn = !menu && P.mode !== 'climb' && !onRail, gNow = !gOn ? 0 : min(gTop, tUI ? stickK() - 1 : P.boostHeld ? (gearOk ? P.gear : P.lg) : 0);
       let gm = '';
       if (gOn) {
